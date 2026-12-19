@@ -295,7 +295,7 @@ function toggleCard(i){const p=cur(),pl=p.plan,old=pl.card;pl.card=pl.card===i?n
   if(pl.dest!=null&&!dests(p).includes(pl.dest))pl.dest=null;
   render()}
 function lockIn(){
-  if(S.online){ON.my.locked=true;NET.db.doc(`games/${ON.code}/plans/${NET.uid}`).set({gid:S.gid,round:S.round,plan:ON.my.plan}).catch(()=>{ON.my.locked=false;MSG='Could not send your plan. Try again.';render()});return render()}
+  if(S.online){ON.my.locked=true;NET.db.doc(`games/${ON.code}/plans/${NET.uid}`).set({gid:S.gid,round:S.round,plan:ON.my.plan}).then(()=>NET.db.doc(`games/${ON.code}/ready/${NET.uid}`).set({gid:S.gid,round:S.round})).catch(()=>{ON.my.locked=false;MSG='Could not send your plan. Try again.';render()});return render()}
   S.turn++;S.cover=true;
   if(S.turn>=S.players.length)resolve();
   render()}
@@ -528,7 +528,7 @@ const freePorts=()=>CITIES.map((c,i)=>i).filter(i=>!S.players.some(p=>p.city===i
 const picker=()=>S.players[S.dorder[S.dpick]];
 function draftPick(c){
   if(S.phase!=='draft'||!freePorts().includes(c))return;
-  if(S.online){if(S.dorder[S.dpick]!==ON.me)return;const g=JSON.parse(JSON.stringify(ON.game));applyPick(g,c);ON.ref.set(g).catch(()=>{MSG='Could not save your pick. Try again.';render()});return}
+  if(S.online){if(S.dorder[S.dpick]!==ON.me)return;NET.db.doc(`games/${ON.code}/plans/${NET.uid}`).set({gid:S.gid,dpick:S.dpick,pick:c}).catch(()=>{MSG='Could not save your pick. Try again.';render()});return}
   applyPick(S,c);render()}
 function applyPick(G,c){const pi=G.dorder[G.dpick];G.players[pi].city=c;G.log=G.log||[];G.log.unshift(`${G.players[pi].name} chose ${CITIES[c].n}.`);G.dpick++;G.cover=true;
   if(G.dpick>=G.players.length){G.phase='plan';G.turn=0;G.log.unshift('Round 1 — the harbours open.')}}
@@ -819,6 +819,7 @@ async function fireDb(){
       set:v=>D.set(r,pack(v)),
       update:o=>D.runTransaction(r,cur=>pack({...(unpack(cur)||{}),...o})),
       onSnapshot:(cb,eb)=>D.onValue(r,s=>cb(snap(unpack(s.val()),id)),eb)}},
+    raw:p=>({set:v=>D.set(R(p),v)}),
     collection:p=>({onSnapshot:(cb,eb)=>D.onValue(R(p),s=>{const docs=[];s.forEach(c=>{const v=unpack(c.child('_d').val());if(v!=null)docs.push({id:c.key,data:()=>v})});cb({docs})},eb)})};
   return{db,uid:cred.user.uid}}
 async function net(){if(NET.db!==undefined)return NET.db;
@@ -829,10 +830,39 @@ const OFFLINE='Could not reach the online game server. Check your connection and
 const myName=()=>{const v=($('#onm')?.value||'').trim().slice(0,18);try{localStorage.setItem('mt-name',v)}catch(e){}return v};
 const savedName=()=>{try{return localStorage.getItem('mt-name')||''}catch(e){return ''}};
 const savedRoom=()=>{try{return localStorage.getItem('mt-room')||''}catch(e){return ''}};
+/* Secrets stay secret online. The room is split into:
+   games/CODE         the public board everyone reads (no plans, cards, objectives, cargo or true prices)
+   games/CODE/priv/U  what captain U alone may see (their cargo, objective, intel, live prices)
+   games/CODE/full    the whole state, read and written only by the host, who resolves rounds
+   games/CODE/plans/U captain U's sealed plan or draft pick, readable only by U and the host
+   games/CODE/ready/U public "locked in" marker, games/CODE/hostUid the host's id for the database rules */
+const clone=v=>JSON.parse(JSON.stringify(v));
+function redact(F){const G=clone(F);if(G.phase==='over'||G.phase==='lobby')return{pub:G,priv:{}};
+  const priv={},draft=G.phase==='draft';
+  G.players.forEach((p,i)=>{if(!p.uid)return;
+    const live=[p.city,...Object.entries(G.posts||{}).filter(([c,o])=>o===i).map(([c])=>+c)].filter(c=>c>=0);
+    priv[p.uid]={hold:p.hold,obj:p.obj,intel:p.intel||[],seen:p.seen||{},sold:p.sold||null,sp:p.sp||null,of:p.of||0,sab:p.sab||0,rum:p.rum||0,
+      live:Object.fromEntries(live.map(c=>[c,{pr:F.prices[c],st:F.stock?F.stock[c]:null}])),
+      cards:(p.intel||[]).map(x=>{const k=(x.land===F.round?F.cardsNow:x.land===F.round+1?F.cardsNext:null)?.[x.c];return k?{c:x.c,land:x.land,k}:null}).filter(Boolean)};
+    p.hold=[p.hold.reduce((a,b)=>a+b,0),0,0,0];p._h=1;['obj','intel','seen','sold','sp','of','sab','plan','arr','rum'].forEach(k=>delete p[k])});
+  if(!draft){G.prices=G.prices.map(r=>r.map(()=>0));if(G.stock)G.stock=G.stock.map(r=>r.map(()=>0))}
+  ['cardsNow','cardsNext','rumPr','rumStock'].forEach(k=>delete G[k]);
+  if(G.show){G.show.worth=null;G.show.ev=(G.show.ev||[]).map(e=>({c:e.c,pi:e.pi,k:e.k,n:e.n,crowd:e.crowd,g:-1,v:0}))}
+  return{pub:G,priv}}
+function mergePriv(){const P=ON.priv,me=S.players?.[ON.me];if(!me||!P||P.gid!==S.gid||P.round!==S.round||S.phase==='over')return;
+  Object.assign(me,{hold:P.hold,obj:P.obj,intel:P.intel||[],seen:P.seen||{},sold:P.sold||undefined,sp:P.sp||undefined,of:P.of,sab:P.sab,rum:P.rum});delete me._h;
+  if(S.phase!=='draft')CITIES.forEach((c,ci)=>{const Lv=P.live?.[ci],sn=me.seen?.[ci];
+    if(Lv){S.prices[ci]=Lv.pr;if(S.stock&&Lv.st)S.stock[ci]=Lv.st}else if(sn){S.prices[ci]=sn.pr.slice();if(S.stock&&sn.st)S.stock[ci]=sn.st.slice()}});
+  S.cardsNow=[];S.cardsNext=[];(P.cards||[]).forEach(x=>{(x.land===S.round?S.cardsNow:S.cardsNext)[x.c]=x.k})}
+async function hostWrite(F){const {pub,priv}=redact(F),db=NET.db,c=ON.code;
+  await db.doc(`games/${c}/full`).set(F);
+  await Promise.all(Object.entries(priv).map(([uid,v])=>db.doc(`games/${c}/priv/${uid}`).set({...v,gid:F.gid,round:F.round})));
+  await ON.ref.set(pub)}
+const setHostUid=(db,code)=>db.raw?db.raw(`games/${code}/hostUid`).set(NET.uid):Promise.resolve();
 async function createRoom(){const name=myName();if(!name){MSG='Enter your captain name first.';return render()}
   MSG='Connecting…';render();const db=await net();if(!db){MSG=OFFLINE;return render()}
   const code=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random()*24)]).join('');
-  try{await db.doc('games/'+code).set({phase:'lobby',host:NET.uid,created:Date.now(),lvl:lvlPick(),len:lenPick()});
+  try{await setHostUid(db,code);await db.doc('games/'+code).set({phase:'lobby',host:NET.uid,created:Date.now(),lvl:lvlPick(),len:lenPick()});
     await db.doc(`games/${code}/seats/${NET.uid}`).set({name,t:Date.now()});MSG='';enter(code)}
   catch(e){MSG='Could not create a room ('+(e?.code||'error')+').';render()}}
 async function joinRoom(code){code=(code||$('#jc')?.value||'').trim().toUpperCase();const name=myName();
@@ -845,29 +875,37 @@ async function joinRoom(code){code=(code||$('#jc')?.value||'').trim().toUpperCas
     if(MSG==='Connecting…')MSG='';enter(code)}
   catch(e){MSG='Could not join ('+(e?.code||'error')+').';render()}}
 function enter(code){const db=NET.db;leave(true);
-  ON={code,ref:db.doc('games/'+code),plans:{},seats:[],ack:0,busy:0,me:-1,my:null};try{localStorage.setItem('mt-room',code)}catch(e){}
+  ON={code,ref:db.doc('games/'+code),plans:{},ready:{},seats:[],ack:0,busy:0,me:-1,my:null,priv:null,full:null,subs:[],hostSubs:null};try{localStorage.setItem('mt-room',code)}catch(e){}
   S={phase:'connecting'};render();
   const fail=e=>{MSG='Lost the room connection ('+(e?.code||'error')+').';render()};
-  ON.u1=ON.ref.onSnapshot(s=>{if(!s.exists)return;ON.game=s.data();adopt();render();hostCheck()},fail);
-  ON.u2=db.collection(`games/${code}/seats`).onSnapshot(q=>{ON.seats=q.docs.map(d=>({uid:d.id,...d.data()})).sort((a,b)=>a.t-b.t);if(S.phase==='lobby')render()},fail);
-  ON.u3=db.collection(`games/${code}/plans`).onSnapshot(q=>{ON.plans={};q.docs.forEach(d=>ON.plans[d.id]=d.data());if(ON.my&&!ON.my.locked&&ready(NET.uid))ON.my.locked=true;if(S.phase==='plan')render();hostCheck()},fail)}
-function leave(quiet){if(ON){[ON.u1,ON.u2,ON.u3].forEach(u=>u&&u());ON=null}if(quiet)return;try{localStorage.removeItem('mt-room')}catch(e){}
+  ON.subs.push(ON.ref.onSnapshot(s=>{if(!s.exists)return;ON.game=s.data();adopt();render();hostCheck()},fail));
+  ON.subs.push(db.collection(`games/${code}/seats`).onSnapshot(q=>{ON.seats=q.docs.map(d=>({uid:d.id,...d.data()})).sort((a,b)=>a.t-b.t);if(S.phase==='lobby')render()},fail));
+  ON.subs.push(db.collection(`games/${code}/ready`).onSnapshot(q=>{ON.ready={};q.docs.forEach(d=>ON.ready[d.id]=d.data());if(ON.my&&!ON.my.locked&&ready(NET.uid))ON.my.locked=true;if(S.phase==='plan')render()},fail));
+  ON.subs.push(db.doc(`games/${code}/priv/${NET.uid}`).onSnapshot(s=>{ON.priv=s.exists?s.data():null;if(ON.game){adopt();render()}},()=>{}))}
+// the host also watches the sealed plans and the full state
+function hostSubs(){if(!ON||ON.hostSubs||ON.game?.host!==NET.uid)return;const db=NET.db,code=ON.code;ON.hostSubs=[
+  db.collection(`games/${code}/plans`).onSnapshot(q=>{ON.plans={};q.docs.forEach(d=>ON.plans[d.id]=d.data());hostCheck()},()=>{}),
+  db.doc(`games/${code}/full`).onSnapshot(s=>{ON.full=s.exists?s.data():null;if(ON.busy&&ON.full&&ON.busy!==ON.full.gid+ON.full.round&&!String(ON.busy).startsWith('d'))ON.busy=0;hostCheck()},()=>{})]}
+function leave(quiet){if(ON){[...ON.subs,...(ON.hostSubs||[])].forEach(u=>u&&u());ON=null}if(quiet)return;try{localStorage.removeItem('mt-room')}catch(e){}
   S=fresh();try{const l=JSON.parse(localStorage.getItem('mt2'));if(l&&l.names)S.names=l.names}catch(e){}render()}
-const ready=uid=>{const q=ON.plans[uid];return q&&q.gid===S.gid&&q.round===S.round};
-function adopt(){S=JSON.parse(JSON.stringify(ON.game));S.online=true;S.log=S.log||[];S.orders=S.orders||[];S.blocked=S.blocked||[];S.embargo=S.embargo||[];
-  ON.me=(S.players||[]).findIndex(p=>p.uid===NET.uid);
-  if(S.phase==='plan'&&ON.me>=0){if(!ON.my||ON.my.round!==S.round||ON.my.gid!==S.gid)ON.my={gid:S.gid,round:S.round,plan:blankPlan(),locked:ready(NET.uid)};S.players[ON.me].plan=ON.my.plan}
-  if(ON.busy&&ON.busy!==S.gid+S.round)ON.busy=0}
+const ready=uid=>{const q=ON.ready[uid];return q&&q.gid===S.gid&&q.round===S.round};
+function adopt(){S=clone(ON.game);S.online=true;S.log=S.log||[];S.orders=S.orders||[];S.blocked=S.blocked||[];S.embargo=S.embargo||[];
+  ON.me=(S.players||[]).findIndex(p=>p.uid===NET.uid);mergePriv();hostSubs();
+  if(S.phase==='plan'&&ON.me>=0){if(!ON.my||ON.my.round!==S.round||ON.my.gid!==S.gid)ON.my={gid:S.gid,round:S.round,plan:blankPlan(),locked:ready(NET.uid)};S.players[ON.me].plan=ON.my.plan}}
 function hostCheck(){
-  if(!ON||!ON.game||S.phase!=='plan'||S.host!==NET.uid||ON.busy)return;
-  if(!S.players.every(p=>ready(p.uid)))return;
-  ON.busy=S.gid+S.round;const keep=S;S=JSON.parse(JSON.stringify(ON.game));
+  if(!ON||!ON.game||ON.game.host!==NET.uid||ON.busy||!ON.full||ON.full.gid!==ON.game.gid)return;const F=ON.full;
+  if(F.phase==='draft'){const q=F.players[F.dorder[F.dpick]],pl=q&&ON.plans[q.uid];
+    if(pl&&pl.gid===F.gid&&pl.dpick===F.dpick&&pl.pick!=null&&!F.players.some(x=>x.city===pl.pick)){ON.busy='d'+F.dpick;const G=clone(F);applyPick(G,pl.pick);
+      hostWrite(G).then(()=>{ON.busy=0;hostCheck()},()=>{ON.busy=0;MSG='Could not save the pick.';render()})}return}
+  if(F.phase!=='plan')return;
+  if(!F.players.every(p=>{const q=ON.plans[p.uid];return q&&q.gid===F.gid&&q.round===F.round&&q.plan}))return;
+  ON.busy=F.gid+F.round;const keep=S;S=clone(F);
   S.players.forEach(p=>p.plan=ON.plans[p.uid].plan);resolve();
   if(S.phase==='reveal'){S.phase='plan';note(`Round ${S.round} — plans are being made.`)}
-  const out=S;S=keep;ON.ref.set(out).catch(()=>{ON.busy=0;MSG='Could not save the round. Trying again on the next update.';render()})}
+  const out=S;S=keep;hostWrite(out).catch(()=>{ON.busy=0;MSG='Could not save the round. Trying again on the next update.';render()})}
 async function startOnline(){const seats=ON.seats.slice(0,7);if(seats.length<2)return;
-  startGame(seats.map(x=>x.name),seats.map(x=>x.uid),ON.game.lvl||1,ON.game.len||10);const g={...S,host:NET.uid};delete g.cover;delete g.turn;
-  try{await ON.ref.set(g)}catch(e){MSG='Could not start ('+(e?.code||'error')+').';render()}}
+  const keep=S;startGame(seats.map(x=>x.name),seats.map(x=>x.uid),ON.game.lvl||1,ON.game.len||10);const g={...S,host:NET.uid};delete g.cover;delete g.turn;S=keep;
+  try{await hostWrite(g)}catch(e){MSG='Could not start ('+(e?.code||'error')+').';render()}}
 function lobbyView(){const host=ON.game?.host===NET.uid,n=ON.seats.length;
   return `<div class="setup card"><p class="tag">Room code</p><h1 style="letter-spacing:.12em">${esc(ON.code)}</h1>
   <p class="help">Friends open this same page, choose <b>Join room</b> and type the code. ${n>7?'Only the first 7 to join will play.':''}</p>
@@ -994,7 +1032,7 @@ document.addEventListener('click',e=>{
   else if(d.rejoin)joinRoom(d.rejoin);
   else if(t.id==='ostart')startOnline();
   else if(t.id==='leave'){MSG='';leave()}
-  else if(t.id==='takehost')ON.ref.update({host:NET.uid}).catch(()=>{});
+  else if(t.id==='takehost'){const code=ON.code;setHostUid(NET.db,code).then(()=>ON.ref.update({host:NET.uid})).then(()=>{if(ON){ON.hostSubs=null;hostSubs()}}).catch(()=>{MSG='Could not take over.';render()})}
   else if(t.id==='relobby')ON.ref.set({phase:'lobby',host:NET.uid,created:Date.now(),lvl:L(),len:S.rounds||10}).catch(()=>{});
   else if(t.id==='again'){const n=S.players.map(p=>p.name);S=fresh();S.names=n;render()}
   else if(t.id==='quit'){if(d.sure){const n=S.players.map(p=>p.name);S=fresh();S.names=n;render()}else{d.sure=1;t.textContent='Tap again to quit'}}

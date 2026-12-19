@@ -3,9 +3,39 @@
     "merchant-tides": {
       "games": {
         "$code": {
-          ".read": "auth != null",
-          ".write": "auth != null",
-          ".validate": "$code.matches(/^[A-Z]{4}$/)"
+          ".validate": "$code.matches(/^[A-Z]{4}$/)",
+          "hostUid": {
+            ".read": "auth != null",
+            ".write": "auth != null && newData.val() === auth.uid"
+          },
+          "_d": {
+            ".read": "auth != null",
+            ".write": "auth != null && (!data.parent().child('hostUid').exists() || data.parent().child('hostUid').val() === auth.uid)"
+          },
+          "seats": {
+            ".read": "auth != null",
+            "$uid": { ".write": "auth != null && auth.uid === $uid" }
+          },
+          "ready": {
+            ".read": "auth != null",
+            "$uid": { ".write": "auth != null && auth.uid === $uid" }
+          },
+          "plans": {
+            ".read": "auth != null && data.parent().child('hostUid').val() === auth.uid",
+            "$uid": {
+              ".read": "auth != null && auth.uid === $uid",
+              ".write": "auth != null && auth.uid === $uid"
+            }
+          },
+          "priv": {
+            ".read": "auth != null && data.parent().child('hostUid').val() === auth.uid",
+            ".write": "auth != null && data.parent().child('hostUid').val() === auth.uid",
+            "$uid": { ".read": "auth != null && auth.uid === $uid" }
+          },
+          "full": {
+            ".read": "auth != null && data.parent().child('hostUid').val() === auth.uid",
+            ".write": "auth != null && data.parent().child('hostUid').val() === auth.uid"
+          }
         }
       }
     }
