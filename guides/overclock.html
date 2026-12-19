@@ -15,7 +15,7 @@
 <div class="facts"><span>2–6 players (best 4–6)</span><span>10–20 min</span><span>Laptops + Discord</span></div>
 <section>
 <h2>THE IDEA</h2>
-<p>Everyone builds a rocket factory on their own 6×6 grid at the same time, in real time. Turn raw ore and ice into hull plates, fuel, rockets and finally starships, and sell them. Trade rare materials with the other planet, fight over contracts and auctions, and sabotage the leader. <b>Highest net worth when the clock hits zero wins.</b></p>
+<p>Everyone builds a rocket factory on their own 6×6 grid at the same time, in real time. Turn raw ore and ice into hull plates, fuel, rockets and finally starships, and sell them. Buy and sell crystals on a shared market, fight over contracts and auctions, and sabotage the leader. <b>Highest net worth when the clock hits zero wins.</b></p>
 </section>
 
 <section>
@@ -24,7 +24,7 @@
 <li>Everyone opens the game on their own laptop and hops on Discord.</li>
 <li>One person creates a room and shares the 4-letter code. Everyone else joins with it.</li>
 <li>The host picks 10, 15 or 20 minutes (15 is the default) and starts.</li>
-<li>Check your header: it shows your <b>planet</b>, your random <b>world trait</b>, and your <b>secret objective</b> (in gold, only you can see it).</li>
+<li>Check your header: it shows your random <b>world trait</b>, and your <b>secret objective</b> (in gold, only you can see it).</li>
 </ol>
 <p class="tip">If your browser crashes or you refresh, go back to the lobby and press <b>Resume match</b>. Your factory is saved every 3 seconds.</p>
 </section>
@@ -39,11 +39,11 @@
 <tr><td>🔥 Foundry <small>(1×2)</small></td><td>2 ore → 1 hull plate. Must touch a Drill.</td></tr>
 <tr><td>⚗️ Electrolyzer <small>(1×2)</small></td><td>2 ice → 1 rocket fuel. Must touch a Harvester.</td></tr>
 <tr><td>🚀 Rocket Yard <small>(L, 3 cells)</small></td><td>1 plate + 1 fuel → 1 rocket. Must touch a Foundry <b>and</b> an Electrolyzer.</td></tr>
-<tr><td>🛸 Starship Yard <small>(2×2)</small></td><td>1 rocket + 2 of the <b>other</b> planet's rare → 1 starship ($325). Must touch a Rocket Yard.</td></tr>
+<tr><td>🛸 Starship Yard <small>(2×2)</small></td><td>1 rocket + 2 💎 crystals → 1 starship ($325). Must touch a Rocket Yard.</td></tr>
 <tr><td>☀️ Solar Array</td><td>+30% to each neighbouring Drill, Harvester or rare mine.</td></tr>
 <tr><td>🧠 AI Core</td><td>+40% to each neighbouring Foundry, Electrolyzer or Yard.</td></tr>
 <tr><td>🛰️ Spaceport <small>(1×2)</small></td><td>Plates, fuel and rockets you sell get +25% per neighbouring processor.</td></tr>
-<tr><td>💎 Crystal Mine / 🌫️ Helium Siphon</td><td>Your planet's rare. Max 3 per world, max level 3.</td></tr>
+<tr><td>💎 Crystal Mine</td><td>Crystals for your Starship Yards. Max 3, max level 3.</td></tr>
 </table>
 <p>Your grid also has <b>rich veins</b> (+60% for extractors), <b>thermal vents</b> (+40% for processors) and <b>craters</b> (can't build). <b>Everyone gets the same grid each match.</b> A big machine gets a vein or vent bonus if any of its cells covers one. Plan around them.</p>
 <p><b>Expand:</b> from level 3, a machine can Expand instead of a plain upgrade (press <b>E</b>, same price). It grows into an empty neighbouring cell, gains the level and runs ×1.3 faster. More output, less room.</p>
@@ -54,11 +54,12 @@
 </section>
 
 <section>
-<h2>TWO PLANETS, ONE TRADE</h2>
-<p>Players are split between <b>Ferrous Asteroid</b> (more ore, mines 💎 crystals) and <b>Glacial Moon</b> (more ice, siphons 🌫️ helium-3). Starships need the <b>other</b> planet's rare, so you have to trade.</p>
+<h2>THE CRYSTAL EXCHANGE</h2>
+<p>Everyone plays the same kind of world. Starships need 💎 crystals: mine your own, or buy and sell them on the <b>Crystal Exchange</b>, one market shared by the whole lobby.</p>
 <ul>
-<li>Post offers on the trade board. <b>Trades are binding:</b> what you offer is locked up until someone accepts or you cancel.</li>
-<li>Locked-up goods still count toward your net worth.</li>
+<li><b>Buying pushes the price up, selling pulls it down</b>, for everyone. It drifts back toward $15 over time. You buy 10% above the price and sell 10% below.</li>
+<li><b>Auto-buy</b> keeps 20 crystals in stock for your yards; <b>Auto-sell</b> sells everything above 40.</li>
+<li>If everyone rushes Starship Yards, crystals get expensive. Whoever mined extra can cash in.</li>
 </ul>
 </section>
 
@@ -72,7 +73,7 @@
 <p>Prices are a percentage of the <b>target's</b> net worth, so hitting the leader costs the most.</p>
 <ul>
 <li><b>Blockade:</b> fire at a blank copy of their grid, Battleship-style. Hit machines go offline for a while. Hitting any cell of a big machine knocks out the whole thing. Decoys take the shape of the machine they pretend to be.</li>
-<li><b>Radar</b> reveals a 3×3 area. <b>Heist</b> steals 8% of one resource. <b>Embargo</b> locks them off the trade board for 30 s.</li>
+<li><b>Radar</b> reveals a 3×3 area. <b>Heist</b> steals 8% of one resource. <b>Embargo</b> locks them out of the Crystal Exchange for 30 s.</li>
 <li><b>Defend</b> with a Firewall (blocks the next attack) or Decoys (fake machines). Pay to <b>Reveal</b> who hit you.</li>
 </ul>
 <h3>GRAND LAUNCH (LAST 90 S)</h3>
@@ -89,7 +90,7 @@
 <ul>
 <li>Start with Drills and Harvesters next to a Foundry and Electrolyzer. Put the Foundry on a vent next to a Drill on a vein if you can.</li>
 <li>Leave room for a Rocket Yard that touches both processors.</li>
-<li>Talk to the other planet early. Starships are where the big money is, and they need your rival's rare.</li>
+<li>Watch the crystal price. Buy before everyone builds Starship Yards, and sell when the price spikes.</li>
 <li>Turn on auto-sell for things you aren't using, so cash keeps flowing.</li>
 </ul>
 </section>
