@@ -146,8 +146,10 @@ const CARDS={
  embargo:{c:50,n:'Embargo',d:'Pick a port. No one can buy there next round.'},
  clip:{c:30,n:'Fast clipper',d:'This round you may sail up to two hops.'}};
 const KINDS=Object.keys(CARDS);
-const LENS=[10,14,18],RN=()=>S.rounds||10,lenPick=()=>{try{return LENS.includes(+localStorage.getItem('mt-len'))?+localStorage.getItem('mt-len'):14}catch(e){return 14}};
-const lenSelect=(id,v)=>`<select id="${id}">${LENS.map(n=>`<option value="${n}" ${v===n?'selected':''}>${n} rounds${n===10?' (quick)':n===14?' (standard)':' (long)'}</option>`).join('')}</select>`;
+const LENS=[8,10,14],RN=()=>S.rounds||10,lenPick=()=>{try{const v=+localStorage.getItem('mt-len2');return LENS.includes(v)?v:10}catch(e){return 10}};
+// high season: the last 3 rounds swing harder and pay more
+const HSN=3,highSeason=r=>(r??S.round)>RN()-HSN;
+const lenSelect=(id,v)=>`<select id="${id}">${LENS.map(n=>`<option value="${n}" ${v===n?'selected':''}>${n} rounds${n===8?' (quick)':n===10?' (standard)':' (long)'}</option>`).join('')}</select>`;
 const DRAFTSTEP=25,_R=0,SPREAD=.9,REFIT=60,STEP=.015;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -195,7 +197,7 @@ function newOrder(){
   const free=CITIES.map((c,i)=>i).filter(i=>!S.orders.some(o=>o.city===i));
   const city=rnd(free),wants=GOODS.map((g,i)=>i).filter(g=>CITIES[city].m[g]>=1.1);
   const good=rnd(wants.length?wants:[0,1,2,3]);
-  return{id:Math.random().toString(36).slice(2,7),owner:null,city,good,qty:8+Math.floor(Math.random()*7),price:Math.round(GOODS[good].b*1.3),due:S.round+5};
+  return{id:Math.random().toString(36).slice(2,7),owner:null,city,good,qty:(highSeason()?12:8)+Math.floor(Math.random()*7),price:Math.round(GOODS[good].b*(highSeason()?1.6:1.3)),due:S.round+5};
 }
 function startGame(names0,uids,lvl,len){
   const names=(names0||S.names).map(n=>n.trim()).filter(Boolean).slice(0,7);
@@ -324,7 +326,7 @@ function resolve(){
   // 3a. this round's demand cards flip (privately: no one is told what they were)
   (S.cardsNow||[]).forEach((k,c)=>{const pr=S.prices[c];
     if(k.g===4){if(S.rumPr&&!COVES.includes(c)){if(k.k==='boom')S.rumPr[c]*=1.5;if(k.k==='glut')S.rumPr[c]=Math.max(12,S.rumPr[c]*.6);if(k.k==='short')S.rumPr[c]*=1.25}if(k.k!=='fest')return}
-    if(k.k==='boom')pr[k.g]*=1.5;if(k.k==='glut')pr[k.g]=Math.max(floor(k.g),pr[k.g]*.6);
+    const hs=highSeason();if(k.k==='boom')pr[k.g]*=hs?1.8:1.5;if(k.k==='glut')pr[k.g]=Math.max(floor(k.g),pr[k.g]*(hs?.5:.6));
     if(k.k==='fest'){pr[2]*=1.3;pr[3]*=1.3}if(k.k==='short'){pr[k.g]*=1.25;if(S.stock)S.stock[c][k.g]=Math.floor(S.stock[c][k.g]/2)}});
   // 3b. harbour news lands
   (has('sea')?S.news||[]:[]).filter(n=>n.at===S.round).forEach(n=>{S.prices[n.c][n.g]=Math.max(floor(n.g),S.prices[n.c][n.g]*n.m);R.push(`📰 News landed: ${n.text}.`)});
@@ -368,7 +370,8 @@ function resolve(){
   P.forEach(p=>{p.intel=(p.intel||[]).filter(x=>x.land>S.round);CITIES.map((c,ci)=>ci).sort(()=>Math.random()-.5).slice(0,2).forEach(c=>p.intel.push({c,land:S.round+2}))});
   S.round++;S.blocked=[...new Set(nb)];S.embargo=ne;S.news.push(mkNews(S.round+1));
   P.forEach(look);
-  const nOrd=P.length>4?3:2;if(has('deals'))while(S.orders.length<nOrd)S.orders.push(newOrder());
+  const nOrd=(P.length>4?3:2)+(highSeason()?1:0);if(has('deals'))while(S.orders.length<nOrd)S.orders.push(newOrder());
+  if(S.round===RN()-HSN+1)R.push(`🎉 High season begins! The last ${HSN} rounds: demand swings harder and port orders are bigger and richer.`);
   S.phase='reveal';
 }
 function nextRound(){S.phase='plan';S.turn=0;S.cover=true;note(`Round ${S.round} — plans are being made.`);render()}
@@ -409,18 +412,18 @@ function finPanel(p){const pl=p.plan,me=S.players.indexOf(p),offs=S.offers||[],c
   ${cons.length?`<div class="cardx"><b>Your contracts</b>${cons.map(c=>`<div class="order"><span>${esc(contractText(c))}</span></div>`).join('')}</div>`:''}`}
 
 function auctionPanel(p){const pl=p.plan,open=S.orders.filter(o=>o.owner==null||o.owner<0);if(!open.length)return '';
-  return `<h3 style="margin-top:16px">Port order auctions</h3><div class="cardx"><p style="margin-top:0">Sealed bids, revealed together. The highest bid pays the bank and gets the only right to fill that order at its fixed price, which doesn't drop as you sell.</p>
+  return `<h3 style="margin-top:16px">Port order auctions</h3><div class="cardx">${T(`<p style="margin-top:0">Sealed bids, revealed together. The highest bid pays the bank and gets the only right to fill that order at its fixed price, which doesn't drop as you sell.</p>`)}
   ${open.map(o=>`<div class="order"><span><b>${CITIES[o.city].n}</b> wants ${o.qty} ${GOODS[o.good].n.toLowerCase()} at $${o.price} each, until round ${o.due}</span><span class="step"><button class="ghost" data-bid="${esc(o.id)}" data-d="-1" aria-label="Bid $10 less">−</button><b>$${(pl.bids||{})[o.id]||0}</b><button class="ghost" data-bid="${esc(o.id)}" data-d="1" aria-label="Bid $10 more">+</button></span></div>`).join('')}</div>`}
 function bidAdj(id,d){const p=cur(),pl=p.plan;pl.bids=pl.bids||{};const o=pl.bids[id]||0;pl.bids[id]=Math.max(0,o+d*10);if(cashAfter(p)<0)pl.bids[id]=o;render()}
 function growPanel(p){const pl=p.plan,c=p.city,owner=S.posts?.[c],mine=Object.entries(S.posts||{}).filter(([k,o])=>o===S.players.indexOf(p)).map(([k])=>CITIES[k].n);
   const rk=refitCost(p),pk=postCost(p),ca=cashAfter(p);
   return `<h3 style="margin-top:16px">Grow your house</h3>
-  <div class="cardx ${pl.refit?'on':''}"><div class="row" style="justify-content:space-between"><b>Refit hold to ${Math.min(MAXCAP,p.cap+10)}</b>${p.cap>=MAXCAP?'<span class="tag">Fully refitted</span>':`<button class="${pl.refit?'go':'ghost'}" id="upr" ${!pl.refit&&ca<rk?'disabled':''}>${pl.refit?'Ordered':'$'+rk}</button>`}</div><p>Happens before buying, so you can fill the new space this round. Each refit costs more.</p></div>
-  ${has('deals')?`<div class="cardx ${pl.post?'on':''}"><div class="row" style="justify-content:space-between"><b>Trading post in ${CITIES[c].n}</b>${owner!=null?`<span class="tag">Owned by ${esc(S.players[owner]?.name||'?')}</span>`:`<button class="${pl.post?'go':'ghost'}" id="upp" ${!pl.post&&ca<pk?'disabled':''}>${pl.post?'Ordered':'$'+pk}</button>`}</div><p>Earns $15 a round plus $2 for every unit other captains trade here. One per port.${mine.length?' Yours: '+mine.join(', ')+'.':''}</p></div>`:''}`}
+  <div class="cardx ${pl.refit?'on':''}"><div class="row" style="justify-content:space-between"><b>Refit hold to ${Math.min(MAXCAP,p.cap+10)}</b>${p.cap>=MAXCAP?'<span class="tag">Fully refitted</span>':`<button class="${pl.refit?'go':'ghost'}" id="upr" ${!pl.refit&&ca<rk?'disabled':''}>${pl.refit?'Ordered':'$'+rk}</button>`}</div>${T('<p>Happens before buying, so you can fill the new space this round. Each refit costs more.</p>')}</div>
+  ${has('deals')?`<div class="cardx ${pl.post?'on':''}"><div class="row" style="justify-content:space-between"><b>Trading post in ${CITIES[c].n}</b>${owner!=null?`<span class="tag">Owned by ${esc(S.players[owner]?.name||'?')}</span>`:`<button class="${pl.post?'go':'ghost'}" id="upp" ${!pl.post&&ca<pk?'disabled':''}>${pl.post?'Ordered':'$'+pk}</button>`}</div>${T('<p>Earns $15 a round plus $2 for every unit other captains trade here. One per port.</p>')}${mine.length?'<p>Yours: '+mine.join(', ')+'.</p>':''}</div>`:''}`}
 function giftPanel(p){const pl=p.plan,gf=giftOf(p),me=S.players.indexOf(p),q=S.players[gf.to],same=q&&q.city===p.city;
   const others=S.players.map((x,i)=>i).filter(i=>i!==me);
   return `<h3 style="margin-top:16px">Send to a captain</h3>
-  <div class="cardx"><p style="margin-top:0">Pay a bribe, settle a deal or share cargo. Cash goes anywhere; cargo only to a ship in the same port. Everyone sees it when the round resolves.</p>
+  <div class="cardx">${T('<p style="margin-top:0">Pay a bribe, settle a deal or share cargo. Cash goes anywhere; cargo only to a ship in the same port. Everyone sees it when the round resolves.</p>')}
   <select id="gto"><option value="-1">Nobody this round</option>${others.map(i=>`<option value="${i}" ${gf.to===i?'selected':''}>${esc(S.players[i].name)}${S.players[i].city===p.city?' (same port)':''}</option>`).join('')}</select>
   ${q?`<div class="row" style="margin-top:8px;justify-content:space-between"><span class="tag">Cash</span><span class="step"><button class="ghost" data-gc="-1" aria-label="Send $10 less">−</button><b>$${gf.cash}</b><button class="ghost" data-gc="1" aria-label="Send $10 more">+</button></span></div>
   ${same?GOODS.map((g,i)=>p.hold[i]?`<div class="row" style="justify-content:space-between"><span class="tag">${g.n}</span><span class="step"><button class="ghost" data-gg="${i}" data-d="-1" aria-label="Send one less ${g.n}">−</button><b>${gf.goods[i]}</b><button class="ghost" data-gg="${i}" data-d="1" aria-label="Send one more ${g.n}">+</button></span></div>`:'').join(''):'<p>Not in your port, so cash only.</p>'}`:''}</div>`}
@@ -438,8 +441,8 @@ const cardFor=x=>(x.land===S.round?S.cardsNow:x.land===S.round+1?S.cardsNext:nul
 function intelPanel(p){const me=S.players.indexOf(p),R=S.round,its=(p.intel||[]).filter(x=>x.land>=R&&cardFor(x)),sh=p.plan.share;
   const list=its.map(x=>`<div class="order"><span><b>${CITIES[x.c].n}:</b> ${cardText(cardFor(x))}${x.from?` <span class="tag">(shown by ${esc(x.from)})</span>`:''}</span><span class="tag" style="flex:none;text-align:right">${x.land===R?'lands this round':'lands next round'}</span></div>`).join('')||'<p class="tag" style="margin:0">No intel this round.</p>';
   const shareable=its.filter(x=>x.land===R+1);
-  return `<h3 style="margin-top:14px">Your intel</h3><div class="cardx"><p style="margin-top:0">Secret demand cards. Each one flips at the end of its round and moves that port's prices. Only you can see these.</p>${list}
-  ${shareable.length&&S.players.length>1?`<div class="row" style="margin-top:8px"><select id="shto" style="flex:1"><option value="-1">Show a card to nobody</option>${S.players.map((q,i)=>i===me?'':`<option value="${i}" ${sh&&sh.to===i?'selected':''}>Show a card to ${esc(q.name)}</option>`).join('')}</select>${sh&&sh.to>=0?`<select id="shc" style="flex:1">${shareable.map(x=>`<option value="${x.c}" ${sh.c===x.c?'selected':''}>${CITIES[x.c].n} card</option>`).join('')}</select>`:''}</div><p>The game proves a shown card is real, and they see it next round. Anything you just tell them could be a lie.</p>`:''}</div>`}
+  return `<h3 style="margin-top:14px">Your intel</h3><div class="cardx">${T(`<p style="margin-top:0">Secret demand cards. Each one flips at the end of its round and moves that port's prices. Only you can see these.</p>`)}${list}
+  ${shareable.length&&S.players.length>1?`<div class="row" style="margin-top:8px"><select id="shto" style="flex:1"><option value="-1">Show a card to nobody</option>${S.players.map((q,i)=>i===me?'':`<option value="${i}" ${sh&&sh.to===i?'selected':''}>Show a card to ${esc(q.name)}</option>`).join('')}</select>${sh&&sh.to>=0?`<select id="shc" style="flex:1">${shareable.map(x=>`<option value="${x.c}" ${sh.c===x.c?'selected':''}>${CITIES[x.c].n} card</option>`).join('')}</select>`:''}</div>${T(`<p>The game proves a shown card is real, and they see it next round. Anything you just tell them could be a lie.</p>`)}`:''}</div>`}
 
 /* ---------- folding plan sections (open state survives re-renders) ---------- */
 const OPEN=new Set(['intel','customs']);
@@ -567,10 +570,13 @@ function nearHint(p,g){const live=liveCities(p);let best=null;
   dests(p).forEach(d=>{const sn=p.seen?.[d],v=live.includes(d)?buyP(d,g):sn?sn.pr[g]:null;if(v==null)return;const sv=Math.max(1,Math.round(v*SPREAD));
     if(!best||sv>best.v)best={v:sv,d,r:live.includes(d)?null:sn?.r}});
   if(!best)return '';const here=sellP(p.city,g),gain=best.v-buyP(p.city,g);
-  return `<div class="hint" style="grid-column:1/-1">Best known nearby: sells ~$${best.v} at ${CITIES[best.d].n}${best.r!=null?` (seen round ${best.r})`:''}${gain>0?` · <span class="cheap">~$${gain} a unit if you buy here</span>`:''}</div>`}
+  return `<div class="hint" style="grid-column:1/-1">Best nearby: ${CITIES[best.d].n} pays ~$${best.v}${best.r!=null?` (round ${best.r})`:''}${gain>0?` · <span class="cheap">+$${gain} a unit</span>`:''}</div>`}
 function planSummary(p){const pl=p.plan,f=(a)=>a.map((n,i)=>n?n+' '+GOODS[i].n.toLowerCase():'').filter(Boolean).join(', ');
   const s=f(pl.sell),b=f(pl.buy),parts=[s&&'sell '+s,b&&'buy '+b,pl.dest!=null?'sail to '+CITIES[pl.dest].n:'stay in '+CITIES[p.city].n].filter(Boolean);
   return parts.join(' · ').replace(/^./,c=>c.toUpperCase())+`. Cash after ≈ $${cashAfter(p)}.`}
+let TIPS=(()=>{try{return localStorage.getItem('mt-tips')==='1'}catch(e){return false}})();
+const tipsOn=()=>TIPS||S.round<=2;
+const T=h=>tipsOn()?h:'';
 function planPanel(){
   const p=cur(),c=p.city,pl=p.plan,ca=cashAfter(p),ha=holdAfter(p),emb=noBuy(c);
   const goods=GOODS.map((g,i)=>{const bp=buyP(c,i),cl=bp<g.b*.8?'cheap':bp>g.b*1.2?'dear':'',o=S.orders.find(o=>o.city===c&&o.good===i&&o.owner===S.players.indexOf(p));
@@ -584,18 +590,19 @@ function planPanel(){
     if(on&&k==='embargo')extra=`<select id="ea" data-arg="city">${CITIES.map((x,j)=>`<option value="${j}" ${pl.arg.city===j?'selected':''}>${x.n}</option>`).join('')}</select>`;
     if(on&&k==='block')extra=`<select id="ba" data-arg="to">${adj(c).map(j=>`<option value="${j}" ${pl.arg.to===j?'selected':''}>${CITIES[c].n} – ${CITIES[j].n}</option>`).join('')}</select>`;
     return `<div class="cardx ${on?'on':''}"><div class="row" style="justify-content:space-between"><b>${CARDS[k].n}</b><button class="${on?'go':'ghost'}" data-card="${k}" ${!on&&cashAfter(p)-(pl.card?0:0)<CARDS[k].c-(pl.card?CARDS[pl.card].c:0)?'disabled':''}>${on?'Hired':'Hire $'+CARDS[k].c}</button></div><p>${CARDS[k].d}</p>${extra}</div>`}).join('');
-  return `<div class="card"><div class="row"><span class="dot" style="background:${p.color}"></span><h2>${esc(p.name)}'s plan</h2></div>
-  <p class="tag" style="margin:4px 0 0">Docked at <b>${CITIES[c].n}</b>. Sales happen first, then buys, then everyone sails.${emb?' <span class="warn">Embargo: no buying here this round.</span>':''}</p>
-  ${(()=>{const o=objInfo(p);return o?`<div class="cardx" style="border-color:var(--brass);background:rgba(184,137,47,.12)"><b>Secret objective:</b> ${o.text} <span class="tag">(${Math.min(o.v,o.t)}/${o.t}${o.v>=o.t?' ✓':''})</span><p style="margin:4px 0 0">Worth $${OBJ_BONUS} at the end. Keep it hidden: rivals who guess it can block you.</p></div>`:''})()}
+  return `<div class="card"><div class="row"><span class="dot" style="background:${p.color}"></span><h2>${esc(p.name)}'s plan</h2><button class="ghost" id="tips" aria-pressed="${TIPS}" style="margin-left:auto;min-width:44px" title="Show rules hints">${TIPS?'Hide hints':'?'}</button></div>
+  <p class="tag" style="margin:4px 0 0">Docked at <b>${CITIES[c].n}</b>.${T(' Sales happen first, then buys, then everyone sails.')}${emb?' <span class="warn">Embargo: no buying here this round.</span>':''}</p>
+  ${(()=>{const o=objInfo(p);return o?`<div class="cardx" style="border-color:var(--brass);background:rgba(184,137,47,.12)"><b>Secret objective:</b> ${o.text} <span class="tag">(${Math.min(o.v,o.t)}/${o.t}${o.v>=o.t?' ✓':''})</span>${T(`<p style="margin:4px 0 0">Worth $${OBJ_BONUS} at the end. Keep it hidden: rivals who guess it can block you.</p>`)}</div>`:''})()}
   ${sec('intel',intelPanel(p))}
   ${S.round>=RN()?`<p class="warn">Final round! Cargo still in your hold at the end counts at the sell price of the port you end in.</p>`:''}
   <div class="stats"><div><span>Cash now</span><b>$${p.cash}</b></div><div><span>Est. after</span><b>$${ca}</b></div><div><span>Hold after</span><b>${ha}/${p.cap}</b></div></div>
   <div class="row"><button class="ghost" id="sellall" ${load(p)-(p.rum||0)===0?'disabled':''}>Sell whole hold</button><button class="ghost" id="clearplan">Clear plan</button></div>
   ${goods}
   ${has('smug')?rumPanel(p):''}
-  <p class="tag">Estimates assume no one else trades here. If others do, you'll share the price swing.</p>
-  ${has('sab')?sec('sab',`<h3 style="margin-top:14px">Sabotage</h3><p class="tag" style="margin:4px 0 0">Optional. One per round, paid in cash.</p>${cards}`):''}${has('fin')?sec('fin',finPanel(p)):''}
-  ${has('deals')?sec('auc',auctionPanel(p)):''}${sec('grow',growPanel(p))}${has('deals')?sec('send',giftPanel(p)):''}
+  ${T(`<p class="tag">Estimates assume no one else trades here. If others do, you'll share the price swing.</p>`)}
+  ${has('sab')?sec('sab',`<h3 style="margin-top:14px">Sabotage</h3>${T(`<p class="tag" style="margin:4px 0 0">Optional. One per round, paid in cash.</p>`)}${cards}`):''}${has('fin')?sec('fin',finPanel(p)):''}
+  ${(()=>{const set=[Object.values(pl.bids||{}).some(v=>v>0)&&'bid',(pl.refit||pl.post)&&'build',giftOf(p).to>=0&&'send'].filter(Boolean),open=S.orders.some(o=>o.owner==null||o.owner<0);
+    return `<details class="sec" data-sec="more" ${OPEN.has('more')?'open':''}><summary>More actions${set.length?` <span class="tag">(${set.join(', ')} set)</span>`:open&&has('deals')?' <span class="tag">(auction open)</span>':''}</summary>${has('deals')?auctionPanel(p):''}${growPanel(p)}${has('deals')?giftPanel(p):''}</details>`})()}
   ${has('smug')?sec('customs',customsPanel(p)):''}
   <h3 style="margin-top:16px">Set course</h3>
   <div class="row" style="margin-top:8px">${dests(p).map(a=>`<button class="${pl.dest===a?'go':'ghost'}" data-to="${a}">${CITIES[a].n}</button>`).join('')}<button class="${pl.dest==null?'go':'ghost'}" data-to="${c}">Stay</button></div>
@@ -605,7 +612,7 @@ function planPanel(){
 }
 
 let REVSEEN='';
-const HEAD=/^(⚠|🔨|⛈|🔥|🗣|⛓|🚫|📰|🤝|☂|📜|🏠|🔧|💰|📦|🔎|✔|✖|🏦|🚨|🛃|🔍|.*turned back)/;
+const HEAD=/^(🎉|⚠|🔨|⛈|🔥|🗣|⛓|🚫|📰|🤝|☂|📜|🏠|🔧|💰|📦|🔎|✔|✖|🏦|🚨|🛃|🔍|.*turned back)/;
 function revealView(){const key=S.gid+':'+S.round,fresh=REVSEEN!==key;REVSEEN=key;const sh=S.show&&S.show.r===S.round-1?S.show:null,hide=hidC();
   const vals=sh?S.players.map((q,i)=>hide?sh.cash[i]:sh.worth[i]):[],mx=Math.max(1,...vals.map(Math.abs));
   const pnl=sh?`<h3 style="margin-top:12px">${hide?'Cash change this round':'Worth change this round'}</h3><ol class="pnl rv${fresh?'':' done'}">${S.players.map((q,i)=>({q,i,v:vals[i]})).sort((a,b)=>b.v-a.v).map(({q,i,v},k)=>`<li style="animation-delay:${(k*.15).toFixed(2)}s"><span class="dot" style="background:${q.color}"></span><span>${esc(q.name)}</span><span class="bar"><i style="left:${v<0?50-50*(-v/mx):50}%;width:${50*Math.abs(v)/mx}%;background:${v<0?'var(--coral)':'var(--good)'}"></i></span><b class="${v<0?'dear':'cheap'}">${v<0?'−':'+'}$${Math.abs(Math.round(v))}</b></li>`).join('')}</ol>
@@ -652,7 +659,7 @@ const TUNE=[
  ['Dm',[74,'-',72,74,77,'-']],['C',[79,'-',77,76,74,72]],['F',[74,'-',72,69,'-',67]],['A',[69,'-','-',69,null,null]],
  ['F',[77,'-',77,76,'-',74]],['C',[72,'-',76,79,'-',null]],['Dm',[77,'-',76,74,'-',72]],['Am',[76,'-','-',72,null,69]],
  ['Bb',[70,'-',74,77,'-',74]],['F',[72,'-',69,72,'-',77]],['Gm',[74,'-',70,67,'-',69]],['A',[73,'-','-',74,null,null]]];
-const BPM=112,E8=60/BPM/2; // eighth-note length (dotted-quarter pulse feel)
+let E8=60/112/2; // eighth-note length (dotted-quarter pulse feel)
 function schedBar(t,i,intense){const [cn,mel]=TUNE[i%TUNE.length],[r,maj]=CH[cn],third=r+(maj?4:3),fifth=r+7;
   // bass: root on 1, fifth on 4
   tone(MUS,t,r-12,E8*2.4,{type:'triangle',vol:.32,rel:.15});tone(MUS,t+3*E8,fifth-12,E8*2.4,{type:'triangle',vol:.26,rel:.15});
@@ -666,7 +673,7 @@ function schedBar(t,i,intense){const [cn,mel]=TUNE[i%TUNE.length],[r,maj]=CH[cn]
   const up=intense&&(i%32)>=16?12:0;
   mel.forEach((n,k)=>{if(n==null||n==='-')return;let d=1;while(mel[k+d]==='-')d++;tone(MUS,t+k*E8,n+up,E8*d*.92,{type:'triangle',vol:.11,att:.02,rel:.1,vib:12})})}
 function musicStart(){if(!audioInit()||SEQ)return;if(AC.state==='suspended')AC.resume();let bar=0,next=AC.currentTime+.15;
-  SEQ=setInterval(()=>{if(!AC)return;while(next<AC.currentTime+.4){if(AUD.music)schedBar(next,bar,bar>=16);bar=(bar+1)%32;next+=E8*6}},60)}
+  SEQ=setInterval(()=>{if(!AC)return;while(next<AC.currentTime+.4){E8=60/(S&&S.phase!=='setup'&&S.round&&highSeason()&&S.phase!=='over'?128:112)/2;if(AUD.music)schedBar(next,bar,bar>=16||(S&&S.round&&S.phase!=='setup'&&highSeason()));bar=(bar+1)%32;next+=E8*6}},60)}
 function sfx(k){if(!AUD.sfx||!audioInit())return;if(AC.state==='suspended')AC.resume();const t=AC.currentTime+.01;
   if(k==='coin'){tone(SFX,t,88,.05,{type:'square',vol:.07,rel:.08});tone(SFX,t+.06,93,.08,{type:'square',vol:.07,rel:.25})}
   if(k==='buy'){noise(SFX,t,.09,{vol:.35,f:900,q:3});tone(SFX,t,52,.06,{type:'triangle',vol:.2,rel:.08})}
@@ -753,13 +760,13 @@ function hostCheck(){
   if(S.phase==='reveal'){S.phase='plan';note(`Round ${S.round} — plans are being made.`)}
   const out=S;S=keep;ON.ref.set(out).catch(()=>{ON.busy=0;MSG='Could not save the round. Trying again on the next update.';render()})}
 async function startOnline(){const seats=ON.seats.slice(0,7);if(seats.length<2)return;
-  startGame(seats.map(x=>x.name),seats.map(x=>x.uid),ON.game.lvl||1,ON.game.len||14);const g={...S,host:NET.uid};delete g.cover;delete g.turn;
+  startGame(seats.map(x=>x.name),seats.map(x=>x.uid),ON.game.lvl||1,ON.game.len||10);const g={...S,host:NET.uid};delete g.cover;delete g.turn;
   try{await ON.ref.set(g)}catch(e){MSG='Could not start ('+(e?.code||'error')+').';render()}}
 function lobbyView(){const host=ON.game?.host===NET.uid,n=ON.seats.length;
   return `<div class="setup card"><p class="tag">Room code</p><h1 style="letter-spacing:.12em">${esc(ON.code)}</h1>
   <p class="help">Friends open this same page, choose <b>Join room</b> and type the code. ${n>7?'Only the first 7 to join will play.':''}</p>
   <ol class="lb">${ON.seats.map((x,i)=>`<li><span class="dot" style="background:${COLORS[i%7]}"></span>${esc(x.name)}${x.uid===NET.uid?' <span class="tag">(you)</span>':''}${x.uid===ON.game?.host?' <span class="tag">host</span>':''}</li>`).join('')}</ol>
-  ${host?lvlSelect('lvl2',Math.min(3,ON.game?.lvl||1))+lenSelect('len2',ON.game?.len||14):`<p class="help">Mode ${Math.min(3,ON.game?.lvl||1)}: ${LEVELS[Math.min(3,ON.game?.lvl||1)-1][0]}. ${LEVELS[Math.min(3,ON.game?.lvl||1)-1][1]} ${ON.game?.len||14} rounds.</p>`}
+  ${host?lvlSelect('lvl2',Math.min(3,ON.game?.lvl||1))+lenSelect('len2',ON.game?.len||10):`<p class="help">Mode ${Math.min(3,ON.game?.lvl||1)}: ${LEVELS[Math.min(3,ON.game?.lvl||1)-1][0]}. ${LEVELS[Math.min(3,ON.game?.lvl||1)-1][1]} ${ON.game?.len||10} rounds.</p>`}
   ${host?`<button class="go" id="ostart" ${n<2?'disabled':''}>${n<2?'Waiting for at least 2 captains':'Start with '+Math.min(n,7)+' captains'}</button>`:'<p class="help">Waiting for the host to start…</p>'}
   ${MSG?`<p class="warn">${esc(MSG)}</p>`:''}</div>`}
 function waitView(){const all=S.players.every(p=>ready(p.uid));
@@ -815,12 +822,12 @@ function renderInner(){
     if(S.phase==='lobby'){$('#sub').textContent='Waiting in the harbour';app.innerHTML=lobbyView();return}
     if(S.phase==='draft'){$('#sub').textContent='Starting-port draft';app.innerHTML=draftScreen();return}
     const me=ON.me>=0?S.players[ON.me]:null,showRev=S.phase==='plan'&&S.round>1&&ON.ack!==S.gid+S.round&&(S.reveal||[]).length;SHOWREV=!!showRev;
-    $('#sub').textContent=S.phase==='over'?'Season over.':`Round ${S.round} of ${RN()} · ${LEVELS[L()-1][0]}`+(me?'':' · watching');
+    $('#sub').textContent=S.phase==='over'?'Season over.':`Round ${S.round} of ${RN()} · ${LEVELS[L()-1][0]}${highSeason()?' · 🎉 High season':''}`+(me?'':' · watching');
     const side=S.phase==='over'?overView():showRev?revealView():!me?'<div class="card"><h2>Watching</h2><p class="tag">This game started before you joined.</p></div>':ON.my?.locked?waitView():planPanel();
     app.innerHTML=`${MSG?`<p class="warn">${esc(MSG)}</p>`:''}<main><div class="mapcol">${mapSVG(me&&S.phase==='plan'&&!showRev&&!ON.my?.locked?me:null)}</div><div class="stack-col side">${side}</div><div class="stack-col boardcol">${board()}</div></main>`;return}
   if(S.phase==='setup'){$('#status').innerHTML='';$('#sub').textContent='Buy low, sail far, sell high.';app.innerHTML=setupView();return save()}
   const planning=S.phase==='plan'&&!S.cover,p=planning?cur():null;
-  $('#sub').textContent=S.phase==='over'?'Season over.':`Round ${S.round} of ${RN()} · ${LEVELS[L()-1][0]}`;
+  $('#sub').textContent=S.phase==='over'?'Season over.':`Round ${S.round} of ${RN()} · ${LEVELS[L()-1][0]}${highSeason()?' · 🎉 High season':''}`;
   $('#status').innerHTML=S.phase==='over'?'':`<button class="ghost" id="quit">Quit game</button>`;
   if(S.phase==='draft'){app.innerHTML=S.cover?draftCover():draftScreen();return save()}
   if(S.phase==='plan'&&S.cover){app.innerHTML=coverView();return save()}
@@ -839,6 +846,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='start')startGame();
   else if(t.id==='uncover'){S.cover=false;sfx('page');render();scrollTo(0,0)}
   else if(d.a){sfx(d.a==='s'?'coin':'buy');adjust(d.a,+d.g,d.d==='all'||d.d==='max'?d.d:+d.d)}
+  else if(t.id==='tips'){TIPS=!TIPS;try{localStorage.setItem('mt-tips',TIPS?'1':'0')}catch(x){}render()}
   else if(t.id==='sellall'){const p=cur();p.plan.sell=p.hold.slice();sfx('coin');render()}
   else if(t.id==='clearplan'){const p=cur();p.plan=blankPlan();if(S.online&&ON.my)ON.my.plan=p.plan;sfx('page');render()}
   else if(t.id==='amus')setAud('music',!AUD.music);
@@ -870,7 +878,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='ostart')startOnline();
   else if(t.id==='leave'){MSG='';leave()}
   else if(t.id==='takehost')ON.ref.update({host:NET.uid}).catch(()=>{});
-  else if(t.id==='relobby')ON.ref.set({phase:'lobby',host:NET.uid,created:Date.now(),lvl:L(),len:S.rounds||14}).catch(()=>{});
+  else if(t.id==='relobby')ON.ref.set({phase:'lobby',host:NET.uid,created:Date.now(),lvl:L(),len:S.rounds||10}).catch(()=>{});
   else if(t.id==='again'){const n=S.players.map(p=>p.name);S=fresh();S.names=n;render()}
   else if(t.id==='quit'){if(d.sure){const n=S.players.map(p=>p.name);S=fresh();S.names=n;render()}else{d.sure=1;t.textContent='Tap again to quit'}}
 });
@@ -878,7 +886,7 @@ document.addEventListener('change',e=>{
   const t=e.target,f=t.dataset.f;
   if(t.id==='lvl'){try{localStorage.setItem('mt-mode',t.value)}catch(x){}return render()}
   if(t.id==='lvl2'&&ON){ON.ref.update({lvl:+t.value}).catch(()=>{});return}
-  if(t.id==='len'){try{localStorage.setItem('mt-len',t.value)}catch(x){}return render()}
+  if(t.id==='len'){try{localStorage.setItem('mt-len2',t.value)}catch(x){}return render()}
   if(t.id==='len2'&&ON){ON.ref.update({len:+t.value}).catch(()=>{});return}
   if(t.id==='shto'&&S.phase==='plan'){const p=cur(),to=+t.value,sh=(p.intel||[]).filter(x=>x.land===S.round+1&&cardFor(x));p.plan.share=to>=0&&sh.length?{to,c:sh[0].c,land:S.round+1}:null;return render()}
   if(t.id==='shc'&&S.phase==='plan'){const p=cur();if(p.plan.share)p.plan.share.c=+t.value;return render()}
