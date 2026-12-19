@@ -58,7 +58,16 @@ ol,ul{margin:0;padding:0;list-style:none}
 .setup{max-width:560px;margin:auto;display:grid;gap:14px}
 .help{font-size:15px;color:var(--mute)}
 .help b{color:var(--ink)}
-@media(prefers-reduced-motion:no-preference){.ship{transition:transform .5s ease}}
+main{grid-template-areas:"map side" "board side";grid-template-rows:auto 1fr}
+.mapcol{grid-area:map}.side{grid-area:side;align-self:start}.boardcol{grid-area:board;align-self:start}
+@media(max-width:860px){main{grid-template-areas:"map" "side" "board";grid-template-rows:auto}}
+.lockbar{position:sticky;bottom:0;z-index:2;margin:14px -18px -18px;padding:10px 18px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(rgba(230,210,164,.92),#e6d2a4 30%);border-top:1px solid var(--line);border-radius:0 0 5px 5px}
+.lockbar p{margin:0 0 8px;font-size:15px;color:var(--mute)}
+.step button.mini{min-width:44px;font-size:14px;padding:4px 6px}
+.hint{font-size:14px;color:var(--mute);font-style:italic}
+#audio button{min-height:36px;padding:4px 10px;font-size:15px}
+@media(max-width:560px){#audio button{font-size:13px;padding:4px 8px}}
+@media(prefers-reduced-motion:no-preference){.rv li{animation:rvIn .45s ease both}.rv.done li{animation:none}@keyframes rvIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
 .step{display:inline-flex;align-items:center;gap:4px}
 .step button{min-width:40px;padding:4px 0}
 .step b{min-width:26px;text-align:center}
@@ -77,7 +86,7 @@ details.sec[open]>summary::before{content:"▾"}
 
 <header class="band">
   <div><h1>Merchant Tides</h1><p id="sub">Buy low, sail far, sell high.</p></div>
-  <div class="row" id="status"></div>
+  <div class="row"><div class="row" id="audio"></div><div class="row" id="status"></div></div>
 </header>
 <div class="band" id="app"></div>
 
@@ -210,6 +219,8 @@ function cashAfter(p){const c=p.city,pl=p.plan;let v=p.cash;
 function holdAfter(p){return load(p)-p.plan.sell.reduce((a,b)=>a+b,0)+p.plan.buy.reduce((a,b)=>a+b,0)-giftOf(p).goods.reduce((a,b)=>a+b,0)+(p.plan.rumBuy||0)-Math.min(p.plan.rumSell||0,p.rum||0)}
 const noBuy=c=>S.embargo.includes(c);
 function adjust(kind,g,d){const p=cur(),pl=p.plan;
+  if(d==='all'){pl.sell[g]=p.hold[g];return render()}
+  if(d==='max'){if(noBuy(p.city))return;let k=0;while(k++<99){const o=pl.buy[g];pl.buy[g]=o+1;if(holdAfter(p)>capAfter(p)||cashAfter(p)<0||pl.buy[g]>stockAt(p.city,g)){pl.buy[g]=o;break}}return render()}
   if(kind==='s'){pl.sell[g]=Math.min(p.hold[g],Math.max(0,pl.sell[g]+d))}
   else{if(noBuy(p.city))return;const n=Math.max(0,pl.buy[g]+d);const old=pl.buy[g];pl.buy[g]=n;
     if(holdAfter(p)>capAfter(p)||cashAfter(p)<0||n>stockAt(p.city,g))pl.buy[g]=old}
@@ -466,7 +477,7 @@ function draftCover(){const pk=picker();
   <h2>Pass to ${esc(pk.name)}</h2><p class="help">Pick ${S.dpick+1} of ${S.players.length} in the starting-port draft.</p>
   <button class="go" id="uncover">I'm ${esc(pk.name)}, show the ports</button></div>`}
 function draftScreen(){const rows=CITIES.map((c,ci)=>`<tr><td>${c.n}</td>${GOODS.map((g,gi)=>{const v=buyP(ci,gi),cl=v<g.b*.8?'cheap':v>g.b*1.2?'dear':'';return `<td class="${cl}">$${v}</td>`}).join('')}</tr>`).join('');
-  return `<main><div class="stack-col">${mapSVG(null,freePorts())}<div class="card"><h3>Price board</h3><div class="scroll"><table><thead><tr><th>Port</th>${GOODS.map(g=>`<th>${g.n}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div></div><div class="stack-col">${draftView()}</div></main>`}
+  return `<main><div class="mapcol">${mapSVG(null,freePorts())}</div><div class="stack-col boardcol"><div class="card"><h3>Price board</h3><div class="scroll"><table><thead><tr><th>Port</th>${GOODS.map(g=>`<th>${g.n}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div></div><div class="stack-col side">${draftView()}</div></main>`}
 
 /* ---------- views ---------- */
 const COAST=CITIES.map((c,i)=>{let z=i*971+13;const r=()=>{z=(z*9301+49297)%233280;return z/233280};return Array.from({length:14},()=>1+(r()-.5)*.34)});
@@ -497,7 +508,7 @@ function mapSVG(p,over){
       <text x="${c.x}" y="${c.y+58}" text-anchor="middle" font-size="14" font-style="italic" fill="${em?WAX:INK}" stroke="${PAPERC}" stroke-width="3" paint-order="stroke" opacity=".85">${em?'embargoed':Math.min(...c.m)>=1?'trading hub':'makes '+GOODS[home(i)].n.toLowerCase()+(has('smug')&&COVES.includes(i)?' · rum cove':'')}</text></g>`}).join('');
   const posts=Object.entries(S.posts||{}).map(([c,o])=>{const C=CITIES[c],q=S.players[o];return q?`<g><path d="M${C.x-52} ${C.y+4}v-30" stroke="${INK}" stroke-width="2"/><path d="M${C.x-52} ${C.y-26}h18l-4 5 4 5h-18z" fill="${q.color}" stroke="${INK}"/></g>`:''}).join('');
   const ships=(S.players||[]).map((q,i)=>{if(q.city<0)return '';const c=CITIES[q.city],a=i*0.9-2.5,x=c.x+Math.cos(a)*82,y=c.y-26+Math.sin(a)*24;
-    return `<g class="ship" style="transform:translate(${x}px,${y}px)">${p===q?`<ellipse cx="0" cy="-8" rx="30" ry="26" fill="none" stroke="${WAX}" stroke-width="2" stroke-dasharray="4 4"/>`:''}${SHIP(q.color)}</g>`}).join('');
+    return `<g class="ship" data-ship="${i}" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}" style="transform:translate(${x}px,${y}px)">${p===q?`<ellipse cx="0" cy="-8" rx="30" ry="26" fill="none" stroke="${WAX}" stroke-width="2" stroke-dasharray="4 4"/>`:''}${SHIP(q.color)}</g>`}).join('');
   const rose=[0,45,90,135,180,225,270,315].map((d,k)=>`<path d="M0 0L${k%2?5:7} -${k%2?6:9}L0 -${k%2?30:46}L-${k%2?5:7} -${k%2?6:9}Z" transform="rotate(${d})" fill="${k===0?WAX:k%2?'#a98448':INK}" stroke="${INK}" stroke-width=".8"/>`).join('');
   return `<svg viewBox="0 0 1000 600" id="map" aria-label="Sea chart" style="font-family:'IM Fell English',Georgia,serif"><defs>
     <pattern id="pp" patternUnits="userSpaceOnUse" width="384" height="384"><image href="data:image/jpeg;base64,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" width="384" height="384"/></pattern>
@@ -536,14 +547,23 @@ function coverView(){const p=cur();
   <h2>Pass to ${esc(p.name)}</h2><p class="help">Round ${S.round} · captain ${S.turn+1} of ${S.players.length}. Everyone else, look away.</p>
   <button class="go" id="uncover">I'm ${esc(p.name)} — show my plan</button></div>`}
 
+// best sell price this captain knows of one hop away (live where they see live prices, otherwise what they last saw)
+function nearHint(p,g){const live=liveCities(p);let best=null;
+  dests(p).forEach(d=>{const sn=p.seen?.[d],v=live.includes(d)?buyP(d,g):sn?sn.pr[g]:null;if(v==null)return;const sv=Math.max(1,Math.round(v*SPREAD));
+    if(!best||sv>best.v)best={v:sv,d,r:live.includes(d)?null:sn?.r}});
+  if(!best)return '';const here=sellP(p.city,g),gain=best.v-buyP(p.city,g);
+  return `<div class="hint" style="grid-column:1/-1">Best known nearby: sells ~$${best.v} at ${CITIES[best.d].n}${best.r!=null?` (seen round ${best.r})`:''}${gain>0?` · <span class="cheap">~$${gain} a unit if you buy here</span>`:''}</div>`}
+function planSummary(p){const pl=p.plan,f=(a)=>a.map((n,i)=>n?n+' '+GOODS[i].n.toLowerCase():'').filter(Boolean).join(', ');
+  const s=f(pl.sell),b=f(pl.buy),parts=[s&&'sell '+s,b&&'buy '+b,pl.dest!=null?'sail to '+CITIES[pl.dest].n:'stay in '+CITIES[p.city].n].filter(Boolean);
+  return parts.join(' · ').replace(/^./,c=>c.toUpperCase())+`. Cash after ≈ $${cashAfter(p)}.`}
 function planPanel(){
   const p=cur(),c=p.city,pl=p.plan,ca=cashAfter(p),ha=holdAfter(p),emb=noBuy(c);
   const goods=GOODS.map((g,i)=>{const bp=buyP(c,i),cl=bp<g.b*.8?'cheap':bp>g.b*1.2?'dear':'',o=S.orders.find(o=>o.city===c&&o.good===i&&o.owner===S.players.indexOf(p));
     return `<div class="good"><div><b>${g.n}</b> <span class="tag">hold ${p.hold[i]} · ${stockAt(c,i)} in port</span>${o?` <span class="tag" style="color:var(--brass)">order $${o.price}×${o.qty}</span>`:''}</div>
     <div class="${cl}">buy $${bp}</div><div>sell $${sellP(c,i)}</div>
     <div class="row" style="grid-column:1/-1;justify-content:space-between">
-      <span class="step"><span class="tag">Sell</span><button class="ghost" data-a="s" data-g="${i}" data-d="-1" aria-label="Sell one less ${g.n}">−</button><b>${pl.sell[i]}</b><button class="ghost" data-a="s" data-g="${i}" data-d="1" aria-label="Sell one more ${g.n}">+</button></span>
-      <span class="step"><span class="tag">Buy</span><button class="ghost" data-a="b" data-g="${i}" data-d="-1" aria-label="Buy one less ${g.n}">−</button><b>${pl.buy[i]}</b><button data-a="b" data-g="${i}" data-d="1" ${emb||pl.buy[i]>=stockAt(c,i)?'disabled':''} aria-label="Buy one more ${g.n}">+</button></span></div></div>`}).join('');
+      <span class="step"><span class="tag">Sell</span><button class="ghost" data-a="s" data-g="${i}" data-d="-1" aria-label="Sell one less ${g.n}">−</button><b>${pl.sell[i]}</b><button class="ghost" data-a="s" data-g="${i}" data-d="1" aria-label="Sell one more ${g.n}">+</button><button class="ghost mini" data-a="s" data-g="${i}" data-d="all" ${!p.hold[i]||pl.sell[i]>=p.hold[i]?'disabled':''} aria-label="Sell all ${g.n}">All</button></span>
+      <span class="step"><span class="tag">Buy</span><button class="ghost" data-a="b" data-g="${i}" data-d="-1" aria-label="Buy one less ${g.n}">−</button><b>${pl.buy[i]}</b><button data-a="b" data-g="${i}" data-d="1" ${emb||pl.buy[i]>=stockAt(c,i)?'disabled':''} aria-label="Buy one more ${g.n}">+</button><button class="mini" data-a="b" data-g="${i}" data-d="max" ${emb||pl.buy[i]>=stockAt(c,i)?'disabled':''} aria-label="Buy as many ${g.n} as you can">Max</button></span></div>${nearHint(p,i)}</div>`}).join('');
   const cards=KINDS.map(k=>{const on=pl.card===k;let extra='';
     if(on&&k==='rumor')extra=`<div class="row"><select id="ra" data-arg="city">${CITIES.map((x,j)=>`<option value="${j}" ${pl.arg.city===j?'selected':''}>${x.n}</option>`).join('')}</select><select id="rg" data-arg="good">${GOODS.map((x,j)=>`<option value="${j}" ${pl.arg.good===j?'selected':''}>${x.n}</option>`).join('')}</select></div>`;
     if(on&&k==='embargo')extra=`<select id="ea" data-arg="city">${CITIES.map((x,j)=>`<option value="${j}" ${pl.arg.city===j?'selected':''}>${x.n}</option>`).join('')}</select>`;
@@ -553,7 +573,9 @@ function planPanel(){
   <p class="tag" style="margin:4px 0 0">Docked at <b>${CITIES[c].n}</b>. Sales happen first, then buys, then everyone sails.${emb?' <span class="warn">Embargo: no buying here this round.</span>':''}</p>
   ${(()=>{const o=objInfo(p);return o?`<div class="cardx" style="border-color:var(--brass);background:rgba(184,137,47,.12)"><b>Secret objective:</b> ${o.text} <span class="tag">(${Math.min(o.v,o.t)}/${o.t}${o.v>=o.t?' ✓':''})</span><p style="margin:4px 0 0">Worth $${OBJ_BONUS} at the end. Keep it hidden: rivals who guess it can block you.</p></div>`:''})()}
   ${sec('intel',intelPanel(p))}
+  ${S.round>=RN()?`<p class="warn">Final round! Cargo still in your hold at the end counts at the sell price of the port you end in.</p>`:''}
   <div class="stats"><div><span>Cash now</span><b>$${p.cash}</b></div><div><span>Est. after</span><b>$${ca}</b></div><div><span>Hold after</span><b>${ha}/${p.cap}</b></div></div>
+  <div class="row"><button class="ghost" id="sellall" ${load(p)-(p.rum||0)===0?'disabled':''}>Sell whole hold</button><button class="ghost" id="clearplan">Clear plan</button></div>
   ${goods}
   ${has('smug')?rumPanel(p):''}
   <p class="tag">Estimates assume no one else trades here. If others do, you'll share the price swing.</p>
@@ -564,12 +586,79 @@ function planPanel(){
   <div class="row" style="margin-top:8px">${dests(p).map(a=>`<button class="${pl.dest===a?'go':'ghost'}" data-to="${a}">${CITIES[a].n}</button>`).join('')}<button class="${pl.dest==null?'go':'ghost'}" data-to="${c}">Stay</button></div>
   ${pl.dest!=null&&has('sea')?(()=>{const pa=route(c,pl.dest),r=pa.slice(1).reduce((q,x,i)=>q*(1-stormP(edge(pa[i],x))),1);return `<p class="tag" style="margin-top:10px">Chance of a storm on this voyage: <b class="${r<.8?'dear':''}">${Math.round((1-r)*100)}%</b></p>`})():''}
   ${has('smug')&&pl.dest!=null?declPanel(p):''}
-  <button class="go" id="lock" style="width:100%;margin-top:14px">Lock in plan</button></div>`;
+  <div class="lockbar"><p>${esc(planSummary(p))}</p><button class="go" id="lock" style="width:100%">Lock in plan</button></div></div>`;
 }
 
-function revealView(){
-  return `<div class="card"><h2>Round ${S.round-1} revealed</h2><ul class="log" style="max-height:none;margin:10px 0;color:var(--ink)">${S.reveal.map(l=>`<li>${esc(l)}</li>`).join('')||'<li>A quiet round.</li>'}</ul>
+let REVSEEN='';
+function revealView(){const key=S.gid+':'+S.round,fresh=REVSEEN!==key;REVSEEN=key;const step=Math.min(.35,4/Math.max(1,S.reveal.length));
+  return `<div class="card"><h2>Round ${S.round-1} revealed</h2><ul class="log rv${fresh?'':' done'}" style="max-height:none;margin:10px 0;color:var(--ink)" title="Tap to show everything">${S.reveal.map((l,i)=>`<li style="animation-delay:${(i*step).toFixed(2)}s">${esc(l)}</li>`).join('')||'<li>A quiet round.</li>'}</ul>
   <button class="go" id="next" style="width:100%">Plan round ${S.round}</button></div>`}
+
+/* ---------- music and sound (all synthesized with Web Audio, no files) ---------- */
+const AUD=(()=>{let o={music:true,sfx:true,vol:.6};try{Object.assign(o,JSON.parse(localStorage.getItem('mt-audio'))||{})}catch(e){}return o})();
+const saveAud=()=>{try{localStorage.setItem('mt-audio',JSON.stringify(AUD))}catch(e){}};
+let AC=null,BUS=null,MUS=null,SFX=null,SEA=null,SEQ=null;
+function audioInit(){if(AC)return AC;const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
+  AC=new C();BUS=AC.createGain();BUS.gain.value=AUD.vol;
+  const comp=AC.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=4;BUS.connect(comp).connect(AC.destination);
+  MUS=AC.createGain();MUS.gain.value=AUD.music?.55:0;MUS.connect(BUS);SFX=AC.createGain();SFX.gain.value=AUD.sfx?.9:0;SFX.connect(BUS);
+  // a little room reverb from a decaying noise impulse
+  const len=AC.sampleRate*1.6,ir=AC.createBuffer(2,len,AC.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}
+  const rv=AC.createConvolver();rv.buffer=ir;const wet=AC.createGain();wet.gain.value=.22;MUS.connect(rv);rv.connect(wet).connect(BUS);
+  // the sea: filtered noise that swells slowly
+  const nb=AC.createBuffer(1,AC.sampleRate*4,AC.sampleRate),nd=nb.getChannelData(0);let last=0;for(let i=0;i<nd.length;i++){last=(last+.02*(Math.random()*2-1))/1.02;nd[i]=last*3.5}
+  const ns=AC.createBufferSource();ns.buffer=nb;ns.loop=true;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=500;
+  SEA=AC.createGain();SEA.gain.value=.18;const lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=.09;lg.gain.value=.12;lfo.connect(lg).connect(SEA.gain);
+  ns.connect(lp).connect(SEA).connect(MUS);ns.start();lfo.start();
+  return AC}
+const hz=m=>440*Math.pow(2,(m-69)/12);
+function tone(dest,t,m,dur,{type='triangle',vol=.2,att=.01,rel=.25,det=0,vib=0,cut=0}={}){
+  const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=hz(m);o.detune.value=det;
+  if(vib){const l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=5.5;lg.gain.value=vib;l.connect(lg).connect(o.detune);l.start(t);l.stop(t+dur+rel)}
+  let n=o;if(cut){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=cut;o.connect(f);n=f}
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.setValueAtTime(vol,t+Math.max(att,dur-.02));g.gain.exponentialRampToValueAtTime(.0001,t+dur+rel);
+  n.connect(g).connect(dest);o.start(t);o.stop(t+dur+rel+.05)}
+function noise(dest,t,dur,{vol=.3,f=1200,q=1,type='bandpass'}={}){const b=AC.createBuffer(1,Math.ceil(AC.sampleRate*dur),AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(fl).connect(g).connect(dest);s.start(t)}
+// An original tune in D minor, 6/8 at a rolling sea-shanty lilt. Each bar: chord root (MIDI) + quality, and six eighth-note melody steps (null = rest, '-' = hold).
+const CH={Dm:[50,0],C:[48,1],F:[53,1],Am:[57,0],A:[57,1],Bb:[46,1],Gm:[55,0]};
+const TUNE=[
+ ['Dm',[74,'-',72,74,77,'-']],['C',[76,'-',74,72,'-',67]],['Dm',[69,'-',72,74,'-',74]],['Am',[72,'-',69,69,'-',null]],
+ ['Dm',[74,'-',72,74,77,'-']],['C',[79,'-',77,76,74,72]],['F',[74,'-',72,69,'-',67]],['A',[69,'-','-',69,null,null]],
+ ['F',[77,'-',77,76,'-',74]],['C',[72,'-',76,79,'-',null]],['Dm',[77,'-',76,74,'-',72]],['Am',[76,'-','-',72,null,69]],
+ ['Bb',[70,'-',74,77,'-',74]],['F',[72,'-',69,72,'-',77]],['Gm',[74,'-',70,67,'-',69]],['A',[73,'-','-',74,null,null]]];
+const BPM=112,E8=60/BPM/2; // eighth-note length (dotted-quarter pulse feel)
+function schedBar(t,i,intense){const [cn,mel]=TUNE[i%TUNE.length],[r,maj]=CH[cn],third=r+(maj?4:3),fifth=r+7;
+  // bass: root on 1, fifth on 4
+  tone(MUS,t,r-12,E8*2.4,{type:'triangle',vol:.32,rel:.15});tone(MUS,t+3*E8,fifth-12,E8*2.4,{type:'triangle',vol:.26,rel:.15});
+  // squeezebox chords on 1 and 4, and a soft off-beat stab
+  [0,3].forEach(k=>[r,third,fifth].forEach(n=>[-7,7].forEach(d=>tone(MUS,t+k*E8,n+12,E8*2.6,{type:'sawtooth',vol:.026,att:.04,rel:.12,det:d,cut:1300}))));
+  if(intense)[2,5].forEach(k=>[third,fifth].forEach(n=>tone(MUS,t+k*E8,n+12,E8*.6,{type:'sawtooth',vol:.02,cut:1600})));
+  // frame drum and a knock
+  noise(MUS,t,.25,{vol:.5,f:110,q:.9,type:'lowpass'});noise(MUS,t+3*E8,.18,{vol:.25,f:140,q:.9,type:'lowpass'});
+  [2,5].forEach(k=>noise(MUS,t+k*E8,.04,{vol:.07,f:3200,q:2}));
+  // tin whistle melody (an octave up on the B section's second pass)
+  const up=intense&&(i%32)>=16?12:0;
+  mel.forEach((n,k)=>{if(n==null||n==='-')return;let d=1;while(mel[k+d]==='-')d++;tone(MUS,t+k*E8,n+up,E8*d*.92,{type:'triangle',vol:.11,att:.02,rel:.1,vib:12})})}
+function musicStart(){if(!audioInit()||SEQ)return;if(AC.state==='suspended')AC.resume();let bar=0,next=AC.currentTime+.15;
+  SEQ=setInterval(()=>{if(!AC)return;while(next<AC.currentTime+.4){if(AUD.music)schedBar(next,bar,bar>=16);bar=(bar+1)%32;next+=E8*6}},60)}
+function sfx(k){if(!AUD.sfx||!audioInit())return;if(AC.state==='suspended')AC.resume();const t=AC.currentTime+.01;
+  if(k==='coin'){tone(SFX,t,88,.05,{type:'square',vol:.07,rel:.08});tone(SFX,t+.06,93,.08,{type:'square',vol:.07,rel:.25})}
+  if(k==='buy'){noise(SFX,t,.09,{vol:.35,f:900,q:3});tone(SFX,t,52,.06,{type:'triangle',vol:.2,rel:.08})}
+  if(k==='tick')tone(SFX,t,84,.02,{type:'triangle',vol:.06,rel:.04});
+  if(k==='seal'){noise(SFX,t,.22,{vol:.7,f:180,q:.8,type:'lowpass'});tone(SFX,t,40,.08,{type:'sine',vol:.35,rel:.2})}
+  if(k==='page')noise(SFX,t,.28,{vol:.18,f:2500,q:.6});
+  if(k==='bell'){[0,.002].forEach((d,j)=>[[79,1],[86,.5],[91,.3]].forEach(([n,v])=>tone(SFX,t+d,n,.05,{type:'sine',vol:.12*v,rel:1.8,det:j*6})))}
+  if(k==='thunder'){noise(SFX,t,2.2,{vol:.6,f:90,q:.5,type:'lowpass'});noise(SFX,t+.15,1.4,{vol:.3,f:300,q:.5,type:'lowpass'})}
+  if(k==='fanfare')[[62,0],[66,.18],[69,.36],[74,.54],[74,.9]].forEach(([n,d],i)=>{tone(SFX,t+d,n,i===4?.9:.16,{type:'sawtooth',vol:.06,cut:2200,rel:.3});tone(SFX,t+d,n-12,i===4?.9:.16,{type:'triangle',vol:.1,rel:.3})});
+  if(k==='horn'){tone(SFX,t,50,.7,{type:'sawtooth',vol:.07,att:.08,cut:700,rel:.4});tone(SFX,t,57,.7,{type:'sawtooth',vol:.05,att:.08,cut:700,rel:.4})}}
+function audioUI(){const el=$('#audio');if(!el)return;
+  el.innerHTML=`<button class="ghost" id="amus" aria-pressed="${AUD.music}" title="Music (M)">${AUD.music?'♪ Music on':'♪ Music off'}</button><button class="ghost" id="asfx" aria-pressed="${AUD.sfx}" title="Sound effects">${AUD.sfx?'🔔 Sounds on':'🔕 Sounds off'}</button><input id="avol" type="range" min="0" max="1" step=".05" value="${AUD.vol}" aria-label="Volume" style="width:90px;min-height:0;padding:0;accent-color:#b8892f">`}
+function setAud(k,v){AUD[k]=v;saveAud();if(AC){const t=AC.currentTime;if(k==='music')MUS.gain.setTargetAtTime(v?.55:0,t,.3);if(k==='sfx')SFX.gain.setTargetAtTime(v?.9:0,t,.05);if(k==='vol')BUS.gain.setTargetAtTime(v,t,.05)}
+  if(k==='music'&&v)musicStart();audioUI()}
+// browsers only allow sound after a tap: start the music on the first one
+addEventListener('pointerdown',()=>{if(AUD.music)musicStart();else audioInit()},{once:true,capture:true});
+addEventListener('keydown',e=>{if(e.key==='m'&&!e.target.closest('input,select,textarea'))setAud('music',!AUD.music)});
 
 /* ---------- online rooms (shared database) ---------- */
 let ON=null,MSG='';const NET={db:undefined,uid:null};
@@ -684,7 +773,16 @@ function overView(){
   ${S.online?(S.host===NET.uid?'<button class="go" id="relobby">New game, same room</button>':'<p class="help">The host can start a new game in this room.</p>'):'<button class="go" id="again">New game, same crew</button>'}</div>`;
 }
 
-function render(){
+const LASTPOS={};let LASTKEY='';
+function afterRender(){audioUI();
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll('.ship[data-ship]').forEach(el=>{const k=(S.gid||'')+el.dataset.ship,x=+el.dataset.x,y=+el.dataset.y,o=LASTPOS[k];LASTPOS[k]=[x,y];
+    if(!still&&o&&(Math.abs(o[0]-x)>1||Math.abs(o[1]-y)>1)&&el.animate)el.animate([{transform:`translate(${o[0]}px,${o[1]}px)`},{transform:`translate(${x}px,${y}px)`}],{duration:1400,easing:'ease-in-out'})});
+  const showRev=!!document.querySelector('.rv'),key=S.phase+':'+(S.round||0)+':'+showRev;if(key===LASTKEY)return;const was=LASTKEY;LASTKEY=key;if(!was)return;
+  if(S.phase==='over'){sfx('fanfare');return}
+  if(showRev){sfx('bell');if((S.reveal||[]).some(l=>l.startsWith('⛈')))setTimeout(()=>sfx('thunder'),500);else if((S.reveal||[]).some(l=>/sailed/.test(l)))sfx('horn')}}
+function render(){renderInner();afterRender()}
+function renderInner(){
   const app=$('#app');
   if(S.online||S.phase==='connecting'){
     $('#status').innerHTML=`<span class="pill">Room ${esc(ON?.code||'')}</span><button class="ghost" id="leave">Leave room</button>`;
@@ -694,7 +792,7 @@ function render(){
     const me=ON.me>=0?S.players[ON.me]:null,showRev=S.phase==='plan'&&S.round>1&&ON.ack!==S.gid+S.round&&(S.reveal||[]).length;
     $('#sub').textContent=S.phase==='over'?'Season over.':`Round ${S.round} of ${RN()} · ${LEVELS[L()-1][0]}`+(me?'':' · watching');
     const side=S.phase==='over'?overView():showRev?revealView():!me?'<div class="card"><h2>Watching</h2><p class="tag">This game started before you joined.</p></div>':ON.my?.locked?waitView():planPanel();
-    app.innerHTML=`${MSG?`<p class="warn">${esc(MSG)}</p>`:''}<main><div class="stack-col">${mapSVG(me&&S.phase==='plan'&&!showRev&&!ON.my?.locked?me:null)}${board()}</div><div class="stack-col">${side}</div></main>`;return}
+    app.innerHTML=`${MSG?`<p class="warn">${esc(MSG)}</p>`:''}<main><div class="mapcol">${mapSVG(me&&S.phase==='plan'&&!showRev&&!ON.my?.locked?me:null)}</div><div class="stack-col side">${side}</div><div class="stack-col boardcol">${board()}</div></main>`;return}
   if(S.phase==='setup'){$('#status').innerHTML='';$('#sub').textContent='Buy low, sail far, sell high.';app.innerHTML=setupView();return save()}
   const planning=S.phase==='plan'&&!S.cover,p=planning?cur():null;
   $('#sub').textContent=S.phase==='over'?'Season over.':`Round ${S.round} of ${RN()} · ${LEVELS[L()-1][0]}`;
@@ -702,24 +800,29 @@ function render(){
   if(S.phase==='draft'){app.innerHTML=S.cover?draftCover():draftScreen();return save()}
   if(S.phase==='plan'&&S.cover){app.innerHTML=coverView();return save()}
   const side=S.phase==='over'?overView():S.phase==='reveal'?revealView():planPanel();
-  app.innerHTML=`<main><div class="stack-col">${mapSVG(p)}${board()}</div><div class="stack-col">${side}</div></main>`;
+  app.innerHTML=`<main><div class="mapcol">${mapSVG(p)}</div><div class="stack-col side">${side}</div><div class="stack-col boardcol">${board()}</div></main>`;
   save();
 }
 
 document.addEventListener('click',e=>{
+  const rv=e.target.closest?.('.rv');if(rv)rv.classList.add('done');
   const t=e.target.closest('button,.city');if(!t)return;
   const d=t.dataset;
   if(t.id==='add'){S.names.push('Captain '+(S.names.length+1));render()}
   else if(t.id==='rem'){S.names.pop();render()}
   else if(t.id==='start')startGame();
-  else if(t.id==='uncover'){S.cover=false;render();scrollTo(0,0)}
-  else if(d.a)adjust(d.a,+d.g,+d.d);
+  else if(t.id==='uncover'){S.cover=false;sfx('page');render();scrollTo(0,0)}
+  else if(d.a){sfx(d.a==='s'?'coin':'buy');adjust(d.a,+d.g,d.d==='all'||d.d==='max'?d.d:+d.d)}
+  else if(t.id==='sellall'){const p=cur();p.plan.sell=p.hold.slice();sfx('coin');render()}
+  else if(t.id==='clearplan'){const p=cur();p.plan=blankPlan();if(S.online&&ON.my)ON.my.plan=p.plan;sfx('page');render()}
+  else if(t.id==='amus')setAud('music',!AUD.music);
+  else if(t.id==='asfx')setAud('sfx',!AUD.sfx);
   else if(d.card)toggleCard(d.card);
-  else if(d.to!=null)pick(+d.to);
+  else if(d.to!=null){sfx('tick');pick(+d.to)}
   else if(d.dp!=null)draftPick(+d.dp);
   else if(d.c!=null&&S.phase==='draft'&&(S.online||!S.cover))draftPick(+d.c);
   else if(d.c!=null&&S.phase==='plan'&&!S.cover)pick(+d.c);
-  else if(t.id==='lock'){lockIn();scrollTo(0,0)}
+  else if(t.id==='lock'){sfx('seal');lockIn();scrollTo(0,0)}
   else if(d.bid)bidAdj(d.bid,+d.d);
   else if(d.rum){const p=cur(),pl=p.plan,k=d.rum==='b'?'rumBuy':'rumSell',o=pl[k]||0;pl[k]=Math.max(0,o+(+d.d));if(k==='rumSell')pl[k]=Math.min(pl[k],p.rum||0);if(cashAfter(p)<0||holdAfter(p)>capAfter(p))pl[k]=o;render()}
   else if(d.dec){const p=cur(),pl=p.plan,carry=(p.rum||0)+(pl.rumBuy||0)-Math.min(pl.rumSell||0,p.rum||0);pl.declare=Math.max(0,Math.min(carry,(pl.declare||0)+(+d.dec)));render()}
@@ -756,7 +859,7 @@ document.addEventListener('change',e=>{
   if(t.id==='gto'&&S.phase==='plan'){cur().plan.gift={to:+t.value,cash:0,goods:[0,0,0,0]};return render()}
   if(f){DRAFT[f]=['type','side','edge'].includes(f)?t.value:+t.value;if(f==='type')render();return}const k=e.target.dataset.arg;if(k&&S.phase==='plan'){cur().plan.arg[k]=+e.target.value;render()}});
 document.addEventListener('keydown',e=>{const t=e.target.closest?.('.city');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+t.dataset.c)}});
-document.addEventListener('input',e=>{if(e.target.dataset.i!=null){S.names[+e.target.dataset.i]=e.target.value;save()}});
+document.addEventListener('input',e=>{if(e.target.id==='avol'){setAud('vol',+e.target.value);return}if(e.target.dataset.i!=null){S.names[+e.target.dataset.i]=e.target.value;save()}});
 
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
