@@ -191,8 +191,8 @@ const capAfter=p=>p.cap+(p.plan.refit?10:0);
 const giftOf=p=>p.plan.gift||{to:-1,cash:0,goods:[0,0,0,0]};
 const COLORS=['#a3261b','#1f3f73','#2f6b3a','#c08a1e','#5e3a78','#1f6f6b','#3a3a3a'];
 const CARDS={
- burn:{c:40,n:'Burn the fields',d:'As you sail off, torch this port\'s crops. Its home good costs 60% more.'},
- rumor:{c:35,n:'Spread a rumor',d:'Pick a port and a good. Its price drops 35%.'},
+ burn:{c:40,n:'Burn the fields',d:'As you sail off, grab up to 3 of this port\'s home good free, then torch the rest. Its price here jumps 60%.'},
+ rumor:{c:35,n:'Spread a rumor',d:'Pick a port and a good, not where you\'re heading. Next round it sells for 35% less there.'},
  block:{c:45,n:'Blockade',d:'Close one route from your port for next round.'},
  embargo:{c:50,n:'Embargo',d:'Pick a port. No one can buy there next round.'},
  clip:{c:30,n:'Fast clipper',d:'This round you may sail up to two hops.'}};
@@ -221,7 +221,8 @@ const reach2=c=>[...new Set(adj(c).flatMap(a=>[a,...adj(a)]))].filter(x=>x!==c);
 const base=(c,g)=>GOODS[g].b*CITIES[c].m[g];
 const home=c=>{const m=CITIES[c].m;return m.indexOf(Math.min(...m))};
 const buyP=(c,g)=>Math.max(1,Math.round(S.prices[c][g]));
-const sellP=(c,g)=>Math.max(1,Math.round(S.prices[c][g]*SPREAD));
+const SLUMP=.65,slumped=(c,g)=>(S.slump||[]).includes(c+'-'+g);
+const sellP=(c,g)=>Math.max(1,Math.round(S.prices[c][g]*SPREAD*(slumped(c,g)?SLUMP:1)));
 const load=p=>p.hold.reduce((a,b)=>a+b,0)+(p.rum||0);
 // contraband: rum is bought at smugglers' coves, sold anywhere else, and has to get past customs
 const COVES=[2,6],RUMBUY=20,RUMSELL=45,RUMBASE=[38,50,0,40,58,48,0,34],RUMDROP=3,DUTY=5,FINE=10,TROUBLE=5,BANKP=.2;
@@ -271,7 +272,7 @@ function note(t){S.log.unshift(t);S.log=S.log.slice(0,60)}
 
 /* ---------- planning estimates ---------- */
 function estSell(c,g,n,pi){let p=S.prices[c][g],t=0;const o=S.orders.find(o=>o.city===c&&o.good===g&&o.owner===pi);let left=o?o.qty:0;
-  for(let k=0;k<n;k++){if(left>0){t+=o.price;left--}else{t+=Math.max(1,Math.round(p*SPREAD));p=Math.max(floor(g),p-GOODS[g].b*STEP)}}return t}
+  const sf=slumped(c,g)?SLUMP:1;for(let k=0;k<n;k++){if(left>0){t+=o.price;left--}else{t+=Math.max(1,Math.round(p*SPREAD*sf));p=Math.max(floor(g),p-GOODS[g].b*STEP)}}return t}
 function estBuy(c,g,n){let p=S.prices[c][g],t=0;for(let k=0;k<n;k++){t+=Math.max(1,Math.round(p));p+=GOODS[g].b*STEP}return t}
 function cashAfter(p){const c=p.city,pl=p.plan;let v=p.cash;
   GOODS.forEach((g,i)=>{v+=estSell(c,i,pl.sell[i],S.players.indexOf(p));v-=estBuy(c,i,pl.buy[i])});if(pl.card)v-=CARDS[pl.card].c;v+=pl.loan||0;v-=Object.values(pl.bids||{}).reduce((a,b)=>a+b,0);if(pl.refit)v-=refitCost(p);if(pl.post)v-=postCost(p);v-=giftOf(p).cash;v-=(pl.rumBuy||0)*RUMBUY;if(!COVES.includes(p.city))v+=rumEst(p.city,Math.min(pl.rumSell||0,p.rum||0));(pl.take||[]).forEach(id=>{const o=(S.offers||[]).find(o=>o.id===id);if(o&&o.type==='storm')v-=o.prem});return v}
@@ -285,14 +286,16 @@ function adjust(kind,g,d){const p=cur(),pl=p.plan;
     if(holdAfter(p)>capAfter(p)||cashAfter(p)<0||n>stockAt(p.city,g))pl.buy[g]=old}
   render()}
 function dests(p){return p.plan.card==='clip'?reach2(p.city):adj(p.city)}
-function pick(c){if(S.online&&ON.my?.locked)return;const p=cur();if(c===p.city){p.plan.dest=null}else if(dests(p).includes(c))p.plan.dest=c;render()}
+const heading=p=>p.plan.dest??p.city;
+function fixRumor(p){const a=p.plan.arg;if(p.plan.card==='rumor'&&a.city===heading(p))a.city=CITIES.findIndex((x,j)=>j!==heading(p))}
+function pick(c){if(S.online&&ON.my?.locked)return;const p=cur();if(c===p.city){p.plan.dest=null}else if(dests(p).includes(c))p.plan.dest=c;fixRumor(p);render()}
 function toggleCard(i){const p=cur(),pl=p.plan,old=pl.card;pl.card=pl.card===i?null:i;pl.arg={};
   if(pl.card&&cashAfter(p)<0){pl.card=old;return render()}
   const k=pl.card;
-  if(k==='rumor')pl.arg={city:p.city,good:0};
+  if(k==='rumor'){pl.arg={city:p.city,good:0};fixRumor(p)}
   if(k==='embargo')pl.arg={city:p.city};
   if(k==='block')pl.arg={to:adj(p.city)[0]};
-  if(pl.dest!=null&&!dests(p).includes(pl.dest))pl.dest=null;
+  if(pl.dest!=null&&!dests(p).includes(pl.dest))pl.dest=null;fixRumor(p);
   render()}
 function lockIn(){
   if(S.online){ON.my.locked=true;NET.db.doc(`games/${ON.code}/plans/${NET.uid}`).set({gid:S.gid,round:S.round,plan:ON.my.plan}).then(()=>NET.db.doc(`games/${ON.code}/ready/${NET.uid}`).set({gid:S.gid,round:S.round})).catch(()=>{ON.my.locked=false;MSG='Could not send your plan. Try again.';render()});return render()}
@@ -384,10 +387,10 @@ function resolve(){
   (has('sea')?S.news||[]:[]).filter(n=>n.at===S.round).forEach(n=>{S.prices[n.c][n.g]=Math.max(floor(n.g),S.prices[n.c][n.g]*n.m);R.push(`📰 News landed: ${n.text}.`)});
   S.news=(S.news||[]).filter(n=>n.at>S.round);
   // 4. sabotage
-  const nb=[],ne=[];
+  const nb=[],ne=[],ns=[];
   P.forEach(p=>{const pl=p.plan;if(!pl.card)return;const k=pl.card,a=pl.arg;
-    if(k==='burn'){const g=home(p.city);S.prices[p.city][g]*=1.6;R.push(`🔥 ${p.name} burned the ${GOODS[g].n.toLowerCase()} in ${CITIES[p.city].n}. Prices there jumped.`)}
-    if(k==='rumor'){S.prices[a.city][a.good]=Math.max(floor(a.good),S.prices[a.city][a.good]*.65);R.push(`🗣 ${p.name} spread a rumor: ${GOODS[a.good].n.toLowerCase()} in ${CITIES[a.city].n} crashed.`)}
+    if(k==='burn'){const g=home(p.city),n=Math.max(0,Math.min(3,p.cap-load(p),stockAt(p.city,g)));p.hold[g]+=n;if(S.stock)S.stock[p.city][g]-=n;S.prices[p.city][g]*=1.6;R.push(`🔥 ${p.name} burned the ${GOODS[g].n.toLowerCase()} in ${CITIES[p.city].n}${n?` and sailed off with ${n} crates`:''}. Prices there jumped.`)}
+    if(k==='rumor'&&a.city!==heading(p)&&CITIES[a.city]&&GOODS[a.good]){ns.push(a.city+'-'+a.good);R.push(`🗣 ${p.name} spread a rumor: next round, ${GOODS[a.good].n.toLowerCase()} sells for 35% less in ${CITIES[a.city].n}.`)}
     if(k==='block'){nb.push(ek(p.city,a.to));R.push(`⛓ ${p.name} blockaded the route ${CITIES[p.city].n} – ${CITIES[a.to].n} for next round.`)}
     if(k==='embargo'){ne.push(a.city);R.push(`🚫 ${p.name} put ${CITIES[a.city].n} under embargo for next round.`)}
     if(k==='clip')R.push(`⛵ ${p.name} hired a fast clipper.`)});
@@ -420,7 +423,7 @@ function resolve(){
   if(S.round>=RN()){S.phase='over';return}
   S.cardsNow=S.cardsNext||deal();S.cardsNext=deal();
   P.forEach(p=>{p.intel=(p.intel||[]).filter(x=>x.land>S.round);CITIES.map((c,ci)=>ci).sort(()=>Math.random()-.5).slice(0,2).forEach(c=>p.intel.push({c,land:S.round+2}))});
-  S.round++;S.blocked=[...new Set(nb)];S.embargo=ne;S.news.push(mkNews(S.round+1));
+  S.round++;S.slump=[...new Set(ns)];S.blocked=[...new Set(nb)];S.embargo=ne;S.news.push(mkNews(S.round+1));
   P.forEach(look);
   const nOrd=(P.length>4?3:2)+(highSeason()?1:0);if(has('deals'))while(S.orders.length<nOrd)S.orders.push(newOrder());
   if(S.round===RN()-HSN+1)R.push(`🎉 High season begins! The last ${HSN} rounds: demand swings harder and port orders are bigger and richer.`);
@@ -583,6 +586,8 @@ function routeFlags(p){if(!p||S.phase!=='plan')return '';
     const txt=best.gain>0?`+$${best.gain}`:'—',w=34+txt.length*9.5;
     return `<g transform="translate(${x} ${y})" class="flag" data-c="${d}" style="cursor:pointer"><rect x="${-w/2}" y="-14" width="${w}" height="28" rx="6" fill="${on?'#8f1d16':best.gain>0?'#2e6b34':'#ead8ac'}" stroke="#2b1a0e" stroke-width="1.2"/><use href="#gi${best.g}" x="${-w/2+3}" y="-10" width="20" height="20"/><text x="${-w/2+26}" y="6" font-size="17" font-weight="700" fill="${on||best.gain>0?'#fbe9c8':'#3b2412'}" font-family="EB Garamond,Georgia,serif">${txt}</text></g>`}).join('')}
 // rivals' reach: where each other captain could be next round (stay or one hop); positions and routes are public anyway
+function slumpTags(){if(S.phase!=='plan')return '';return (S.slump||[]).map(k=>{const [c,g]=k.split('-').map(Number),C=CITIES[c];
+  return `<g transform="translate(${C.y>450?C.x-172:C.x-52} ${C.y>450?C.y-12:C.y+70})"><rect x="0" y="0" width="104" height="24" rx="4" fill="#8f1d16" stroke="#2b1a0e"/><text x="4" y="17" font-size="15">🗣</text><use href="#gi${g}" x="24" y="2" width="20" height="20"/><text x="47" y="17" font-size="15" font-weight="700" fill="#fbe9c8" font-family="EB Garamond,Georgia,serif">sell −35%</text></g>`}).join('')}
 let RIVAL=-1;
 const reachOf=q=>q.city<0?[]:[q.city,...adj(q.city)];
 function rivalLayer(p){if(!p||S.phase!=='plan')return '';const me=S.players.indexOf(p),cnt={};
@@ -629,7 +634,7 @@ function mapSVG(p,over){
     <rect width="1000" height="600" fill="#6f9a94" opacity=".2"/>
     <g stroke="${INK}" stroke-width=".8" opacity=".13">${Array.from({length:16},(_,k)=>{const a=k*Math.PI/8;return `<line x1="80" y1="530" x2="${(80+Math.cos(a)*1300).toFixed(0)}" y2="${(530+Math.sin(a)*1300).toFixed(0)}"/>`}).join('')}</g>
     <g fill="none" stroke="${INK}" stroke-width="1.3" opacity=".3">${WAVES.map(([x,y])=>`<path d="M${x.toFixed(0)} ${y.toFixed(0)}q6 -5 12 0t12 0"/>`).join('')}</g>
-    ${routes}${isles}${posts}${rivalLayer(p)}${ships}${ordTags}${intelTags(p)}${routeFlags(p)}${portTags()}
+    ${routes}${isles}${posts}${rivalLayer(p)}${ships}${ordTags}${slumpTags()}${intelTags(p)}${routeFlags(p)}${portTags()}
     <g transform="translate(80 530)"><circle r="50" fill="${PAPERC}" opacity=".6" stroke="${INK}" stroke-width="1"/><circle r="40" fill="none" stroke="${INK}" stroke-width=".6"/>${rose}<circle r="4" fill="${PAPERC}" stroke="${INK}"/><text y="-54" text-anchor="middle" font-size="16" fill="${INK}">N</text></g>
     <rect width="1000" height="600" fill="url(#vig)" pointer-events="none"/>
     <rect x="8" y="8" width="984" height="584" fill="none" stroke="${INK}" stroke-width="2" opacity=".7" pointer-events="none"/><rect x="14" y="14" width="972" height="572" fill="none" stroke="${INK}" stroke-width=".8" opacity=".6" pointer-events="none"/></svg>`;
@@ -680,14 +685,14 @@ const T=h=>tipsOn()?h:'';
 function planPanel(){
   const p=cur(),c=p.city,pl=p.plan,ca=cashAfter(p),ha=holdAfter(p),emb=noBuy(c);
   const goods=`<div class="mkts">${GOODS.map((g,i)=>{const bp=buyP(c,i),cl=bp<g.b*.8?'cheap':bp>g.b*1.2?'dear':'',o=S.orders.find(o=>o.city===c&&o.good===i&&o.owner===S.players.indexOf(p)),st=stockAt(c,i),noB=emb||pl.buy[i]>=st;
-    return `<div class="mkt" style="--gc:${GCOL[i]}"><div class="mtop"><span class="mprice ${cl}">$${bp}</span><span class="msell">sells $${sellP(c,i)}</span></div>
+    return `<div class="mkt" style="--gc:${GCOL[i]}"><div class="mtop"><span class="mprice ${cl}">$${bp}</span><span class="msell"${slumped(c,i)?' style="color:#9e2a1c" title="A rumor: sells 35% less here this round"':''}>${slumped(c,i)?'🗣 ':''}sells $${sellP(c,i)}</span></div>
     ${p.hold[i]?`<span class="mhave" title="You carry ${p.hold[i]}">${p.hold[i]}</span>`:''}${o?`<span class="mord" title="Your port order pays $${o.price} each for ${o.qty} more">📜 $${o.price}×${o.qty}</span>`:''}
     <div class="mico">${gi(i,54)}</div><div class="mname">${g.n}</div><div class="mstock">${st} in port</div>
     <div class="mrow"><span>Sell</span><button class="ghost" data-a="s" data-g="${i}" data-d="-1" aria-label="Sell one less ${g.n}">−</button><b>${pl.sell[i]}</b><button class="ghost" data-a="s" data-g="${i}" data-d="1" ${pl.sell[i]>=p.hold[i]?'disabled':''} aria-label="Sell one more ${g.n}">+</button></div>
     <div class="mrow"><span>Buy</span><button class="ghost" data-a="b" data-g="${i}" data-d="-1" aria-label="Buy one less ${g.n}">−</button><b>${pl.buy[i]}</b><button data-a="b" data-g="${i}" data-d="1" ${noB?'disabled':''} aria-label="Buy one more ${g.n}">+</button></div>
     <div class="mrow2"><button class="ghost" data-a="s" data-g="${i}" data-d="all" ${!p.hold[i]||pl.sell[i]>=p.hold[i]?'disabled':''} aria-label="Sell all ${g.n}">Sell all</button><button data-a="b" data-g="${i}" data-d="max" ${noB?'disabled':''} aria-label="Buy as many ${g.n} as you can">Max</button></div></div>`}).join('')}</div>`;
   const cards=KINDS.map(k=>{const on=pl.card===k;let extra='';
-    if(on&&k==='rumor')extra=`<div class="row"><select id="ra" data-arg="city">${CITIES.map((x,j)=>`<option value="${j}" ${pl.arg.city===j?'selected':''}>${x.n}</option>`).join('')}</select><select id="rg" data-arg="good">${GOODS.map((x,j)=>`<option value="${j}" ${pl.arg.good===j?'selected':''}>${x.n}</option>`).join('')}</select></div>`;
+    if(on&&k==='rumor')extra=`<div class="row"><select id="ra" data-arg="city">${CITIES.map((x,j)=>j===heading(p)?'':`<option value="${j}" ${pl.arg.city===j?'selected':''}>${x.n}</option>`).join('')}</select><select id="rg" data-arg="good">${GOODS.map((x,j)=>`<option value="${j}" ${pl.arg.good===j?'selected':''}>${x.n}</option>`).join('')}</select></div>`;
     if(on&&k==='embargo')extra=`<select id="ea" data-arg="city">${CITIES.map((x,j)=>`<option value="${j}" ${pl.arg.city===j?'selected':''}>${x.n}</option>`).join('')}</select>`;
     if(on&&k==='block')extra=`<select id="ba" data-arg="to">${adj(c).map(j=>`<option value="${j}" ${pl.arg.to===j?'selected':''}>${CITIES[c].n} – ${CITIES[j].n}</option>`).join('')}</select>`;
     return {k,on,extra,html:`<button class="sabc${on?' on':''}" data-card="${k}" aria-pressed="${on}" ${!on&&cashAfter(p)<CARDS[k].c-(pl.card?CARDS[pl.card].c:0)?'disabled':''}><span class="sart">${SABART[k]}</span><b>${CARDS[k].n}</b><span class="scost"><span class="coin"></span>$${CARDS[k].c}</span><small>${CARDS[k].d}</small>${on?'<span class="splayed">Played</span>':''}</button>`}});
@@ -1046,7 +1051,7 @@ document.addEventListener('change',e=>{
   if(t.id==='shto'&&S.phase==='plan'){const p=cur(),to=+t.value,sh=(p.intel||[]).filter(x=>x.land===S.round+1&&cardFor(x));p.plan.share=to>=0&&sh.length?{to,c:sh[0].c,land:S.round+1}:null;return render()}
   if(t.id==='shc'&&S.phase==='plan'){const p=cur();if(p.plan.share)p.plan.share.c=+t.value;return render()}
   if(t.id==='gto'&&S.phase==='plan'){cur().plan.gift={to:+t.value,cash:0,goods:[0,0,0,0]};return render()}
-  if(f){DRAFT[f]=['type','side','edge'].includes(f)?t.value:+t.value;if(f==='type')render();return}const k=e.target.dataset.arg;if(k&&S.phase==='plan'){cur().plan.arg[k]=+e.target.value;render()}});
+  if(f){DRAFT[f]=['type','side','edge'].includes(f)?t.value:+t.value;if(f==='type')render();return}const k=e.target.dataset.arg;if(k&&S.phase==='plan'){cur().plan.arg[k]=+e.target.value;fixRumor(cur());render()}});
 document.addEventListener('keydown',e=>{const r=e.target.closest?.('.rtap');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();RIVAL=RIVAL===+r.dataset.rival?-1:+r.dataset.rival;return render()}const t=e.target.closest?.('.city');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+t.dataset.c)}});
 document.addEventListener('input',e=>{if(e.target.id==='avol'){setAud('vol',+e.target.value);return}if(e.target.dataset.i!=null){S.names[+e.target.dataset.i]=e.target.value;save()}});
 
