@@ -32,19 +32,20 @@
 <section>
 <h2>BUILDING YOUR FACTORY</h2>
 <p>Click an empty cell to build. Click a machine to inspect or upgrade it (press <b>U</b>; up to level 7). <b>What touches what matters:</b> machines only feed and boost their direct neighbours (up, down, left, right).</p>
+<p><b>Big machines take several cells.</b> The shape is shown in brackets below. Rotate with <b>R</b> or the Rotate button. On a phone, the first tap shows the outline and a tap on the outline builds it. A machine counts each neighbour touching any of its edges once. Your grid will run out of room before you run out of money, so decide what to leave out, and upgrade what you have when space is gone.</p>
 <table>
 <tr><th>Machine</th><th>What it does</th></tr>
 <tr><td>⛏️ Asteroid Drill / ❄️ Ice Harvester</td><td>Produce ore / ice. Cheap starters.</td></tr>
-<tr><td>🔥 Foundry</td><td>2 ore → 1 hull plate. Must touch a Drill.</td></tr>
-<tr><td>⚗️ Electrolyzer</td><td>2 ice → 1 rocket fuel. Must touch a Harvester.</td></tr>
-<tr><td>🚀 Rocket Yard</td><td>1 plate + 1 fuel → 1 rocket. Must touch a Foundry <b>and</b> an Electrolyzer.</td></tr>
-<tr><td>🛸 Starship Yard</td><td>1 rocket + 2 of the <b>other</b> planet's rare → 1 starship ($325). Must touch a Rocket Yard.</td></tr>
+<tr><td>🔥 Foundry <small>(1×2)</small></td><td>2 ore → 1 hull plate. Must touch a Drill.</td></tr>
+<tr><td>⚗️ Electrolyzer <small>(1×2)</small></td><td>2 ice → 1 rocket fuel. Must touch a Harvester.</td></tr>
+<tr><td>🚀 Rocket Yard <small>(L, 3 cells)</small></td><td>1 plate + 1 fuel → 1 rocket. Must touch a Foundry <b>and</b> an Electrolyzer.</td></tr>
+<tr><td>🛸 Starship Yard <small>(2×2)</small></td><td>1 rocket + 2 of the <b>other</b> planet's rare → 1 starship ($325). Must touch a Rocket Yard.</td></tr>
 <tr><td>☀️ Solar Array</td><td>+30% to each neighbouring Drill, Harvester or rare mine.</td></tr>
 <tr><td>🧠 AI Core</td><td>+40% to each neighbouring Foundry, Electrolyzer or Yard.</td></tr>
-<tr><td>🛰️ Spaceport</td><td>Plates, fuel and rockets you sell get +25% per neighbouring processor.</td></tr>
+<tr><td>🛰️ Spaceport <small>(T, 4 cells)</small></td><td>Plates, fuel and rockets you sell get +25% per neighbouring processor.</td></tr>
 <tr><td>💎 Crystal Mine / 🌫️ Helium Siphon</td><td>Your planet's rare. Max 3 per world, max level 3.</td></tr>
 </table>
-<p>Your grid also has <b>rich veins</b> (+60% for extractors), <b>thermal vents</b> (+40% for processors) and <b>craters</b> (can't build). Plan around them.</p>
+<p>Your grid also has <b>rich veins</b> (+60% for extractors), <b>thermal vents</b> (+40% for processors) and <b>craters</b> (can't build). A big machine gets a vein or vent bonus if any of its cells covers one. Plan around them.</p>
 </section>
 
 <section>
@@ -65,7 +66,7 @@
 <h3>SABOTAGE (FROM 3:00)</h3>
 <p>Prices are a percentage of the <b>target's</b> net worth, so hitting the leader costs the most.</p>
 <ul>
-<li><b>Blockade:</b> fire at a blank copy of their grid, Battleship-style. Hit machines go offline for a while.</li>
+<li><b>Blockade:</b> fire at a blank copy of their grid, Battleship-style. Hit machines go offline for a while. Hitting any cell of a big machine knocks out the whole thing.</li>
 <li><b>Radar</b> reveals a 3×3 area. <b>Heist</b> steals 8% of one resource. <b>Embargo</b> locks them off the trade board for 30 s.</li>
 <li><b>Defend</b> with a Firewall (blocks the next attack) or Decoys (fake machines). Pay to <b>Reveal</b> who hit you.</li>
 </ul>
