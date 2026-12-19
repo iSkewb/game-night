@@ -70,6 +70,33 @@ svg.gi{display:inline-block;width:22px;height:22px;vertical-align:-5px}
 .city.can,.flag{cursor:pointer}
 @media(max-width:860px){.mapcol{overflow-x:auto;border-radius:5px;box-shadow:0 8px 20px rgba(0,0,0,.5);scrollbar-width:thin}.mapcol #map{min-width:860px;box-shadow:none}}
 .ltabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}.ltabs button{flex:none;min-height:40px;padding:4px 14px}
+.mkts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.mkt{position:relative;border-radius:10px;padding:0 8px 8px;background:linear-gradient(#fbf1d8,#efdcae);border:1.5px solid #6b4a1e;box-shadow:0 3px 0 rgba(60,30,5,.35);text-align:center;overflow:hidden}
+.mtop{display:flex;justify-content:space-between;align-items:baseline;margin:0 -8px;padding:4px 10px;background:var(--gc);color:#fff8e6}
+.mprice{font:700 22px "IM Fell English",Georgia,serif;color:#fff8e6!important;text-shadow:0 1px 0 rgba(0,0,0,.4)}.mtop .cheap::after{content:" ▼";font-size:12px}.mtop .dear::after{content:" ▲";font-size:12px}
+.msell{font-size:14px;opacity:.95}
+.mico{margin-top:6px}.mico svg.gi{width:54px;height:54px}.mname{font:19px "IM Fell English SC",Georgia,serif;line-height:1}.mstock{font-size:13px;color:var(--mute);margin-bottom:4px}
+.mhave{position:absolute;top:38px;left:8px;min-width:28px;height:28px;border-radius:6px;background:#5a3418;color:#f3dfa8;font-weight:700;line-height:28px;box-shadow:0 2px 0 #2b1a0e}
+.mord{position:absolute;top:40px;right:6px;font-size:12px;background:#f4e6c2;border:1px solid #b8892f;border-radius:4px;padding:0 4px}
+.mrow{display:grid;grid-template-columns:2.6em 40px minmax(0,1fr) 40px;align-items:center;gap:4px;margin-top:4px}.mrow span{font-size:14px;color:var(--mute);text-align:left}
+.mrow button,.mrow2 button{min-width:0;min-height:40px;padding:2px 0}.mrow b{font-size:19px}
+.mrow2{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px}.mrow2 button{font-size:14px}
+.objc{display:flex;gap:12px;align-items:center;margin-top:10px;padding:10px 12px;border-radius:10px;background:linear-gradient(135deg,#3b2412,#5a3418);color:#f3dfa8;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.objc small{display:block;font-size:13px;opacity:.85}.objc b{display:block;font-size:17px;line-height:1.2}
+.objc .seal{flex:none;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#c0392b,#8f1d16 55%,#5e0f0b);display:grid;place-items:center;font-size:22px;color:#fbe9c8}
+.objc.done .seal{background:radial-gradient(circle at 35% 30%,#4caf50,#2e6b34 60%,#1b4220)}
+.pips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.pips i{width:12px;height:12px;border-radius:50%;border:1.5px solid #f3dfa8}.pips i.on{background:#f3dfa8}
+.pbar{height:8px;border-radius:4px;background:rgba(243,223,168,.25);margin-top:6px;overflow:hidden}.pbar i{display:block;height:100%;background:#f3dfa8}
+.icards{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px}
+.icard{flex:none;width:118px;border-radius:9px;padding:6px 8px;text-align:center;color:#fff8e6;box-shadow:0 3px 0 rgba(0,0,0,.3);border:1.5px solid #2b1a0e}
+.icard.up{background:linear-gradient(#3f8a47,#2e6b34)}.icard.dn{background:linear-gradient(#b8402f,#9e2a1c)}.icard.st{background:linear-gradient(#8a7a5c,#6b5d44)}.icard.next{opacity:.7}
+.icard small{display:block;font-size:12px;opacity:.9}.icard b{display:block;font:17px "IM Fell English",Georgia,serif}.ibig{display:flex;justify-content:center;align-items:center;gap:4px;font-weight:700;font-size:17px;margin-top:2px}
+.coins{display:flex;align-items:center;height:18px}.coins i{width:16px;height:16px;border-radius:50%;margin-left:-6px;background:radial-gradient(circle at 35% 30%,#ffe08a,#c9a227 60%,#8a6a10);border:1px solid #6b4e12}.coins i:first-child{margin-left:0}.coins i.lose{background:radial-gradient(circle at 35% 30%,#e08a7a,#9e2a1c 60%,#5e0f0b);border-color:#4a0b07}
+.hcards{display:grid;gap:8px;margin:8px 0}
+.hcard{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:9px;background:linear-gradient(#fbf1d8,#efdcae);border:1.5px solid #6b4a1e;box-shadow:0 3px 0 rgba(60,30,5,.3)}
+.hcard.bad{border-color:#8f1d16;background:linear-gradient(#f6e2d0,#ecc9b0)}
+.hcard .hic{flex:none;font-size:28px;width:40px;text-align:center}.hcard b{display:block;font:18px "IM Fell English SC",Georgia,serif;line-height:1.1}.hcard span{font-size:15px;color:var(--mute)}
+@media(prefers-reduced-motion:no-preference){.rv .hcard{animation:flipIn .55s ease both;transform-origin:left center}.rv.done .hcard{animation:none}@keyframes flipIn{from{opacity:0;transform:perspective(600px) rotateY(80deg)}to{opacity:1;transform:none}}}
 .lockbar{position:sticky;bottom:0;z-index:2;margin:14px -18px -18px;padding:10px 18px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(rgba(230,210,164,.92),#e6d2a4 30%);border-top:1px solid var(--line);border-radius:0 0 5px 5px}
 .lockbar p{margin:0 0 8px;font-size:15px;color:var(--mute)}
 .step button.mini{min-width:44px;font-size:14px;padding:4px 6px}
@@ -443,9 +470,10 @@ const liveCities=p=>p?[p.city,...Object.entries(S.posts||{}).filter(([k,o])=>o==
 function look(p){p.seen=p.seen||{};liveCities(p).forEach(c=>{if(c>=0)p.seen[c]={r:S.round,pr:S.prices[c].map(v=>Math.round(v)),st:S.stock?S.stock[c].slice():null,rum:S.rumPr?Math.round(S.rumPr[c]):null}})}
 const cardFor=x=>(x.land===S.round?S.cardsNow:x.land===S.round+1?S.cardsNext:null)?.[x.c];
 function intelPanel(p){const me=S.players.indexOf(p),R=S.round,its=(p.intel||[]).filter(x=>x.land>=R&&cardFor(x)),sh=p.plan.share;
-  const list=its.map(x=>`<div class="order"><span><b>${CITIES[x.c].n}:</b> ${cardText(cardFor(x))}${x.from?` <span class="tag">(shown by ${esc(x.from)})</span>`:''}</span><span class="tag" style="flex:none;text-align:right">${x.land===R?'lands this round':'lands next round'}</span></div>`).join('')||'<p class="tag" style="margin:0">No intel this round.</p>';
+  const list=its.length?`<div class="icards">${its.map(x=>{const k=cardFor(x),up=k.k!=='glut',st=k.k==='steady',pct={boom:'+50%',glut:'−40%',fest:'+30%',short:'+25%',steady:'steady'}[k.k],ic=k.k==='fest'?gi(2,28)+gi(3,28):k.g<4?gi(k.g,32):'';
+    return `<div class="icard ${st?'st':up?'up':'dn'}${x.land===R?'':' next'}"><small>${x.land===R?'This round':'Next round'}</small><b>${CITIES[x.c].n}</b><div class="ibig">${st?'':ic}<span>${st?'—':up?'▲':'▼'} ${pct}</span></div>${k.k==='short'?'<small>stock halved</small>':''}${x.from?`<small>from ${esc(x.from)}</small>`:''}</div>`}).join('')}</div>`:'<p class="tag" style="margin:0">No intel this round.</p>';
   const shareable=its.filter(x=>x.land===R+1);
-  return `<h3 style="margin-top:14px">Your intel (also on the map)</h3><div class="cardx">${T(`<p style="margin-top:0">Secret demand cards. Each one flips at the end of its round and moves that port's prices. Only you can see these.</p>`)}${list}
+  return `<h3 style="margin-top:14px">Your intel</h3><div>${T(`<p style="margin-top:0">Secret demand cards. Each one flips at the end of its round and moves that port's prices. Only you can see these.</p>`)}${list}
   ${shareable.length&&S.players.length>1?`<div class="row" style="margin-top:8px"><select id="shto" style="flex:1"><option value="-1">Show a card to nobody</option>${S.players.map((q,i)=>i===me?'':`<option value="${i}" ${sh&&sh.to===i?'selected':''}>Show a card to ${esc(q.name)}</option>`).join('')}</select>${sh&&sh.to>=0?`<select id="shc" style="flex:1">${shareable.map(x=>`<option value="${x.c}" ${sh.c===x.c?'selected':''}>${CITIES[x.c].n} card</option>`).join('')}</select>`:''}</div>${T(`<p>The game proves a shown card is real, and they see it next round. Anything you just tell them could be a lie.</p>`)}`:''}</div>`}
 
 /* ---------- folding plan sections (open state survives re-renders) ---------- */
@@ -508,6 +536,7 @@ const GICON=`<symbol id="gi0" viewBox="-10 -10 20 20"><path d="M0 9V-5" stroke="
 <symbol id="gi1" viewBox="-10 -10 20 20"><path d="M-9 6L-6 -2H6L9 6Z" fill="#8a949e" stroke="#2b2f33" stroke-width="1"/><path d="M-6 -2L-4 -7H4L6 -2" fill="#c3cbd2" stroke="#2b2f33" stroke-width="1"/></symbol>
 <symbol id="gi2" viewBox="-10 -10 20 20"><rect x="-8" y="-6" width="16" height="12" rx="3.5" fill="#8e4cb8" stroke="#3a1650" stroke-width="1"/><path d="M-4 -6V6M0 -6V6M4 -6V6" stroke="#d2a6ee" stroke-width="1"/></symbol>
 <symbol id="gi3" viewBox="-10 -10 20 20"><path d="M-7 8Q-9 -1 -4 -4L-5 -8H5L4 -4Q9 -1 7 8Z" fill="#c8531f" stroke="#4a1a06" stroke-width="1"/><path d="M-5 -8H5" stroke="#4a1a06" stroke-width="1.8"/></symbol>`;
+const GCOL=['#c9a227','#6b7782','#7b3fa0','#b8461b'];
 const gi=(g,sz=22)=>`<svg class="gi" viewBox="0 0 20 20" width="${sz}" height="${sz}" aria-hidden="true"><use href="#gi${g}" width="20" height="20"/></svg>`;
 // your secret demand cards, drawn as wax-sealed notes beside the islands they will hit
 function intelTags(p){if(!p||S.phase!=='plan')return '';const by={};
@@ -619,12 +648,13 @@ const tipsOn=()=>TIPS||S.round<=2;
 const T=h=>tipsOn()?h:'';
 function planPanel(){
   const p=cur(),c=p.city,pl=p.plan,ca=cashAfter(p),ha=holdAfter(p),emb=noBuy(c);
-  const goods=GOODS.map((g,i)=>{const bp=buyP(c,i),cl=bp<g.b*.8?'cheap':bp>g.b*1.2?'dear':'',o=S.orders.find(o=>o.city===c&&o.good===i&&o.owner===S.players.indexOf(p));
-    return `<div class="good"><div><b>${gi(i)} ${g.n}</b> <span class="tag">${p.hold[i]?'you have '+p.hold[i]+' · ':''}${stockAt(c,i)} left</span>${o?` <span class="tag" style="color:var(--brass)">order $${o.price}×${o.qty}</span>`:''}</div>
-    <div class="${cl}">buy $${bp}</div><div>sell $${sellP(c,i)}</div>
-    <div class="row" style="grid-column:1/-1;justify-content:space-between">
-      <span class="step"><span class="tag">Sell</span><button class="ghost" data-a="s" data-g="${i}" data-d="-1" aria-label="Sell one less ${g.n}">−</button><b>${pl.sell[i]}</b><button class="ghost" data-a="s" data-g="${i}" data-d="1" aria-label="Sell one more ${g.n}">+</button><button class="ghost mini" data-a="s" data-g="${i}" data-d="all" ${!p.hold[i]||pl.sell[i]>=p.hold[i]?'disabled':''} aria-label="Sell all ${g.n}">All</button></span>
-      <span class="step"><span class="tag">Buy</span><button class="ghost" data-a="b" data-g="${i}" data-d="-1" aria-label="Buy one less ${g.n}">−</button><b>${pl.buy[i]}</b><button data-a="b" data-g="${i}" data-d="1" ${emb||pl.buy[i]>=stockAt(c,i)?'disabled':''} aria-label="Buy one more ${g.n}">+</button><button class="mini" data-a="b" data-g="${i}" data-d="max" ${emb||pl.buy[i]>=stockAt(c,i)?'disabled':''} aria-label="Buy as many ${g.n} as you can">Max</button></span></div></div>`}).join('');
+  const goods=`<div class="mkts">${GOODS.map((g,i)=>{const bp=buyP(c,i),cl=bp<g.b*.8?'cheap':bp>g.b*1.2?'dear':'',o=S.orders.find(o=>o.city===c&&o.good===i&&o.owner===S.players.indexOf(p)),st=stockAt(c,i),noB=emb||pl.buy[i]>=st;
+    return `<div class="mkt" style="--gc:${GCOL[i]}"><div class="mtop"><span class="mprice ${cl}">$${bp}</span><span class="msell">sells $${sellP(c,i)}</span></div>
+    ${p.hold[i]?`<span class="mhave" title="You carry ${p.hold[i]}">${p.hold[i]}</span>`:''}${o?`<span class="mord" title="Your port order pays $${o.price} each for ${o.qty} more">📜 $${o.price}×${o.qty}</span>`:''}
+    <div class="mico">${gi(i,54)}</div><div class="mname">${g.n}</div><div class="mstock">${st} in port</div>
+    <div class="mrow"><span>Sell</span><button class="ghost" data-a="s" data-g="${i}" data-d="-1" aria-label="Sell one less ${g.n}">−</button><b>${pl.sell[i]}</b><button class="ghost" data-a="s" data-g="${i}" data-d="1" ${pl.sell[i]>=p.hold[i]?'disabled':''} aria-label="Sell one more ${g.n}">+</button></div>
+    <div class="mrow"><span>Buy</span><button class="ghost" data-a="b" data-g="${i}" data-d="-1" aria-label="Buy one less ${g.n}">−</button><b>${pl.buy[i]}</b><button data-a="b" data-g="${i}" data-d="1" ${noB?'disabled':''} aria-label="Buy one more ${g.n}">+</button></div>
+    <div class="mrow2"><button class="ghost" data-a="s" data-g="${i}" data-d="all" ${!p.hold[i]||pl.sell[i]>=p.hold[i]?'disabled':''} aria-label="Sell all ${g.n}">Sell all</button><button data-a="b" data-g="${i}" data-d="max" ${noB?'disabled':''} aria-label="Buy as many ${g.n} as you can">Max</button></div></div>`}).join('')}</div>`;
   const cards=KINDS.map(k=>{const on=pl.card===k;let extra='';
     if(on&&k==='rumor')extra=`<div class="row"><select id="ra" data-arg="city">${CITIES.map((x,j)=>`<option value="${j}" ${pl.arg.city===j?'selected':''}>${x.n}</option>`).join('')}</select><select id="rg" data-arg="good">${GOODS.map((x,j)=>`<option value="${j}" ${pl.arg.good===j?'selected':''}>${x.n}</option>`).join('')}</select></div>`;
     if(on&&k==='embargo')extra=`<select id="ea" data-arg="city">${CITIES.map((x,j)=>`<option value="${j}" ${pl.arg.city===j?'selected':''}>${x.n}</option>`).join('')}</select>`;
@@ -632,8 +662,10 @@ function planPanel(){
     return `<div class="cardx ${on?'on':''}"><div class="row" style="justify-content:space-between"><b>${CARDS[k].n}</b><button class="${on?'go':'ghost'}" data-card="${k}" ${!on&&cashAfter(p)-(pl.card?0:0)<CARDS[k].c-(pl.card?CARDS[pl.card].c:0)?'disabled':''}>${on?'Hired':'Hire $'+CARDS[k].c}</button></div><p>${CARDS[k].d}</p>${extra}</div>`}).join('');
   return `<div class="card"><div class="row"><span class="dot" style="background:${p.color}"></span><h2>${esc(p.name)}'s plan</h2><button class="ghost" id="tips" aria-pressed="${TIPS}" style="margin-left:auto;min-width:44px" title="Show rules hints">${TIPS?'Hide hints':'?'}</button></div>
   <p class="tag" style="margin:4px 0 0">Docked at <b>${CITIES[c].n}</b>.${T(' Sales happen first, then buys, then everyone sails. Tap a rival\'s ship to see where they can be next round; dark badges mark ports where several rivals could show up.')}${emb?' <span class="warn">Embargo: no buying here this round.</span>':''}</p>
-  ${(()=>{const o=objInfo(p);return o?`<div class="cardx" style="border-color:var(--brass);background:rgba(184,137,47,.12)"><b>Secret objective:</b> ${o.text} <span class="tag">(${Math.min(o.v,o.t)}/${o.t}${o.v>=o.t?' ✓':''})</span>${T(`<p style="margin:4px 0 0">Worth $${OBJ_BONUS} at the end. Keep it hidden: rivals who guess it can block you.</p>`)}</div>`:''})()}
-  ${sec('intel',intelPanel(p))}
+  ${(()=>{const o=objInfo(p);if(!o)return '';const v=Math.min(o.v,o.t),done=o.v>=o.t;
+    const prog=o.t<=12?`<div class="pips">${Array.from({length:o.t},(_,k)=>`<i class="${k<v?'on':''}"></i>`).join('')}</div>`:`<div class="pbar"><i style="width:${100*v/o.t}%"></i></div><small>${v} / ${o.t}</small>`;
+    return `<div class="objc${done?' done':''}"><div class="seal">${done?'✓':'★'}</div><div><small>Secret objective · +$${OBJ_BONUS}</small><b>${o.text}</b>${prog}${T('<small>Keep it hidden: rivals who guess it can block you.</small>')}</div></div>`})()}
+  ${intelPanel(p)}
   ${S.round>=RN()?`<p class="warn">Final round! Cargo still in your hold at the end counts at the sell price of the port you end in.</p>`:''}
   <div class="stats"><div><span>Cash now</span><b>$${p.cash}</b></div><div><span>Est. after</span><b>$${ca}</b></div><div><span>Hold after</span><b>${ha}/${p.cap}</b></div></div>
   <div class="row"><button class="ghost" id="sellall" ${load(p)-(p.rum||0)===0?'disabled':''}>Sell whole hold</button><button class="ghost" id="clearplan">Clear plan</button></div>
@@ -652,17 +684,19 @@ function planPanel(){
 }
 
 let REVSEEN='';
+const HT=[['🎉','High season'],['⚠','Market crash'],['🔨','Auction won'],['⛈','Storm'],['🔥','Fields burned'],['🗣','Rumor'],['⛓','Blockade'],['🚫','Embargo'],['📰','News landed'],['🤝','Deal signed'],['🏠','Trading post'],['🔧','Refit'],['💰','Cash sent'],['📦','Cargo sent'],['🔎','Intel shown'],['✔','Order filled'],['✖','Order expired'],['🏦','Bank'],['☂','Insurance'],['📜','Future']];
+function hInfo(l){const h=HT.find(([e])=>l.startsWith(e));return h?h:/turned back/.test(l)?['🌀','Turned back']:['⚓','At sea']}
 const HEAD=/^(🎉|⚠|🔨|⛈|🔥|🗣|⛓|🚫|📰|🤝|☂|📜|🏠|🔧|💰|📦|🔎|✔|✖|🏦|🚨|🛃|🔍|.*turned back)/;
 function revealView(){const key=S.gid+':'+S.round,fresh=REVSEEN!==key;REVSEEN=key;const sh=S.show&&S.show.r===S.round-1?S.show:null,hide=hidC();
   const vals=sh?S.players.map((q,i)=>hide?sh.cash[i]:sh.worth[i]):[],mx=Math.max(1,...vals.map(Math.abs));
-  const pnl=sh?`<h3 style="margin-top:12px">${hide?'Cash change this round':'Worth change this round'}</h3><ol class="pnl rv${fresh?'':' done'}">${S.players.map((q,i)=>({q,i,v:vals[i]})).sort((a,b)=>b.v-a.v).map(({q,i,v},k)=>`<li style="animation-delay:${(k*.15).toFixed(2)}s"><span class="dot" style="background:${q.color}"></span><span>${esc(q.name)}</span><span class="bar"><i style="left:${v<0?50-50*(-v/mx):50}%;width:${50*Math.abs(v)/mx}%;background:${v<0?'var(--coral)':'var(--good)'}"></i></span><b class="${v<0?'dear':'cheap'}">${v<0?'−':'+'}$${Math.abs(Math.round(v))}</b></li>`).join('')}</ol>
+  const pnl=sh?`<h3 style="margin-top:12px">${hide?'Cash change this round':'Worth change this round'}</h3><ol class="pnl rv${fresh?'':' done'}">${S.players.map((q,i)=>({q,i,v:vals[i]})).sort((a,b)=>b.v-a.v).map(({q,i,v},k)=>`<li style="animation-delay:${(k*.15).toFixed(2)}s"><span class="dot" style="background:${q.color}"></span><span>${esc(q.name)}</span><span class="coins">${Array.from({length:Math.max(v?1:0,Math.round(8*Math.abs(v)/mx))},()=>`<i class="${v<0?'lose':''}"></i>`).join('')}</span><b class="${v<0?'dear':'cheap'}">${v<0?'−':'+'}$${Math.abs(Math.round(v))}</b></li>`).join('')}</ol>
    ${hide?'<p class="tag" style="margin:0">Cash only, since cargo is hidden. Money tied up in cargo shows as a loss here.</p>':''}`:'';
   const heads=S.reveal.filter(l=>HEAD.test(l)),rest=S.reveal.filter(l=>!HEAD.test(l));
   const groups={};if(sh)sh.ev.forEach(e=>{(groups[e.c]=groups[e.c]||[]).push(e)});
   const byPort=sh?Object.entries(groups).map(([c,es])=>`<div class="order"><span><b>${CITIES[c].n}</b>: ${es.map(e=>`<span style="white-space:nowrap"><span class="dot" style="background:${S.players[e.pi].color};width:10px;height:10px"></span> ${e.k==='s'?'sold':'bought'} ${e.n} ${hide?'units':GOODS[e.g].n.toLowerCase()}${hide?'':` for $${e.v}`}</span>`).join(', ')}</span></div>`).join(''):'';
   const step=Math.min(.35,3/Math.max(1,heads.length));
   return `<div class="card"><h2>Round ${S.round-1} revealed</h2>${pnl}
-  <h3 style="margin-top:14px">Headlines</h3><ul class="log headl rv${fresh?'':' done'}" style="max-height:none;margin:6px 0" title="Tap to show everything">${heads.map((l,i)=>`<li style="animation-delay:${(.6+i*step).toFixed(2)}s">${esc(l)}</li>`).join('')||'<li>No collisions, storms or schemes. A quiet round at sea.</li>'}</ul>
+  <h3 style="margin-top:14px">Headlines</h3><div class="hcards rv${fresh?'':' done'}" title="Tap to show everything">${heads.map((l,i)=>{const [ic,tt]=hInfo(l);return `<div class="hcard ${/^(⚠|⛈|🔥|🗣|⛓|🚫|✖|🚨)|turned back/.test(l)?'bad':''}" style="animation-delay:${(.6+i*step).toFixed(2)}s"><span class="hic">${ic}</span><div><b>${tt}</b><span>${esc(l.replace(/^\S+\s/,m=>/^[\w]/.test(m)?m:''))}</span></div></div>`}).join('')||'<div class="hcard"><span class="hic">🌊</span><div><b>Calm seas</b><span>No collisions, storms or schemes this round.</span></div></div>'}</div>
   ${byPort||rest.length?`<details class="sec" data-sec="trades" ${OPEN.has('trades')?'open':''}><summary>Every trade, port by port</summary>${byPort||''}<ul class="log" style="max-height:none;margin:8px 0">${rest.filter(l=>!/ (sold|bought) \d/.test(l)||!sh).map(l=>`<li>${esc(l)}</li>`).join('')}</ul></details>`:''}
   <button class="go" id="next" style="width:100%">Plan round ${S.round}</button></div>`}
 
