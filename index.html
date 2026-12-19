@@ -28,6 +28,7 @@ button:disabled{opacity:.3;cursor:default}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
 .card{border:2px solid var(--line);background:rgba(0,0,0,.9);padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:4px 4px 0 var(--dim);transition:opacity .2s}
 .card.dim{opacity:.28}.card.chosen{border-color:var(--yellow);box-shadow:0 0 0 3px var(--yellow)}
+.shot{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top;border:2px solid var(--line);background:#111}
 .card h2{font:14px var(--pixel);margin:0;color:#fff}
 .tag{font:8px var(--pixel);padding:3px 5px;border:1px solid}
 .live{color:#000;background:var(--line);border-color:var(--line)}.setup{color:var(--yellow);border-color:var(--yellow)}.dev{color:var(--muted);border-color:var(--muted)}
@@ -60,28 +61,29 @@ footer{color:var(--muted);font-size:16px;margin-top:20px}
 <script>
 // ===== Edit this list to add games or update links / status =====
 // status: 'live' (playable now) | 'setup' (being put online) | 'dev' (still being built)
+// img: optional screenshot path, e.g. 'shots/my-game.webp' (960x600)
 const GAMES = [
-  { name:'Herd Mind', status:'live', url:'https://iskewb.github.io/herd-mind/',
+  { name:'Herd Mind', img:'shots/herd-mind.webp', status:'live', url:'https://iskewb.github.io/herd-mind/',
     players:[2,8], minutes:[15,25], kind:'Party', device:'TV + phones',
     desc:'Everyone ranks five things to match the group. One secret black sheep scores by straying from the herd without getting caught.',
     how:'One screen hosts, everyone joins on their phone with the room code. Computer players fill in for small groups.' },
-  { name:'Overclock: Space Race', status:'live', url:'https://iskewb.github.io/overclock/',
+  { name:'Overclock: Space Race', img:'shots/overclock.webp', status:'live', url:'https://iskewb.github.io/overclock/',
     players:[2,6], minutes:[10,20], kind:'Competitive', device:'Laptops',
     desc:'Build a 6×6 rocket factory in real time. Trade rares across planets, fill contracts, bid in auctions, and blockade rivals Battleship-style before the Grand Launch.',
     how:'Everyone on their own laptop, talking on Discord. Best with 4–6.' },
-  { name:'Undercroft', status:'live', url:'https://iskewb.github.io/undercroft/',
+  { name:'Undercroft', img:'shots/undercroft.webp', status:'live', url:'https://iskewb.github.io/undercroft/',
     players:[1,6], minutes:[30,60], kind:'Co-op', device:'Laptops',
     desc:'A co-op delve: split into wings, place Blokus-like floor pieces from private hands, and carry murals and items between rooms to clear every floor together.',
     how:'Claim one hero each; one person can claim several when testing.' },
-  { name:'Ironclad', status:'live', url:'https://iskewb.github.io/ironclad/',
+  { name:'Ironclad', img:'shots/ironclad.webp', status:'live', url:'https://iskewb.github.io/ironclad/',
     players:[3,6], minutes:[30,60], kind:'Strategy', device:'Laptops',
     desc:'Diplomacy-style secret orders with face-down bluff armies, alliances that never bind, sieges and musters.',
     how:'Everyone on their own laptop or phone, talking on Discord. One person creates a room and shares the code. Start with Basic mode.' },
-  { name:'Star Jack', status:'live', url:'https://iskewb.github.io/star-jack/',
+  { name:'Star Jack', img:'shots/star-jack.webp', status:'live', url:'https://iskewb.github.io/star-jack/',
     players:[2,6], minutes:[17,25], kind:'Competitive', device:'Phones or laptops',
     desc:'A space poker deckbuilder: score Thrust × Overclock hands, build a ship of modules, and duel a rival every round. Last ship flying wins.',
     how:'Everyone joins the same room on their own phone or laptop and picks a ship class at the start.' },
-  { name:'Merchant Tides', status:'live', url:'https://iskewb.github.io/game-night/merchant-tides/',
+  { name:'Merchant Tides', img:'shots/merchant-tides.webp', status:'live', url:'https://iskewb.github.io/game-night/merchant-tides/',
     players:[2,7], minutes:[30,60], kind:'Strategy', device:'One shared screen',
     desc:'Captain a merchant ship across eight ports with hidden prices, secret demand cards and intel. Plan in secret, reveal at once, bid on port orders, chase a secret objective and pay for sabotage. Five levels add complexity.',
     how:'Pass-and-play on one laptop or TV. Start at level 1 with 14 rounds. Online rooms only work from the claude.ai version for now.' },
@@ -106,6 +108,7 @@ function render(){
   $('games').innerHTML=GAMES.map((g,i)=>{ const why=fits(g), st={live:['live','PLAYABLE'],setup:['setup','SETTING UP'],dev:['dev','IN DEVELOPMENT']}[g.status];
     return `<div class="card ${why.length?'dim':''} ${chosen===i?'chosen':''}">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h2>${esc(g.name)}</h2><span class="tag ${st[0]}">${st[1]}</span></div>
+      ${g.img?`<img class="shot" src="${esc(g.img)}" alt="Screenshot of ${esc(g.name)}" loading="lazy" width="960" height="600">`:''}
       <div class="meta"><span>${g.players[0]}–${g.players[1]} players</span><span>~${g.minutes[0]}–${g.minutes[1]} min</span><span>${esc(g.kind)}</span><span>${esc(g.device)}</span></div>
       <div class="desc">${esc(g.desc)}</div><div class="how">${esc(g.how)}</div>
       <div class="play">${g.status==='live'&&g.url?`<a class="btn" href="${esc(g.url)}" target="_blank" rel="noopener">PLAY ▶</a>`:`<button disabled>${g.status==='setup'?'SETTING UP':'COMING SOON'}</button>`}
