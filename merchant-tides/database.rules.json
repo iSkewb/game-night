@@ -1,0 +1,13 @@
+{
+  "rules": {
+    "merchant-tides": {
+      "games": {
+        "$code": {
+          ".read": "auth != null",
+          ".write": "auth != null",
+          ".validate": "$code.matches(/^[A-Z]{4}$/)"
+        }
+      }
+    }
+  }
+}

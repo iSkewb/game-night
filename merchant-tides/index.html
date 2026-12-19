@@ -573,10 +573,32 @@ function revealView(){
 
 /* ---------- online rooms (shared database) ---------- */
 let ON=null,MSG='';const NET={db:undefined,uid:null};
+/* Online rooms run on Firebase Realtime Database (the Herd Mind project, under merchant-tides/),
+   or on claude.ai's shared database when the page is opened there. Add ?emu=localhost to test against the Firebase emulator. */
+const FIREBASE_CONFIG={apiKey:"AIzaSyBb-GJbLvZsVGODp0Lyo0WDfqRbNdrdjY4",authDomain:"herd-mind.firebaseapp.com",databaseURL:"https://herd-mind-default-rtdb.firebaseio.com",projectId:"herd-mind",storageBucket:"herd-mind.firebasestorage.app",messagingSenderId:"116899792109",appId:"1:116899792109:web:c13850da71288f041438e4"};
+const FB_ROOT='merchant-tides/',FB_SDK='https://www.gstatic.com/firebasejs/10.12.2/';
+async function fireDb(){
+  const [{initializeApp},A,D]=await Promise.all(['app','auth','database'].map(m=>import(FB_SDK+'firebase-'+m+'.js')));
+  const app=initializeApp(FIREBASE_CONFIG,'merchant-tides'),auth=A.getAuth(app),rt=D.getDatabase(app);
+  const emu=new URLSearchParams(location.search).get('emu');
+  if(emu){A.connectAuthEmulator(auth,'http://'+emu+':9099',{disableWarnings:true});D.connectDatabaseEmulator(rt,emu,9000)}
+  const cred=await A.signInAnonymously(auth);
+  // Each document is stored as a JSON string so arrays, empty lists and nulls survive the round trip.
+  const R=p=>D.ref(rt,FB_ROOT+p),pack=v=>({j:JSON.stringify(v)}),unpack=v=>v&&typeof v.j==='string'?JSON.parse(v.j):null;
+  const snap=(v,id)=>({exists:v!=null,id,data:()=>v});
+  const db={
+    doc:p=>{const r=R(p+'/_d'),id=p.split('/').pop();return{
+      get:()=>D.get(r).then(s=>snap(unpack(s.val()),id)),
+      set:v=>D.set(r,pack(v)),
+      update:o=>D.runTransaction(r,cur=>pack({...(unpack(cur)||{}),...o})),
+      onSnapshot:(cb,eb)=>D.onValue(r,s=>cb(snap(unpack(s.val()),id)),eb)}},
+    collection:p=>({onSnapshot:(cb,eb)=>D.onValue(R(p),s=>{const docs=[];s.forEach(c=>{const v=unpack(c.child('_d').val());if(v!=null)docs.push({id:c.key,data:()=>v})});cb({docs})},eb)})};
+  return{db,uid:cred.user.uid}}
 async function net(){if(NET.db!==undefined)return NET.db;
-  const go=(async()=>{const c=window.claude;if(!c?.use)return null;const [db,u]=await Promise.all([c.use('db'),c.use('user')]);const id=u?await u.id():null;if(!db||!id)return null;NET.uid=id;return db})().catch(()=>null);
-  NET.db=await Promise.race([go,new Promise(r=>setTimeout(()=>r(null),10000))]);if(!NET.db)NET.db=undefined;return NET.db||null}
-const OFFLINE='Online rooms need this page opened on claude.ai while signed in, with access to the game. You can still play on one device below.';
+  const viaClaude=async()=>{const c=window.claude;if(!c?.use)return null;const [db,u]=await Promise.all([c.use('db'),c.use('user')]);const id=u?await u.id():null;return db&&id?{db,uid:id}:null};
+  const go=(async()=>{let r=null;try{r=await viaClaude()}catch(e){}if(!r)r=await fireDb();NET.uid=r.uid;return r.db})().catch(e=>{console.warn('Online rooms unavailable',e);return null});
+  NET.db=await Promise.race([go,new Promise(r=>setTimeout(()=>r(null),12000))]);if(!NET.db)NET.db=undefined;return NET.db||null}
+const OFFLINE='Could not reach the online game server. Check your connection and try again, or play on one device below.';
 const myName=()=>{const v=($('#onm')?.value||'').trim().slice(0,18);try{localStorage.setItem('mt-name',v)}catch(e){}return v};
 const savedName=()=>{try{return localStorage.getItem('mt-name')||''}catch(e){return ''}};
 const savedRoom=()=>{try{return localStorage.getItem('mt-room')||''}catch(e){return ''}};
@@ -621,7 +643,7 @@ async function startOnline(){const seats=ON.seats.slice(0,7);if(seats.length<2)r
   try{await ON.ref.set(g)}catch(e){MSG='Could not start ('+(e?.code||'error')+').';render()}}
 function lobbyView(){const host=ON.game?.host===NET.uid,n=ON.seats.length;
   return `<div class="setup card"><p class="tag">Room code</p><h1 style="letter-spacing:.12em">${esc(ON.code)}</h1>
-  <p class="help">Friends open this game on claude.ai, choose <b>Join room</b> and type the code. ${n>7?'Only the first 7 to join will play.':''}</p>
+  <p class="help">Friends open this same page, choose <b>Join room</b> and type the code. ${n>7?'Only the first 7 to join will play.':''}</p>
   <ol class="lb">${ON.seats.map((x,i)=>`<li><span class="dot" style="background:${COLORS[i%7]}"></span>${esc(x.name)}${x.uid===NET.uid?' <span class="tag">(you)</span>':''}${x.uid===ON.game?.host?' <span class="tag">host</span>':''}</li>`).join('')}</ol>
   ${host?lvlSelect('lvl2',ON.game?.lvl||1)+lenSelect('len2',ON.game?.len||14):`<p class="help">Level ${ON.game?.lvl||1}: ${LEVELS[(ON.game?.lvl||1)-1][0]}. ${LEVELS[(ON.game?.lvl||1)-1][1]} ${ON.game?.len||14} rounds.</p>`}
   ${host?`<button class="go" id="ostart" ${n<2?'disabled':''}>${n<2?'Waiting for at least 2 captains':'Start with '+Math.min(n,7)+' captains'}</button>`:'<p class="help">Waiting for the host to start…</p>'}
