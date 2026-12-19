@@ -110,7 +110,7 @@ const CITIES=[
 // third value 1 = one-way trade wind, sailable only from the first port to the second
 const EDGES=[[0,1,1],[0,2],[1,3],[1,4],[2,3],[2,7],[3,4],[3,6],[3,5],[4,5],[5,6,1],[6,7]];
 const ZONES=['northern','eastern','southern','western'];
-const LEVELS=[['Merchant','Trading, limited stock and ship refits, with hidden prices and secret demand cards. Start here.'],['Trader','Adds port-order auctions, trading posts, sending cash or cargo, and hidden cargo.'],['Rival','Adds paid sabotage: burned fields, rumors, blockades, embargoes and fast clippers.'],['Captain','Adds harbour news, storm seasons and one-way trade winds.'],['Tycoon','Adds bank loans, plus futures and storm insurance traded between players.']];
+const LEVELS=[['Merchant','Trading, trading posts, port-order auctions, deals between captains, hidden prices, hidden cargo and secret demand cards. Start here.'],['Rival','Adds paid sabotage: burned fields, rumors, blockades, embargoes and fast clippers.'],['Captain','Adds harbour news, storm seasons and one-way trade winds.']];
 // targets tuned by simulation: rarely finished by accident, usually finished when chased
 const OBJ_BONUS=150,SELLT=[100,50,32,0];
 const OBJS=[{k:'sell',f:null},{k:'ports',f:null},{k:'posts',f:'deals'},{k:'orders',f:'deals'},{k:'sab',f:'sab'}];
@@ -125,10 +125,10 @@ const objDone=p=>{const i=objInfo(p);return !!i&&i.v>=i.t};
 const finalWorth=p=>worth(p)+(objDone(p)?OBJ_BONUS:0);
 function dealObjs(){const pool=OBJS.filter(o=>!o.f||has(o.f)).map(o=>o.k).sort(()=>Math.random()-.5);
   S.players.forEach((p,i)=>{const k=pool[i%pool.length];p.obj={k,g:Math.floor(Math.random()*3)}})}
-const FEAT={deals:2,sab:3,sea:4,fin:5,smug:99},has=f=>L()>=FEAT[f];
-const L=()=>S.lvl??4;
-const lvlPick=()=>{try{return Math.min(5,Math.max(1,+localStorage.getItem('mt-lvl')||1))}catch(e){return 1}};
-const lvlSelect=(id,v)=>`<select id="${id}">${LEVELS.map((l,i)=>`<option value="${i+1}" ${v===i+1?'selected':''}>Level ${i+1}: ${l[0]}</option>`).join('')}</select><p class="help" style="margin:0">${LEVELS[v-1][1]} Each level keeps everything below it.</p>`;
+const FEAT={deals:1,sab:2,sea:3,fin:99,smug:99},has=f=>L()>=FEAT[f];
+const L=()=>S.mv?S.lvl:[3,1,1,2,3,3][S.lvl??0];
+const lvlPick=()=>{try{return Math.min(3,Math.max(1,+localStorage.getItem('mt-mode')||1))}catch(e){return 1}};
+const lvlSelect=(id,v)=>`<select id="${id}">${LEVELS.map((l,i)=>`<option value="${i+1}" ${v===i+1?'selected':''}>Mode ${i+1}: ${l[0]}</option>`).join('')}</select><p class="help" style="margin:0">${LEVELS[v-1][1]} Each mode keeps everything in the ones before it.</p>`;
 const MAXDEBT=300,RATE=.1;
 // growth and stock
 const REF=[14,10,7,6],MAXCAP=30;
@@ -201,7 +201,7 @@ function startGame(names0,uids,lvl,len){
   const names=(names0||S.names).map(n=>n.trim()).filter(Boolean).slice(0,7);
   if(names.length<2)return;
   const order=[...CITIES.keys()].sort(()=>Math.random()-.5);
-  S={gid:Math.random().toString(36).slice(2,9),phase:'plan',round:1,turn:0,cover:true,log:[],reveal:[],orders:[],blocked:[],embargo:[],lvl:lvl||lvlPick(),rounds:len||lenPick(),posts:{},offers:[],contracts:[],so:Math.floor(Math.random()*4),news:[mkNews(1),mkNews(2)],
+  S={gid:Math.random().toString(36).slice(2,9),mv:1,phase:'plan',round:1,turn:0,cover:true,log:[],reveal:[],orders:[],blocked:[],embargo:[],lvl:Math.min(3,lvl||lvlPick()),rounds:len||lenPick(),posts:{},offers:[],contracts:[],so:Math.floor(Math.random()*4),news:[mkNews(1),mkNews(2)],
     prices:CITIES.map((c,ci)=>GOODS.map((g,gi)=>base(ci,gi)*(.9+Math.random()*.2))),
     players:names.map((n,i)=>({uid:uids?uids[i]:null,name:n,color:COLORS[i],cash:100,cap:10,hold:[0,0,0,0],city:-1,plan:blankPlan()}))};
   S.phase='draft';S.dpick=0;S.dorder=S.players.map((p,i)=>i).sort(()=>Math.random()-.5);S.dorder.forEach((pi,k)=>S.players[pi].cash=100+DRAFTSTEP*k);
@@ -541,7 +541,7 @@ function mapSVG(p,over){
 
 function setupView(){
   const rr=savedRoom();
-  return `<div class="setup card" style="margin-bottom:20px"><h2>Game settings</h2>${lvlSelect('lvl',lvlPick())}${lenSelect('len',lenPick())}</div>
+  return `<div class="setup card" style="margin-bottom:20px"><h2>Game mode</h2>${lvlSelect('lvl',lvlPick())}${lenSelect('len',lenPick())}</div>
   <div class="setup card"><h2>Play online</h2><p class="help">Everyone on their own phone. Plans stay private until the round resolves.</p>
   <input id="onm" placeholder="Your captain name" maxlength="18" value="${esc(savedName())}">
   <div class="row"><button class="go" id="create">Create room</button><input id="jc" placeholder="Code" maxlength="4" style="width:100px;flex:none;text-transform:uppercase" autocapitalize="characters"><button id="join">Join room</button>${rr?`<button class="ghost" data-rejoin="${esc(rr)}">Rejoin ${esc(rr)}</button>`:''}</div>
@@ -551,10 +551,10 @@ function setupView(){
   <div style="display:grid;gap:8px">${S.names.map((n,i)=>`<div class="row"><span class="dot" style="background:${COLORS[i]}"></span><input id="nm${i}" data-i="${i}" value="${esc(n)}" maxlength="18" style="flex:1"></div>`).join('')}</div>
   <div class="row"><button class="ghost" id="add" ${S.names.length>=7?'disabled':''}>Add captain</button><button class="ghost" id="rem" ${S.names.length<=2?'disabled':''}>Remove</button><button class="go" id="start" style="margin-left:auto">Set sail</button></div>
   <div class="help"><b>Everyone plans in secret, then it all happens at once.</b> Pass the device around; each captain sets what to sell, what to buy and where to sail. When the last captain locks in, all orders resolve together. Captains trading the same good at the same port share the price swing, so the obvious move can be a trap.<br><br>
-  ${lvlPick()>=4?`<b>The sea fights back.</b> Harbour news warns of price jumps and crashes a round ahead. Each round one sea is in storm season (shaded on the map): its routes storm 1 time in 3, others rarely. Storms turn ships back and close the route. Arrows are one-way trade winds.<br><br>`:''}
+  ${lvlPick()>=3?`<b>The sea fights back.</b> Harbour news warns of price jumps and crashes a round ahead. Each round one sea is in storm season (shaded on the map): its routes storm 1 time in 3, others rarely. Storms turn ships back and close the route. Arrows are one-way trade winds.<br><br>`:''}
   <b>Ports have limited stock</b> that refills each round, so racing a rival to the same cheap goods can leave you short. <b>Grow</b> by refitting your hold or building trading posts that earn money. <b>Send cash or cargo</b> to other captains to make deals real.<br><br>
-  <b>Starting ports are drafted:</b> picking later pays more starting cash. <b>Prices are hidden:</b> you only see live prices where you're docked (or own a post); elsewhere you see what you last saw. Each round, secret <b>demand cards</b> boom or crash each port, and you get private intel on a few of them. Watch where rivals sail. Each captain also gets a <b>secret objective</b> worth $150 at the end. ${lvlPick()>=2?'<b>Port orders</b> (yellow flags) are sealed-bid auctions: the winner gets the only right to fill them at a fixed price.':''}${lvlPick()>=3?`<br><br>
-  <b>Sabotage costs cash</b>, one per round: ${KINDS.map(k=>`<b>${CARDS[k].n} ($${CARDS[k].c})</b> — ${CARDS[k].d}`).join(' ')} Play dirty to stay ahead, or save your money.`:''}${lvlPick()>=2?'<br><br><b>Hidden cargo:</b> from level 2, rivals see how much you carry but not what.':''}${lvlPick()>=5?'<br><br><b>Finance:</b> borrow from the bank at 10% a round, and post or sign binding futures and storm insurance with other players.':''}</div></div>`;
+  <b>Starting ports are drafted:</b> picking later pays more starting cash. <b>Prices are hidden:</b> you only see live prices where you're docked (or own a post); elsewhere you see what you last saw. Each round, secret <b>demand cards</b> boom or crash each port, and you get private intel on a few of them. Watch where rivals sail. Each captain also gets a <b>secret objective</b> worth $150 at the end. <b>Port orders</b> (yellow flags) are sealed-bid auctions: the winner gets the only right to fill them at a fixed price.${lvlPick()>=2?`<br><br>
+  <b>Sabotage costs cash</b>, one per round: ${KINDS.map(k=>`<b>${CARDS[k].n} ($${CARDS[k].c})</b> — ${CARDS[k].d}`).join(' ')} Play dirty to stay ahead, or save your money.`:''}<br><br><b>Hidden cargo:</b> rivals see how much you carry, but not what.</div></div>`;
 }
 
 function coverView(){const p=cur();
@@ -759,7 +759,7 @@ function lobbyView(){const host=ON.game?.host===NET.uid,n=ON.seats.length;
   return `<div class="setup card"><p class="tag">Room code</p><h1 style="letter-spacing:.12em">${esc(ON.code)}</h1>
   <p class="help">Friends open this same page, choose <b>Join room</b> and type the code. ${n>7?'Only the first 7 to join will play.':''}</p>
   <ol class="lb">${ON.seats.map((x,i)=>`<li><span class="dot" style="background:${COLORS[i%7]}"></span>${esc(x.name)}${x.uid===NET.uid?' <span class="tag">(you)</span>':''}${x.uid===ON.game?.host?' <span class="tag">host</span>':''}</li>`).join('')}</ol>
-  ${host?lvlSelect('lvl2',ON.game?.lvl||1)+lenSelect('len2',ON.game?.len||14):`<p class="help">Level ${ON.game?.lvl||1}: ${LEVELS[(ON.game?.lvl||1)-1][0]}. ${LEVELS[(ON.game?.lvl||1)-1][1]} ${ON.game?.len||14} rounds.</p>`}
+  ${host?lvlSelect('lvl2',Math.min(3,ON.game?.lvl||1))+lenSelect('len2',ON.game?.len||14):`<p class="help">Mode ${Math.min(3,ON.game?.lvl||1)}: ${LEVELS[Math.min(3,ON.game?.lvl||1)-1][0]}. ${LEVELS[Math.min(3,ON.game?.lvl||1)-1][1]} ${ON.game?.len||14} rounds.</p>`}
   ${host?`<button class="go" id="ostart" ${n<2?'disabled':''}>${n<2?'Waiting for at least 2 captains':'Start with '+Math.min(n,7)+' captains'}</button>`:'<p class="help">Waiting for the host to start…</p>'}
   ${MSG?`<p class="warn">${esc(MSG)}</p>`:''}</div>`}
 function waitView(){const all=S.players.every(p=>ready(p.uid));
@@ -870,13 +870,13 @@ document.addEventListener('click',e=>{
   else if(t.id==='ostart')startOnline();
   else if(t.id==='leave'){MSG='';leave()}
   else if(t.id==='takehost')ON.ref.update({host:NET.uid}).catch(()=>{});
-  else if(t.id==='relobby')ON.ref.set({phase:'lobby',host:NET.uid,created:Date.now(),lvl:S.lvl||1,len:S.rounds||14}).catch(()=>{});
+  else if(t.id==='relobby')ON.ref.set({phase:'lobby',host:NET.uid,created:Date.now(),lvl:L(),len:S.rounds||14}).catch(()=>{});
   else if(t.id==='again'){const n=S.players.map(p=>p.name);S=fresh();S.names=n;render()}
   else if(t.id==='quit'){if(d.sure){const n=S.players.map(p=>p.name);S=fresh();S.names=n;render()}else{d.sure=1;t.textContent='Tap again to quit'}}
 });
 document.addEventListener('change',e=>{
   const t=e.target,f=t.dataset.f;
-  if(t.id==='lvl'){try{localStorage.setItem('mt-lvl',t.value)}catch(x){}return render()}
+  if(t.id==='lvl'){try{localStorage.setItem('mt-mode',t.value)}catch(x){}return render()}
   if(t.id==='lvl2'&&ON){ON.ref.update({lvl:+t.value}).catch(()=>{});return}
   if(t.id==='len'){try{localStorage.setItem('mt-len',t.value)}catch(x){}return render()}
   if(t.id==='len2'&&ON){ON.ref.update({len:+t.value}).catch(()=>{});return}
