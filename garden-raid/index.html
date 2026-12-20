@@ -459,7 +459,7 @@ function step(dt){
    else inR.sort((a,b)=>(st.dot?(a.burn>0)-(b.burn>0):0)||b.d-a.d).slice(0,st.multi).forEach(g=>{hit(g,st.dmg,st.ap);if(st.dot){const was=g.burn>0;g.burn=3;g.bdps=was?Math.max(g.bdps,st.dot):st.dot}
     m.fx.push({ty:D.trap?'snap':D.dot?'pepper':t.t,x:tx,y:ty,x2:g.x,y2:g.y,t:D.trap?.4:.18,m:D.trap?.4:.18})});
   });
-  for(const cr of m.cr.filter(c=>c.hp<=0)){W.d[i].coins+=PE[cr.k].bty;m.fx.push({ty:'puff',x:cr.x,y:cr.y,t:.45,m:.45,k:cr.k});onEv('kill',i)}
+  for(const cr of m.cr.filter(c=>c.hp<=0)){W.d[i].coins+=PE[cr.k].bty;m.fx.push({ty:'puff',x:cr.x,y:cr.y,t:.45,m:.45,k:cr.k});onEv('kill',i,-1,0,cr)}
   m.cr=m.cr.filter(c=>c.hp>0);
   m.fx.forEach(f=>f.t-=dt);m.fx=m.fx.filter(f=>f.t>0);
   if(m.q.length||m.cr.length)busy=true;
@@ -601,13 +601,22 @@ function drawMap(c,i,T,p,showRange){
 }
 
 /* ---------- sound + events ---------- */
-let AC=null,muted=false,lastPop=0;try{muted=localStorage.getItem('gr_mute')==='1'}catch(e){}
-function snd(k,vol=1){
+let AC=null,muted=false,lastPop=0,NOISE=null;try{muted=localStorage.getItem('gr_mute')==='1'}catch(e){}
+function snd(k,vol=1,pk){
  if(muted)return;try{AC=AC||new AudioContext();if(AC.state==='suspended')AC.resume()}catch(e){return}
- const t=AC.currentTime;if(k==='pop'){if(t-lastPop<.07)return;lastPop=t}
+ const t=AC.currentTime;if(k==='pop'||k==='squash'){if(t-lastPop<.06)return;lastPop=t}
  const tone=(f1,f2,d,type,v,at=0)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f1,t+at);o.frequency.exponentialRampToValueAtTime(f2,t+at+d);
   g.gain.setValueAtTime(v*vol,t+at);g.gain.exponentialRampToValueAtTime(.001,t+at+d);o.connect(g).connect(AC.destination);o.start(t+at);o.stop(t+at+d+.02)};
- ({pop:()=>tone(700,300,.08,'triangle',.06),thud:()=>tone(170,55,.28,'sine',.4),coin:()=>{tone(988,988,.08,'square',.05);tone(1319,1319,.2,'square',.05,.08)},
+ // squash: wet noise squelch through a falling band-pass + a pitched bloop + a tiny bounty sparkle; size sets pitch
+ const squash=(pk)=>{const sz={ant:1.35,mole:1.2,bun:1,crow:1.1,beetle:.8,snail:.62}[pk]||1,j=.9+Math.random()*.2,f=sz*j;
+  NOISE=NOISE||(()=>{const b=AC.createBuffer(1,AC.sampleRate*.3,AC.sampleRate),d=b.getChannelData(0);for(let q=0;q<d.length;q++)d[q]=Math.random()*2-1;return b})();
+  const n=AC.createBufferSource(),bp=AC.createBiquadFilter(),g=AC.createGain();n.buffer=NOISE;bp.type='bandpass';bp.Q.value=2.2;
+  bp.frequency.setValueAtTime(2600*f,t);bp.frequency.exponentialRampToValueAtTime(420*f,t+.13);g.gain.setValueAtTime(.32*vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);
+  n.connect(bp).connect(g).connect(AC.destination);n.start(t);n.stop(t+.17);
+  tone(560*f,150*f,.12,'sine',.22);
+  if(pk==='beetle'||pk==='snail'){const c=AC.createBufferSource(),hp=AC.createBiquadFilter(),cg=AC.createGain();c.buffer=NOISE;hp.type='highpass';hp.frequency.value=3000;cg.gain.setValueAtTime(.18*vol,t);cg.gain.exponentialRampToValueAtTime(.001,t+.05);c.connect(hp).connect(cg).connect(AC.destination);c.start(t,.1);c.stop(t+.06)}
+  tone(1760*j,2100*j,.06,'triangle',.05,.06)};
+ ({pop:()=>tone(700,300,.08,'triangle',.06),squash:()=>squash(pk),thud:()=>tone(170,55,.28,'sine',.4),coin:()=>{tone(988,988,.08,'square',.05);tone(1319,1319,.2,'square',.05,.08)},
   steal:()=>tone(523,880,.18,'triangle',.18),plant:()=>tone(260,520,.1,'triangle',.18),up:()=>{tone(440,660,.08,'triangle',.14);tone(660,990,.12,'triangle',.14,.08)},
   sell:()=>tone(500,250,.12,'triangle',.14),ding:()=>tone(880,880,.5,'sine',.16),tick:()=>tone(1200,1200,.04,'square',.04),
   horn:()=>{tone(392,392,.22,'sawtooth',.07);tone(523,523,.45,'sawtooth',.07,.2)},win:()=>[523,659,784,1047].forEach((f,j)=>tone(f,f,.3,'triangle',.14,j*.13))})[k]?.();
@@ -615,7 +624,7 @@ function snd(k,vol=1){
 addEventListener('pointerdown',()=>{if(!AC&&!muted)try{AC=new AudioContext()}catch(e){}if(AC&&AC.state==='suspended')AC.resume();music(musicMode())});
 // wave events (called from the sim): steal pop-ups, the steals feed and sounds
 function onEv(ty,i,o,n,cr){
- if(ty==='kill'){if(i===S.view)snd('pop');return}
+ if(ty==='kill'){if(i===S.view)snd('squash',i===meIdx()?1:.7,cr&&cr.k);return}
  if(o>=0){W.maps[i].fx.push({ty:'txt',x:cr.x,y:10.7,txt:(ty==='bite'?'−':'+')+n,col:COL[o],ic:ty,t:1.3,m:1.3});
   const L=W.log,l=L[L.length-1];if(l&&l.o===o&&l.i===i&&l.ty===ty)l.n+=n;else L.push({o,i,ty,n});if(L.length>7)L.shift();W.logDirty=true}
  const me=meIdx();
