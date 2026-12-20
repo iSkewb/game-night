@@ -151,6 +151,27 @@ details.sec>summary{font-family:"IM Fell English SC","IM Fell English",Georgia,s
 details.sec>summary::-webkit-details-marker{display:none}
 details.sec>summary::before{content:"▸";color:var(--wax)}
 details.sec[open]>summary::before{content:"▾"}
+
+/* ---- calm pass: one accent (wax red) for your choices and the main button; everything else neutral ---- */
+body{background:#1f2c2d}
+header{background:#263738!important;box-shadow:0 2px 10px rgba(0,0,0,.35)!important}
+header::after{border-bottom-color:rgba(230,215,180,.18)}
+.card{box-shadow:inset 0 0 0 1px rgba(80,40,10,.35),inset 0 0 16px 2px rgba(120,62,18,.2),0 6px 16px rgba(0,0,0,.35)}
+.gear{position:relative}.gear summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:44px;height:44px;border-radius:8px;border:1.5px solid rgba(240,215,160,.45);color:#f1dfb5;font-size:22px}.gear summary::-webkit-details-marker{display:none}
+.gearmenu{position:absolute;right:0;top:50px;z-index:5;display:grid;gap:8px;padding:12px;border-radius:8px;background:#263738;border:1px solid rgba(240,215,160,.35);box-shadow:0 8px 20px rgba(0,0,0,.5);min-width:200px}
+.steps{display:flex;gap:0;border-bottom:1px solid var(--line);margin:12px 0 8px}.steps button{flex:1;background:none;border:0;border-radius:0;box-shadow:none;color:var(--mute);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px;min-height:40px;padding:4px 2px}
+.steps button.on{background:none;color:var(--ink);border-bottom-color:var(--wax)}.steps button.done{color:var(--ink)}
+.ltabs button{background:none;box-shadow:none;text-shadow:none;color:#d9ccb0;border:1.5px solid rgba(217,204,176,.3)}.ltabs button.go{background:rgba(244,230,194,.92);color:#2b1a0e;border-color:transparent}
+.mkt{background:rgba(255,248,225,.5);border:1px solid var(--line);box-shadow:none}.mtop{background:none;color:var(--ink);padding:6px 10px 0}.mprice{color:var(--ink)!important;text-shadow:none}.msell{color:var(--mute)}
+.mrow{grid-template-columns:34px minmax(1.1em,1fr) 34px 3em!important}.mrow span{display:none}
+.objc,.edge .objc{background:rgba(255,248,225,.5);color:var(--ink);box-shadow:none;border:1px solid var(--line)}.objc .seal,.edge .objc .seal{width:28px;height:28px;font-size:14px}
+.icard.up,.icard.dn,.icard.st{background:rgba(255,248,225,.5);color:var(--ink);border:1px solid var(--line);box-shadow:none}.icard.up .ibig span{color:var(--good)}.icard.dn .ibig span{color:var(--coral)}.icard small{color:var(--mute)}
+.crd{background:rgba(255,248,225,.5);box-shadow:none;border:1px solid var(--line);min-height:0}.crd.on{background:rgba(255,248,225,.95);color:var(--ink);border:2.5px solid var(--wax)}.crd.on .cg.up{color:var(--good)}.crd.on small{color:var(--mute)}
+.rdots{display:flex;gap:3px;align-items:center}.rdots i{width:10px;height:10px;border-radius:50%;border:1px solid #2b1a0e}
+.toks{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.tok{padding:4px 8px;gap:8px}.tok .medal{width:30px;height:30px;font-size:16px;border-width:2px}.tok small{font-size:13px}.purse{font-size:17px}
+.city.can .ring{stroke:#3b2412;stroke-width:2;stroke-dasharray:5 6;opacity:.55}.city.dest .ring{stroke:var(--wax);stroke-width:4;stroke-dasharray:none;opacity:1}
+.side button:not(.go):not(.ghost):not(.sabc):not(.crd){background:rgba(255,248,225,.8);border:1.5px solid rgba(70,40,15,.45);box-shadow:none}
+.pwho{display:flex;gap:6px;align-items:center;font-size:15px;color:var(--mute)}
 </style>
 
 <header class="band">
@@ -599,7 +620,7 @@ function courseCards(p){if(!p||S.phase!=='plan')return '';const pl=p.plan,me=S.p
   const riv=d=>S.players.filter((q,i)=>i!==me&&reachOf(q).includes(d)).length;
   const storm=d=>{if(!has('sea'))return '';const pa=route(c,d),r=pa.slice(1).reduce((q,x,i)=>q*(1-stormP(edge(pa[i],x))),1),v=Math.round((1-r)*100);return v?`<small>⛈ ${v}% storm</small>`:''};
   const card=(d,stay)=>{const b=stay?null:bestRun(p,d),on=stay?pl.dest==null:pl.dest===d,n=riv(d);
-    return `<button class="crd${on?' on':''}" data-to="${d}" aria-pressed="${on}"><b>${stay?'⚓ Stay':'⛵ '+CITIES[d].n}</b>${stay?'<small>trade here again</small>':b?`<span class="cg ${b.gain>0?'up':''}">${gi(b.g,20)}${b.gain>0?'+$'+b.gain+' a crate':'no profit'}</span>`:'<small>prices unknown</small>'}${n?`<small>${n} rival${n>1?'s':''} can be there</small>`:''}${stay?'':storm(d)}</button>`};
+    return `<button class="crd${on?' on':''}" data-to="${d}" aria-pressed="${on}"><b>${stay?'⚓ Stay':'⛵ '+CITIES[d].n}</b>${stay?'':b?`<span class="cg ${b.gain>0?'up':''}">${gi(b.g,20)}${b.gain>0?'+$'+b.gain+' a crate':'no profit'}</span>`:'<small>prices unknown</small>'}${n?`<span class="rdots" title="${n} rival${n>1?'s':''} can be there">${S.players.filter((q,i)=>i!==me&&reachOf(q).includes(d)).map(q=>`<i style="background:${q.color}"></i>`).join('')}</span>`:''}${stay?'':storm(d)}</button>`};
   return `<div class="course" style="margin-top:10px">${dests(p).map(d=>card(d)).join('')}${card(c,1)}</div>`}
 function routeFlags(p){if(!p||S.phase!=='plan')return '';
   return dests(p).map(d=>{const best=bestRun(p,d);
@@ -631,9 +652,9 @@ function portTags(){if(!showOn())return '';const m=portSum(),keys=Object.keys(m)
       ${[...o.who].map((pi,j)=>`<circle cx="${-w/2+8+j*11}" cy="-19" r="6" fill="${S.players[pi]?.color}" stroke="#2b1a0e"/>`).join('')}</g></g>`}).join('')}
 function mapSVG(p,over){
   const can=over||(p?dests(p):[]),foc=focusPorts(p),INK='#3b2412',WAX='#8f1d16',PAPERC='#ead8ac';
-  const routes=EDGES.map(e=>{const [a,b,one]=e,A=CITIES[a],B=CITIES[b],bl=blocked(a,b),hot=p&&!bl&&(a===p.city||(b===p.city&&(!one||!has('sea')))),wild=has('sea')&&S.phase!=='over'&&zoneOf(e)===season(S.round);
+  const routes=EDGES.map(e=>{const [a,b,one]=e,A=CITIES[a],B=CITIES[b],bl=blocked(a,b),hot=p&&!bl&&(a===p.city||(b===p.city&&(!one||!has('sea')))),mine=hot&&p.plan.dest!=null&&(()=>{const pa=route(p.city,p.plan.dest);return pa.slice(1).some((x,i)=>ek(pa[i],x)===ek(a,b))})(),wild=has('sea')&&S.phase!=='over'&&zoneOf(e)===season(S.round);
     const mx=(A.x+B.x)/2,my=(A.y+B.y)/2,ang=Math.atan2(B.y-A.y,B.x-A.x)*180/Math.PI;
-    return `${wild?`<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="#2f3e52" stroke-width="30" stroke-linecap="round" opacity=".16"/><text x="${mx}" y="${my-12}" text-anchor="middle" font-size="15" fill="#2f3e52" opacity=".7" stroke="#ead8ac" stroke-width="3" paint-order="stroke">⛈</text>`:''}${one&&has('sea')?`<path d="M-11 -9L9 0L-11 9z" transform="translate(${mx} ${my}) rotate(${ang})" fill="${hot?WAX:INK}"/>`:''}<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${bl||hot?WAX:INK}" stroke-width="${hot||bl?3.5:2}" stroke-dasharray="${bl?'12 8':'6 7'}" stroke-linecap="round" opacity="${hot||bl?.95:.55}"/>${bl?`<text x="${mx}" y="${my+9}" text-anchor="middle" font-size="28" fill="${WAX}">✕</text>`:''}`}).join('');
+    return `${wild?`<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="#2f3e52" stroke-width="30" stroke-linecap="round" opacity=".16"/><text x="${mx}" y="${my-12}" text-anchor="middle" font-size="15" fill="#2f3e52" opacity=".7" stroke="#ead8ac" stroke-width="3" paint-order="stroke">⛈</text>`:''}${one&&has('sea')?`<path d="M-11 -9L9 0L-11 9z" transform="translate(${mx} ${my}) rotate(${ang})" fill="${hot?WAX:INK}"/>`:''}<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${bl||mine?WAX:INK}" stroke-width="${mine||bl?4:hot?2.6:2}" stroke-dasharray="${bl?'12 8':'6 7'}" stroke-linecap="round" opacity="${hot||bl?.95:.55}"/>${bl?`<text x="${mx}" y="${my+9}" text-anchor="middle" font-size="28" fill="${WAX}">✕</text>`:''}`}).join('');
   const isles=CITIES.map((c,i)=>{
     const cls=['city',can.includes(i)?'can':'',p&&p.plan.dest===i?'dest':''].join(' '),o=S.orders.find(o=>o.city===i),em=S.embargo.includes(i);
     return `<g class="${cls}" data-c="${i}" tabindex="${can.includes(i)?0:-1}" role="button" aria-label="${c.n}">
@@ -711,9 +732,9 @@ function planPanel(){
   const p=cur(),c=p.city,pl=p.plan,ca=cashAfter(p),ha=holdAfter(p),emb=noBuy(c);
   const st0=stepFor(p),mode=st0==='sell'?'sell':'buy',dest=pl.dest??c;
   const goods=`<div class="mkts">${GOODS.map((g,i)=>{if(mode==='sell'&&!p.hold[i])return '';const bp=buyP(c,i),cl=bp<g.b*.8?'cheap':bp>g.b*1.2?'dear':'',o=S.orders.find(o=>o.city===c&&o.good===i&&o.owner===S.players.indexOf(p)),st=stockAt(c,i),noB=emb||pl.buy[i]>=st;
-    return `<div class="mkt" style="--gc:${GCOL[i]}"><div class="mtop"><span class="mprice ${cl}">$${bp}</span><span class="msell"${slumped(c,i)?' style="color:#9e2a1c" title="A rumor: sells 35% less here this round"':''}>${slumped(c,i)?'🗣 ':''}sells $${sellP(c,i)}</span></div>
+    return `<div class="mkt" style="--gc:${GCOL[i]}"><div class="mtop">${mode==='sell'?`<span class="mprice">$${sellP(c,i)}</span><span class="msell"${slumped(c,i)?' style="color:#9e2a1c"':''}>${slumped(c,i)?'🗣 rumor · ':''}each</span>`:`<span class="mprice ${cl}">$${bp}</span><span class="msell">${st<=5?'only '+st+' left':''}</span>`}</div>
     ${p.hold[i]?`<span class="mhave" title="You carry ${p.hold[i]}">${p.hold[i]}</span>`:''}${o?`<span class="mord" title="Your port order pays $${o.price} each for ${o.qty} more">📜 $${o.price}×${o.qty}</span>`:''}
-    <div class="mhead"><div class="mico">${gi(i,38)}</div><div><div class="mname">${g.n}</div><div class="mstock">${st} in port</div></div></div>
+    <div class="mhead"><div class="mico">${gi(i,38)}</div><div><div class="mname">${g.n}</div></div></div>
     ${mode==='sell'?`<div class="mrow"><span>Sell</span><button class="ghost" data-a="s" data-g="${i}" data-d="-1" aria-label="Sell one less ${g.n}">−</button><b>${pl.sell[i]}</b><button class="ghost" data-a="s" data-g="${i}" data-d="1" ${pl.sell[i]>=p.hold[i]?'disabled':''} aria-label="Sell one more ${g.n}">+</button><button class="ghost" data-a="s" data-g="${i}" data-d="all" ${pl.sell[i]>=p.hold[i]?'disabled':''} aria-label="Sell all ${g.n}">All</button></div>`:''}
     ${mode==='buy'?`${(()=>{const k=dest===c?{v:buyP(c,i),live:1}:kp(p,dest,i);if(!k)return `<div class="mdest">${CITIES[dest].n}: price unknown</div>`;const sv=Math.round(k.v*SPREAD),gn=sv-bp;return `<div class="mdest">${dest===c?'Sells here':'Sells in '+CITIES[dest].n} ~$${sv} · <b class="${gn>0?'':'neg'}">${gn>0?'+':''}${gn} a crate</b></div>`})()}<div class="mrow"><span>Buy</span><button class="ghost" data-a="b" data-g="${i}" data-d="-1" aria-label="Buy one less ${g.n}">−</button><b>${pl.buy[i]}</b><button data-a="b" data-g="${i}" data-d="1" ${noB?'disabled':''} aria-label="Buy one more ${g.n}">+</button><button data-a="b" data-g="${i}" data-d="max" ${noB?'disabled':''} aria-label="Buy as many ${g.n} as you can">Max</button></div>`:''}
     </div>`}).join('')}</div>`;
@@ -723,8 +744,8 @@ function planPanel(){
     if(on&&k==='block')extra=`<select id="ba" data-arg="to">${adj(c).map(j=>`<option value="${j}" ${pl.arg.to===j?'selected':''}>${CITIES[c].n} – ${CITIES[j].n}</option>`).join('')}</select>`;
     return {k,on,extra,html:`<button class="sabc${on?' on':''}" data-card="${k}" aria-pressed="${on}" ${!on&&cashAfter(p)<CARDS[k].c-(pl.card?CARDS[pl.card].c:0)?'disabled':''}><span class="sart">${SABART[k]}</span><b>${CARDS[k].n}</b><span class="scost"><span class="coin"></span>$${CARDS[k].c}</span><small>${CARDS[k].d}</small>${on?'<span class="splayed">Played</span>':''}</button>`}});
   const hand=`<div class="hand">${cards.map(x=>x.html).join('')}</div>${cards.filter(x=>x.on&&x.extra).map(x=>`<div class="cardx on"><b>${CARDS[x.k].n}: choose a target</b>${x.extra}</div>`).join('')}`;
-  return `<div class="card"><div class="row"><span class="dot" style="background:${p.color}"></span><h2>${esc(p.name)}'s plan</h2><button class="ghost" id="sellall" style="margin-left:auto;min-height:38px;padding:4px 10px;font-size:15px" ${load(p)-(p.rum||0)===0?'disabled':''}>Sell hold</button><button class="ghost" id="clearplan" style="min-height:38px;padding:4px 10px;font-size:15px">Clear</button><button class="ghost" id="tips" aria-pressed="${TIPS}" style="min-width:44px" title="Show rules hints">${TIPS?'Hide hints':'?'}</button></div>
-  <p class="tag" style="margin:4px 0 0">Docked at <b>${CITIES[c].n}</b> · <span class="coin"></span> $${p.cash} · hold ${load(p)}/${p.cap}.${T(' Sales happen first, then buys, then everyone sails. Tap a rival\'s ship to see where they can be next round; dark badges mark ports where several rivals could show up.')}${emb?' <span class="warn">Embargo: no buying here this round.</span>':''}</p>
+  return `<div class="card"><div class="pwho"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} · round ${S.round} of ${RN()}</div><div class="row" style="margin-top:4px"><h2>${{sell:'Sell at '+CITIES[c].n,sail:'Where to next?',buy:'Load cargo at '+CITIES[c].n,extra:'Extras'}[st0]}</h2>${st0==='sell'?`<button class="ghost" id="sellall" style="min-height:38px;padding:4px 10px;font-size:15px" ${load(p)-(p.rum||0)===0?'disabled':''}>Sell hold</button>`:''}<button class="ghost" id="clearplan" style="margin-left:auto;min-height:38px;padding:4px 10px;font-size:15px">Clear</button><button class="ghost" id="tips" aria-pressed="${TIPS}" style="min-width:44px" title="Show rules hints">${TIPS?'Hide hints':'?'}</button></div>
+  <p class="tag" style="margin:4px 0 0">${T(' Sales happen first, then buys, then everyone sails. Tap a rival\'s ship to see where they can be next round; dark badges mark ports where several rivals could show up.')}${emb?' <span class="warn">Embargo: no buying here this round.</span>':''}</p>
   <div class="steps" role="tablist">${STEPS.map(([k,n],j)=>`<button class="ghost${st0===k?' on':''}${stepDone(p,k)?' done':''}" data-step="${k}" role="tab" aria-selected="${st0===k}">${j+1} ${n}${stepDone(p,k)?' ✓':''}</button>`).join('')}</div>
   ${S.round>=RN()?`<p class="warn">Final round! Cargo still in your hold at the end counts at the sell price of the port you end in.</p>`:''}
   ${st0==='sell'?(goods.includes('mkt')?goods:'<div class="empty">Your hold is empty. Nothing to sell.</div>'):''}
@@ -815,8 +836,8 @@ function sfx(k){if(!AUD.sfx||!audioInit())return;if(AC.state==='suspended')AC.re
   if(k==='thunder'){noise(SFX,t,2.2,{vol:.6,f:90,q:.5,type:'lowpass'});noise(SFX,t+.15,1.4,{vol:.3,f:300,q:.5,type:'lowpass'})}
   if(k==='fanfare')[[62,0],[66,.18],[69,.36],[74,.54],[74,.9]].forEach(([n,d],i)=>{tone(SFX,t+d,n,i===4?.9:.16,{type:'sawtooth',vol:.06,cut:2200,rel:.3});tone(SFX,t+d,n-12,i===4?.9:.16,{type:'triangle',vol:.1,rel:.3})});
   if(k==='horn'){tone(SFX,t,50,.7,{type:'sawtooth',vol:.07,att:.08,cut:700,rel:.4});tone(SFX,t,57,.7,{type:'sawtooth',vol:.05,att:.08,cut:700,rel:.4})}}
-function audioUI(){const el=$('#audio');if(!el)return;
-  el.innerHTML=`<button class="ghost" id="amus" aria-pressed="${AUD.music}" title="Music (M)">${AUD.music?'♪ Music on':'♪ Music off'}</button><button class="ghost" id="asfx" aria-pressed="${AUD.sfx}" title="Sound effects">${AUD.sfx?'🔔 Sounds on':'🔕 Sounds off'}</button><input id="avol" type="range" min="0" max="1" step=".05" value="${AUD.vol}" aria-label="Volume" style="width:90px;min-height:0;padding:0;accent-color:#b8892f">`}
+function audioUI(){const el=$('#audio');if(!el)return;const op=el.querySelector('details')?.open;
+  el.innerHTML=`<details class="gear"${op?' open':''}><summary aria-label="Sound settings" title="Sound settings">⚙</summary><div class="gearmenu"><button class="ghost" id="amus" aria-pressed="${AUD.music}" title="Music (M)">${AUD.music?'♪ Music on':'♪ Music off'}</button><button class="ghost" id="asfx" aria-pressed="${AUD.sfx}" title="Sound effects">${AUD.sfx?'🔔 Sounds on':'🔕 Sounds off'}</button><input id="avol" type="range" min="0" max="1" step=".05" value="${AUD.vol}" aria-label="Volume" style="width:90px;min-height:0;padding:0;accent-color:#b8892f;width:100%"></div></details>`}
 function setAud(k,v){AUD[k]=v;saveAud();if(AC){const t=AC.currentTime;if(k==='music')MUS.gain.setTargetAtTime(v?.55:0,t,.3);if(k==='sfx')SFX.gain.setTargetAtTime(v?.9:0,t,.05);if(k==='vol')BUS.gain.setTargetAtTime(v,t,.05)}
   if(k==='music'&&v)musicStart();audioUI()}
 // browsers only allow sound after a tap: start the music on the first one
