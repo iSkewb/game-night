@@ -157,6 +157,16 @@ button.on{background:linear-gradient(#fffbe8,#f4e9c8 60%,#e6d6a8);color:#3a2a14;
 .rr .cell img{width:24px;height:24px}.rr .cell b{min-width:2.2ch;text-align:right}
 #ov .res .rr .d{font-size:13px;padding:0 5px}
 .rr .cbk{grid-column:2/-1;justify-self:end;font-size:12px;color:#7a5a2a;margin-top:-4px}
+/* two-column desktop side panel */
+#tray{display:flex;flex-direction:column;gap:8px}
+.tcol{display:contents}
+.incoming{order:-1}
+body.two #side{width:min(840px,calc(100vw - var(--mapw,600px) - 40px))}
+body.two #tray{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}
+body.two .tcol{display:flex;flex-direction:column;gap:8px}
+body.two #thumbs{grid-template-columns:repeat(6,minmax(0,1fr))}
+.gobox .row{align-items:center}
+@media(max-height:800px){body.two .shop{font-size:13px;padding-bottom:4px}body.two .shop img{width:30px;height:30px;margin-top:-10px}body.two .shop::before{height:12px}body.two .box{padding:6px;gap:4px}body.two button{min-height:40px}body.two #hud{padding:3px 12px}body.two .shop .pr img{width:16px;height:16px;margin:0}}
 </style>
 </head>
 <body>
@@ -731,9 +741,10 @@ function phaseCues(){
 let hover=null,hudS='';
 function fit(){
  const wide=innerWidth>=820;
- T=wide?Math.floor(Math.min((innerHeight-28)/GH,(innerWidth-480)/GW)):Math.floor(Math.min((Math.min(innerWidth,520)-20)/GW,(innerHeight-260)/GH));
+ const two=innerWidth>=1200;document.body.classList.toggle('two',two);
+ T=wide?Math.floor(Math.min((innerHeight-28)/GH,(innerWidth-(two?(innerWidth>=1500?860:790):480))/GW)):Math.floor(Math.min((Math.min(innerWidth,520)-20)/GW,(innerHeight-260)/GH));
  T=Math.max(24,T);
- const dp=devicePixelRatio||1;cv.width=GW*T*dp;cv.height=GH*T*dp;cv.style.width=GW*T+'px';cv.style.height=GH*T+'px';cx.setTransform(dp,0,0,dp,0,0);
+ const dp=devicePixelRatio||1;cv.width=GW*T*dp;cv.height=GH*T*dp;cv.style.width=GW*T+'px';document.body.style.setProperty('--mapw',GW*T+'px');cv.style.height=GH*T+'px';cx.setTransform(dp,0,0,dp,0,0);
 }
 function hud(i){
  let tm='';
@@ -794,16 +805,18 @@ function trayBuild(){
  const t=sel&&sel.ty==='tw'?p.tw[sel.i]:null;
  const inc={};(S.pl[prv(i)].next||[]).forEach(s=>{const key=s.k+s.pay;inc[key]=inc[key]||{k:s.k,pay:s.pay,n:0};inc[key].n+=PE[s.k].n});const iv=Object.values(inc),w=wildOf(S.round);
  let h=`<div class="box incoming"><h3>Coming at you this wave</h3>`+(prv(i)!==i?`<div class="pests"><span class="from">${img(IC.gnome[prv(i)])}${esc(pname(prv(i)))}</span>${iv.length?iv.map(g=>`<span class="ich">${img(IC.pe[g.k])}×${g.n}${img(g.pay==='raid'?IC.carrot:IC.coin)}</span>`).join(''):'<span class="sm">nothing</span>'}${finalRaid()?'<span class="sm">+ a hidden final raid</span>':''}</div>`:'')+`<div class="pests"><span class="from sm">Wild</span>${Object.keys(w).filter(k=>w[k]).map(k=>`<span class="ich">${img(IC.pe[k])}×${w[k]}</span>`).join('')}</div></div>`;
- h+=`<div class="box"><h3>Defenders <span class="sm">(click one, then the grass. Traps go on the path)</span></h3><div class="${t?'row':'grid'}">`;
+ h+=`<!--D--><div class="box"><h3>Defenders <span class="sm">(click one, then the grass. Traps go on the path)</span></h3><div class="${t?'row':'grid'}">`;
  if(t){const up=TW[t.t].cost*t.lvl,ref=Math.floor(t.spent*.6);
   h+=(t.lvl===2?['a','b'].map(x=>`<button class="shop" data-sp="${x}" ${p.coins<up?'disabled':''}><span>${SP[t.t][x].n}</span><span class="pr">level 3 ${img(IC.coin)}${up}</span></button>`).join('')+'</div><div class="row">':`<button id="bUp" ${t.lvl>=3||p.coins<up?'disabled':''}>${img(IC.tw[t.t])}${t.lvl>=3?'Max level':`Upgrade ${img(IC.coin)}${up}`}</button>`)+`<button id="bSell">Sell +${ref}</button><button id="bX">Done</button>`}
  else h+=Object.keys(TW).filter(inSet).map(k=>`<button class="shop ${sel&&sel.ty==='place'&&sel.k===k?'on':''}" data-tw="${k}" ${p.coins<TW[k].cost?'disabled':''}>${img(IC.tw[k])}<span>${NM[k][0]}</span><span class="pr">${img(IC.coin)}${TW[k].cost}</span></button>`).join('');
  h+=`</div></div><div class="box"><h3>Send pests ${dirAt(S.round)<0?'⬅':'➡'} ${img(IC.gnome[toOf(i,S.round)])}${esc(pname(toOf(i,S.round)))} <span class="sm">${finalRaid()?'🔥 Final raid: they arrive this wave, unseen':S.round===FLIP&&S.n>2?'🔄 chain flipped! They arrive next wave':'they arrive next wave'}</span></h3><div class="row">`+
   ['raid','smug'].map(k=>`<button data-pay="${k}" class="${pay===k?'on':''}">${img(k==='raid'?IC.carrot:IC.coin)}${NM[k][0]}</button>`).join('')+
   '</div><div class="grid">'+Object.keys(PE).filter(inSet).map(k=>`<button class="shop" data-pe="${k}" ${p.coins<PE[k].cost?'disabled':''}>${img(IC.pe[k])}<span>${NM[k][0]} ×${PE[k].n}</span><span class="pr">${img(IC.coin)}${PE[k].cost}</span></button>`).join('')+'</div>';
- h+='<div class="row"><div id="queue">'+(p.sends.length?p.sends.map((s,j)=>`<button class="chip" data-q="${j}" title="Click to take it back">${img(IC.pe[s.k])}${img(s.pay==='raid'?IC.carrot:IC.coin)}</button>`).join(''):'<span class="sm">Nothing queued. Pick a badge, then a pest.</span>')+'</div><button id="done" class="go">'+(MODE==='net'?'Ready ✓':'Go ➜')+'</button></div></div>';
+ h+='</div><!--Q--><div class="box gobox"><div class="row"><div id="queue">'+(p.sends.length?p.sends.map((s,j)=>`<button class="chip" data-q="${j}" title="Click to take it back">${img(IC.pe[s.k])}${img(s.pay==='raid'?IC.carrot:IC.coin)}</button>`).join(''):'<span class="sm">Nothing queued. Pick a badge, then a pest.</span>')+'</div><button id="done" class="go">'+(MODE==='net'?'Ready ✓':'Go ➜')+'</button></div></div>';
  h+='<div class="box" id="info"></div>';
- $('tray').innerHTML=h+roster();info();
+ // desktop: two columns (shop | incoming, ready, info) so the build fits on one screen; narrow screens stack them (display:contents + order)
+ const iD=h.indexOf('<!--D-->'),iQ=h.indexOf('<!--Q-->');
+ $('tray').innerHTML=`<div class="tcol c1">${h.slice(iD,iQ)}</div><div class="tcol c2">${h.slice(0,iD)}${h.slice(iQ)}${roster()}</div>`;info();
 }
 function trayWave(){
  const others=S.pl.map((_,i)=>i);
