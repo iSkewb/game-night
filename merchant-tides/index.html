@@ -243,22 +243,23 @@ const SHIP=c=>`<path d="M-21 0Q-19 9 -10 10L13 10Q21 8 23 -3L15 1Z" fill="#5a341
 function shipPos(i,id){const n=NODES[id],here=S.players.map((q,j)=>j).filter(j=>S.players[j].at===id),k=here.indexOf(i),m=here.length;
   if(n.port>=0){const sl=MOOR[n.port];return sl[k%sl.length]}return[n.x+(k-(m-1)/2)*22,n.y-10-(k%2)*6]}
 /* order tags sit on the side of each island that is clear of lanes, sea spaces and ships */
-const TAGPOS=PORTS.map((P,i)=>{const W=112,H=26,cands=[[P.x-56,P.y+40,0],[P.x-126,P.y+32,.5],[P.x+14,P.y+32,.5],[P.x-196,P.y-13,1],[P.x+80,P.y-13,1],[P.x-56,P.y-70,1.5],[P.x-150,P.y+26,1.5],[P.x+38,P.y+26,1.5]];
+const TAGPOS=PORTS.map((P,i)=>{const cands=[[P.x-68,P.y+44,0,0],[P.x-150,P.y+36,.5,0],[P.x+14,P.y+36,.5,0],[P.x-146,P.y-28,.8,1],[P.x+80,P.y-28,.8,1],[P.x-132,P.y+8,1.2,1],[P.x+66,P.y+8,1.2,1],[P.x-68,P.y-74,1.5,0]];
   const hitSeg=(x0,y0,x1,y1,rx,ry,rw,rh)=>{for(let t=0;t<=1;t+=.02){const x=x0+(x1-x0)*t,y=y0+(y1-y0)*t;if(x>rx-6&&x<rx+rw+6&&y>ry-6&&y<ry+rh+6)return 1}return 0};
-  let best=null;cands.forEach(([x,y,pref])=>{let bad=pref;
-    if(x<20||y<20||x+W>980||y+H>580)bad+=50;
-    NODES.forEach(n=>{if(n.port<0){const dx=Math.max(x-n.x,0,n.x-(x+W)),dy=Math.max(y-n.y,0,n.y-(y+H));if(Math.hypot(dx,dy)<18)bad+=10}});
-    LANES.forEach(([a,b])=>{bad+=4*hitSeg(PORTS[a].x,PORTS[a].y,PORTS[b].x,PORTS[b].y,x,y,W,H)});
+  let best=null;cands.forEach(([x,y,pref,v])=>{const W=v?66:136,H=v?56:26;let bad=pref;
+    if(x<22||y<22||x+W>978||y+H>578)bad+=50;
+    if(x<150&&y+H>430)bad+=30; // compass rose
+    NODES.forEach(n=>{if(n.port<0){const dx=Math.max(x-n.x,0,n.x-(x+W)),dy=Math.max(y-n.y,0,n.y-(y+H));if(Math.hypot(dx,dy)<20)bad+=30}});
+    LANES.forEach(([a,b])=>{bad+=6*hitSeg(PORTS[a].x,PORTS[a].y,PORTS[b].x,PORTS[b].y,x,y,W,H)});
     [[P.x-34,P.y-84,68,62],[P.x+36,P.y-66,70,64]].forEach(([sx,sy,sw,sh])=>{if(x<sx+sw&&x+W>sx&&y<sy+sh&&y+H>sy)bad+=8}); // ship moorings
-    PORTS.forEach((Q,j)=>{if(j!==i){const dx=Math.max(x-Q.x,0,Q.x-(x+W)),dy=Math.max(y-Q.y,0,Q.y-(y+H));if(Math.hypot(dx/76,dy/42)<1.1)bad+=20}});
-    if(!best||bad<best.bad)best={x,y,bad}});return best});
+    PORTS.forEach((Q,j)=>{const dx=Math.max(x-Q.x,0,Q.x-(x+W)),dy=Math.max(y-Q.y,0,Q.y-(y+H));const r=Math.hypot(dx/76,dy/42);if(j!==i&&r<1.6)bad+=20;if(j===i&&r<.95)bad+=20});
+    if(!best||bad<best.bad)best={x,y,v,W,H,bad}});return best});
 /* ship moorings around each island, clear of sea spaces and order tags (ship origin is its hull, sails rise ~32 above) */
 const MOOR=PORTS.map((P,i)=>{const T=TAGPOS[i],out=[];for(let k=0;k<32;k++){const ring=k>>4,a=-Math.PI/2+(k%16)*Math.PI/8,x=P.x+Math.cos(a)*(ring?70:92),y=P.y+4+Math.sin(a)*(ring?40:52);
-    let bad=Math.min(k%16,16-k%16)*.4+ring*3;if(Math.abs(x-P.x)<70&&y-34<P.y+14&&y>P.y-14)bad+=8;NODES.forEach(n=>{if(n.port<0&&Math.abs(n.x-x)<33&&n.y>y-42&&n.y<y+22)bad+=20});
-    if(x+26>T.x&&x-26<T.x+112&&y+14>T.y&&y-36<T.y+26)bad+=20;if(y-36<16||x<30||x>970||y>585)bad+=20;out.push({x,y,bad})}
+    let bad=Math.min(k%16,16-k%16)*.4+ring*3;if(Math.abs(x-P.x)<70&&y-34<P.y+14&&y>P.y-14)bad+=8;{const iw=P.make.length*13+4;if(x+26>P.x-iw&&x-26<P.x+iw&&y+14>P.y+2&&y-36<P.y+30)bad+=14}NODES.forEach(n=>{if(n.port<0&&Math.abs(n.x-x)<33&&n.y>y-42&&n.y<y+22)bad+=20});
+    if(x+26>T.x&&x-26<T.x+T.W&&y+14>T.y&&y-36<T.y+T.H)bad+=20;if(y-36<16||x<30||x>970||y>585)bad+=20;out.push({x,y,bad})}
   out.sort((p,q)=>p.bad-q.bad);const pick=[];out.forEach(o=>{if(pick.length<6&&pick.every(q=>Math.hypot(q[0]-o.x,q[1]-o.y)>44))pick.push([o.x,o.y])});return pick});
 const WHPOS=PORTS.map((P,i)=>{const T=TAGPOS[i];let best=null;for(let k=0;k<24;k++){const a=-Math.PI/4+k*Math.PI/12,x=P.x+Math.cos(a)*74,y=P.y+Math.sin(a)*42;
-  let bad=Math.min(k,24-k)*.3;NODES.forEach(n=>{if(n.port<0&&Math.hypot(n.x-x,n.y-y)<30)bad+=20});if(x+16>T.x&&x-16<T.x+112&&y+14>T.y&&y-18<T.y+26)bad+=20;
+  let bad=Math.min(k,24-k)*.3;NODES.forEach(n=>{if(n.port<0&&Math.hypot(n.x-x,n.y-y)<30)bad+=20});{const iw=P.make.length*13+4;if(x+16>P.x-iw&&x-16<P.x+iw&&y+14>P.y+2&&y-18<P.y+30)bad+=14;if(Math.abs(x-P.x)<70&&y-18<P.y+6&&y+14>P.y-20)bad+=10}if(x+16>T.x&&x-16<T.x+T.W&&y+14>T.y&&y-18<T.y+T.H)bad+=20;
   MOOR[i].slice(0,3).forEach(([mx,my],j)=>{if(Math.abs(mx-x)<40&&y>my-46&&y<my+20)bad+=8-j*2});if(!best||bad<best.bad)best={x,y,bad}}return [best.x,best.y+4]});
 /* static chart: parchment, coastlines, compass and waves are drawn once into an image */
 const COAST=PORTS.map((c,i)=>{let z=i*971+13;const r=()=>{z=(z*9301+49297)%233280;return z/233280};return Array.from({length:14},()=>1+(r()-.5)*.34)});
@@ -293,7 +294,7 @@ function mapSVG(){const p=S.phase==='play'?cur():null;
       <text x="${P.x}" y="${P.y-2}" text-anchor="middle" font-size="19" fill="#2b1a0e" font-family="IM Fell English,serif">${P.n}</text>
       <g transform="translate(${P.x-(P.make.length*13)} ${P.y+4})">${P.make.map((g,k)=>`<use href="#g${g}" x="${k*26}" y="0" width="24" height="24"/>`).join('')}</g>
       ${w?`<g transform="translate(${WHPOS[i][0]} ${WHPOS[i][1]-4})"><rect x="-12" y="-6" width="24" height="19" fill="${S.players[w.o].color}" stroke="#2b1a0e" stroke-width="1.3"/><path d="M-15 -6L0 -18L15 -6Z" fill="#8a5a2a" stroke="#2b1a0e" stroke-width="1.3" stroke-linejoin="round"/><path d="M-9 -9H9M-5 -13H5" stroke="#2b1a0e" stroke-width=".7"/><rect x="-3.5" y="4" width="7" height="9" fill="#2b1a0e"/>${w.l>1?`<g transform="translate(18 0)"><rect x="-6" y="-2" width="12" height="15" fill="${S.players[w.o].color}" stroke="#2b1a0e" stroke-width="1.2"/><path d="M-8 -2L0 -9L8 -2Z" fill="#8a5a2a" stroke="#2b1a0e" stroke-width="1.2"/></g>`:''}</g>`:''}
-      <g transform="translate(${TAGPOS[i].x} ${TAGPOS[i].y})">${c.map((k,j)=>`<g transform="translate(${j*58} 0)"><title>Order: ${k.qty} ${GOODS[k.g].n.toLowerCase()} pays ${k.pay} gold</title><rect width="54" height="26" rx="5" fill="#f7ecd0" stroke="#3b2412"/><use href="#g${k.g}" x="1" y="3" width="20" height="20"/><text x="19" y="18" font-size="13" font-weight="700" fill="#2b1a0e">${k.qty}</text><circle cx="35" cy="13" r="5.5" fill="#d4a72c" stroke="#6b4a10"/><text x="42" y="18" font-size="14" font-weight="700" fill="#2b1a0e">${k.pay}</text></g>`).join('')}</g></g>`}).join('');
+      <g transform="translate(${TAGPOS[i].x} ${TAGPOS[i].y})">${c.map((k,j)=>`<g transform="translate(${TAGPOS[i].v?0:j*70} ${TAGPOS[i].v?j*30:0})" font-family="EB Garamond,Georgia,serif" font-weight="700" fill="#2b1a0e"><title>Order: ${k.qty} ${GOODS[k.g].n.toLowerCase()} pays ${k.pay} gold</title><rect width="66" height="26" rx="5" fill="#f7ecd0" stroke="#3b2412"/><use href="#g${k.g}" x="2" y="3" width="20" height="20"/><text x="27" y="18" font-size="14" text-anchor="middle">${k.qty}</text><circle cx="40" cy="13" r="5.5" fill="#d4a72c" stroke="#6b4a10"/><text x="62" y="18" font-size="14" text-anchor="end">${k.pay}</text></g>`).join('')}</g></g>`}).join('');
   const ships=S.players.map((q,i)=>{const [x,y]=shipPos(i,q.at);return `<g class="ship" data-ship="${i}" style="transform:translate(${x}px,${y}px)"><g transform="scale(.82)">${S.phase==='play'&&i===S.turn?'<ellipse cx="0" cy="-8" rx="30" ry="26" fill="none" stroke="#8f1d16" stroke-width="2.5" stroke-dasharray="4 4"/>':''}${SHIP(q.color)}</g></g>`}).join('');
   return `<svg id="map" viewBox="0 0 1000 600" aria-label="Sea chart"><image href="${BG}" width="1000" height="600"/>${lanes}${sea}${ports}${ships}</svg>`}
 function dieHTML(v,i,cls,label){const pip={1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]}[v]||[];
