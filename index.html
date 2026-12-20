@@ -117,6 +117,23 @@ a.rules:hover{border-color:#7a0c1e}
 .divider::before,.divider::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
 footer{margin-top:40px;text-align:center;font:600 13px var(--sans);letter-spacing:.08em;color:rgba(248,224,170,.6)}
 
+/* ---------- season strip ---------- */
+.season[hidden]{display:none}
+.season{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:-8px 0 26px;padding:12px 22px;border-radius:40px;text-decoration:none;color:var(--ivory);
+  background:linear-gradient(180deg,#17643c,#0f4a2c) padding-box,var(--goldgrad) border-box;border:3px solid transparent;box-shadow:0 10px 26px rgba(0,0,0,.45);transition:transform .15s}
+.season:hover{transform:translateY(-2px)}
+.season .cup{font-size:30px}
+.season .t{font:400 20px var(--deco);letter-spacing:.05em;color:var(--gold)}
+.season .t small{display:block;font:600 12px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--gold3);margin-top:2px}
+.season .top3{display:flex;gap:14px;align-items:center;margin-left:auto}
+.season .pc{display:flex;align-items:center;gap:6px;font:700 15px var(--sans)}
+.season .pc i{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;font-style:normal;font-size:16px;
+  background:radial-gradient(circle,#f8f0dd 0 40%,var(--c) 41% 60%,transparent 61%),repeating-conic-gradient(var(--c) 0 22.5deg,#f6eedb 22.5deg 45deg);box-shadow:0 2px 0 rgba(0,0,0,.5)}
+.season .go{font:400 16px var(--deco);color:var(--ink);padding:9px 16px 6px;border-radius:30px;background:var(--goldgrad);border:2px solid #fff0b8}
+a.logr{font:700 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:#17643c;text-decoration:none;border-bottom:2px solid #9fd0b0;padding-bottom:1px;margin-left:auto}
+a.logr:hover{border-color:#17643c}
+@media (max-width:760px){.season{border-radius:22px}.season .top3{margin-left:0}}
+
 @media (max-width:760px){
   main{padding:22px 14px 40px}
   .sign{padding:28px 36px 24px}
@@ -139,6 +156,8 @@ footer{margin-top:40px;text-align:center;font:600 13px var(--sans);letter-spacin
       <div class="sub"><span class="s">♥</span> ♠ Place your bets <span class="s">♦</span> ♣</div>
     </div>
   </header>
+
+  <a class="season" id="season" href="season/" hidden></a>
 
   <section class="rail">
     <div class="filters">
@@ -251,7 +270,8 @@ $('games').innerHTML=GAMES.map((g,i)=>{
       <span class="pill" title="${esc(g.device)}">${esc(g.screens||g.device)}</span>
     </div>
     <div class="play">${g.status==='live'&&g.url?`<a class="btn" href="${esc(g.url)}" target="_blank" rel="noopener">Play ▸</a>`:`<button class="btn" disabled>Soon</button>`}
-      ${g.guide?`<a class="rules" href="${esc(g.guide)}">How to play</a>`:''}</div>
+      ${g.guide?`<a class="rules" href="${esc(g.guide)}">How to play</a>`:''}
+      ${g.status==='live'?`<a class="logr" href="season/?log=${encodeURIComponent(g.icon||'')}" title="Log a result for the season">🏆 Log</a>`:''}</div>
     <span class="corner">${esc(g.icon||'♠')}</span>
   </article>`; }).join('');
 const cards=[...document.querySelectorAll('.card')];
@@ -310,6 +330,25 @@ function bulbs(){ const s=$('sign'); s.querySelectorAll('.bulb').forEach(b=>b.re
 bulbs(); addEventListener('resize',bulbs); document.fonts&&document.fonts.ready.then(bulbs);
 
 update(); drawWheel();
+</script>
+<script type="module">
+// Season strip: shows the running season (season/) above the filters. Loads after the cards so it never slows them down.
+import { makeStore, localStore } from './kit/party.js';
+import { compute, GAMES } from './season/core.js';
+const box=document.getElementById('season'), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// card "Log" links pass the game's icon; turn it into the season's game id
+document.querySelectorAll('a.logr').forEach(a=>{ const ic=decodeURIComponent(a.href.split('log=')[1]||''); const g=GAMES.find(x=>x.icon===ic); a.href='season/?log='+(g?g.g:'other'); });
+function draw(v){ const C=compute(v||{});
+  if(!C.cur){ box.innerHTML=`<span class="cup">🏆</span><span class="t">Season Mode<small>Keep score across game nights</small></span><span class="top3"><span class="go">Start a season ▸</span></span>`; box.hidden=false; return; }
+  const sub=C.over?'Season over · crown the champion':C.finaleTonight?'Finale night · points ×2':`Night ${C.todayIdx} of ${C.len}`;
+  box.innerHTML=`<span class="cup">🏆</span><span class="t">${esc(C.cur.name)}<small>${esc(sub)}</small></span><span class="top3">${C.standings.slice(0,3).map((x,i)=>
+    `<span class="pc"><i style="--c:${esc(x.color)}">${esc(x.emoji)}</i>${['🥇','🥈','🥉'][i]} ${esc(x.name)} · ${x.pts}</span>`).join('')}<span class="go">Standings ▸</span></span>`;
+  box.hidden=false; }
+(async()=>{ let S;
+  try{ S=await Promise.race([makeStore('season'),new Promise((_,r)=>setTimeout(()=>r(0),9000))]); await S.get('season/v1/cur'); }
+  catch(e){ S=localStore('season_offline'); }
+  S.on('season/v1',draw,()=>{});
+})();
 </script>
 </body>
 </html>

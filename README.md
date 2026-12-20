@@ -15,3 +15,9 @@ Tongue Tied (`tongue-tied/`) is a Taboo-style team word game for Discord nights.
 ## Name Drop
 
 Name Drop (`name-drop/`) is a three-round fishbowl-style game (talk, one word, then draw) on the same party kit and Firebase rooms as Tongue Tied. Cards live in `name-drop/deck.js`, one per line: `NAME | hint | points`. Players can also write in their own cards during the draft. Round 3 defaults to a shared sketch pad, so no cameras are needed. Test with `?local&fast` in four tabs.
+
+## Season Mode
+
+`season/` keeps score across game nights. Log each finished game (or use the 🏆 Log link on a card), and a season of 4, 6 or 8 nights builds a standings race, badges, rivalries and a hall of fame. The last night is the finale (points ×2). Anyone who misses a night gets that night's lowest score as catch-up points. Scoring and badges live in `season/core.js`; game ids there match the cards by `icon`.
+
+Data is saved to the Herd Mind Firebase project under `season/v1`. Add the `season` block from `season/database.rules.json` to that project's Realtime Database rules. Until then the page saves on the one computer that uses it and says so. Test with `?local` (several tabs, no internet).

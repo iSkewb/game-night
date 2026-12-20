@@ -43,7 +43,7 @@ async function firebaseStore() {
   };
 }
 
-function localStore(tag) {
+export function localStore(tag) {
   const K = tag + '_local_db';
   let uid = null;
   try { uid = sessionStorage.getItem(tag + '_uid'); } catch (e) {}
