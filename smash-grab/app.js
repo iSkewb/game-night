@@ -1,6 +1,6 @@
 import * as THREE from './lib/three.module.min.js';
 import { makeStore, newRoomCode, esc, ls, Q, sfx, unlockAudio, isMuted, toggleMute } from '../kit/party.js';
-import { T, LOOT, RS, makeMap, newHeist, step, endHeist, moveThief, botThink, spawnPoint, laserOn, inVan, inYard, rng, moveCircle, lootValue } from './world.js';
+import { T, LOOT, RS, makeMap, newHeist, step, endHeist, moveThief, botThink, spawnPoint, laserOn, inVan, inYard, rng, moveCircle, lootValue } from './world.js?v=4';
 
 /* ============ setup ============ */
 const GAME = 'smash-grab';
