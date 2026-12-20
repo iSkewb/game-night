@@ -61,6 +61,7 @@ button img{width:36px;height:36px;flex:none}
 .err{color:#ffb0a0;font-size:15px;min-height:1em}
 .code{font-size:56px;letter-spacing:.15em;font-weight:700}
 a{color:#ffd34a}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .shop{flex-direction:column;gap:0;padding:6px 4px;line-height:1.15;font-size:15px}
 .shop .pr{display:inline-flex;align-items:center;font-size:14px;color:var(--soft);font-weight:400}
 .shop .pr img,.box h3 .sm img{width:18px;height:18px}
@@ -174,14 +175,48 @@ function dCarrot(c,x,y,s){
 }
 function dCoin(c,x,y,s){circ(c,x,y,.36*s,'#c98a12');circ(c,x,y,.29*s,'#ffd34a');c.fillStyle='#c98a12';c.fillRect(x-.04*s,y-.17*s,.08*s,.34*s)}
 
+function dComp(c,x,y,s){
+ ell(c,x,y+.32*s,.32*s,.08*s,'rgba(0,0,0,.25)');
+ c.fillStyle='#7a4a24';c.fillRect(x-.28*s,y-.12*s,.56*s,.42*s);c.fillStyle='#9a6234';[-.18,0,.18].forEach(d=>c.fillRect(x+d*s-.04*s,y-.12*s,.08*s,.42*s));
+ ell(c,x,y-.14*s,.26*s,.12*s,'#5a3a1a');circ(c,x-.1*s,y-.18*s,.06*s,'#7cc55a');circ(c,x+.08*s,y-.2*s,.05*s,'#e0a030');circ(c,x+.02*s,y-.12*s,.05*s,'#9b6b3b');
+}
+function dFly(c,x,y,s){
+ ell(c,x,y+.32*s,.28*s,.08*s,'rgba(0,0,0,.25)');
+ c.strokeStyle='#3c8a2e';c.lineWidth=.07*s;c.beginPath();c.moveTo(x,y+.32*s);c.lineTo(x,y+.02*s);c.stroke();
+ ell(c,x-.14*s,y-.08*s,.18*s,.13*s,'#5cb83c',-.5);ell(c,x+.14*s,y-.08*s,.18*s,.13*s,'#5cb83c',.5);
+ ell(c,x-.12*s,y-.08*s,.12*s,.08*s,'#e0506a',-.5);ell(c,x+.12*s,y-.08*s,.12*s,.08*s,'#e0506a',.5);
+ c.strokeStyle='#fff';c.lineWidth=.025*s;for(let k=-3;k<=3;k++){c.beginPath();c.moveTo(x+k*.05*s,y-.2*s);c.lineTo(x+k*.06*s,y-.3*s);c.stroke()}
+}
+function dMouse(c,x,y,s){
+ c.fillStyle='#c8955a';c.fillRect(x-.3*s,y-.18*s,.6*s,.36*s);c.strokeStyle='#8a5a2a';c.lineWidth=.03*s;c.strokeRect(x-.3*s,y-.18*s,.6*s,.36*s);
+ c.strokeStyle='#9aa3ad';c.lineWidth=.05*s;c.strokeRect(x-.22*s,y-.12*s,.44*s,.24*s);
+ c.beginPath();c.moveTo(x-.22*s,y);c.lineTo(x+.22*s,y);c.stroke();circ(c,x+.12*s,y+.05*s,.05*s,'#ffd34a');
+}
+function dMud(c,x,y,s){ell(c,x,y,.42*s,.3*s,'#6b4a2a');ell(c,x-.06*s,y-.04*s,.3*s,.2*s,'#7d5a35');circ(c,x+.15*s,y-.08*s,.04*s,'rgba(255,255,255,.35)');circ(c,x-.18*s,y+.08*s,.03*s,'rgba(255,255,255,.3)')}
+function dBeetle(c,x,y,s){
+ c.strokeStyle='#1a2a2a';c.lineWidth=.04*s;for(const d of[-.12,0,.12]){c.beginPath();c.moveTo(x+d*s,y-.22*s);c.lineTo(x+d*s,y+.22*s);c.stroke()}
+ ell(c,x-.04*s,y,.24*s,.18*s,'#2f6f6a');c.strokeStyle='#14403c';c.lineWidth=.03*s;c.beginPath();c.moveTo(x-.28*s,y);c.lineTo(x+.2*s,y);c.stroke();
+ circ(c,x+.24*s,y,.09*s,'#1d4a46');ell(c,x-.1*s,y-.08*s,.08*s,.04*s,'rgba(255,255,255,.4)');
+}
+function dMole(c,x,y,s){
+ ell(c,x,y+.04*s,.26*s,.2*s,'#6e5a4e');circ(c,x+.2*s,y,.12*s,'#7d675a');circ(c,x+.32*s,y,.05*s,'#f3a6b8');
+ ell(c,x+.08*s,y+.2*s,.08*s,.04*s,'#f3c6c8');ell(c,x-.1*s,y+.2*s,.08*s,.04*s,'#f3c6c8');circ(c,x+.24*s,y-.05*s,.02*s,'#111');
+}
+function dMound(c,x,y,s){ell(c,x,y+.1*s,.3*s,.16*s,'#7a5232');ell(c,x,y+.04*s,.2*s,.1*s,'#8f6440')}
 const TW={
  gnome:{cost:40,rng:2.6,rate:1,dmg:5,draw:dGnome},
  spr:{cost:55,rng:1.7,rate:.7,dmg:2.2,splash:1,draw:dSpr},
- hive:{cost:50,rng:2,rate:3,dmg:1.4,draw:dHive}};
+ hive:{cost:50,rng:2,rate:3,dmg:1.4,draw:dHive},
+ fly:{cost:70,rng:1.5,rate:.25,dmg:12,eat:30,draw:dFly},   // eats a pest whose health is at or below eat (x lvl), else bites for dmg
+ comp:{cost:60,rng:0,rate:0,dmg:0,earn:15,draw:dComp},    // no attack: earns coins at the end of each round
+ mouse:{cost:35,rng:.5,rate:1/3,dmg:25,trap:1,draw:dMouse}, // on the path: snaps the first pest on its tile, reloads in 3 s
+ mud:{cost:30,rng:.5,rate:0,dmg:0,mud:.4,trap:1,draw:dMud}};// on the path: pests on it move at 40% speed
 const PE={
  ant:{cost:15,n:4,hp:7,spd:2.2,dmg:1,loot:4,inc:4,bty:1,draw:dAnt},
  bun:{cost:25,n:2,hp:15,spd:3.4,dmg:2,loot:10,inc:6,bty:2,draw:dBun},
- snail:{cost:30,n:1,hp:55,spd:1,dmg:4,loot:20,inc:8,bty:4,draw:dSnail}};
+ snail:{cost:30,n:1,hp:55,spd:1,dmg:4,loot:20,inc:8,bty:4,draw:dSnail},
+ beetle:{cost:30,n:2,hp:22,spd:1.6,dmg:3,loot:7,inc:6,bty:3,armor:2,draw:dBeetle}, // each hit does 2 less (at least 15%)
+ mole:{cost:25,n:3,hp:10,spd:2,dmg:1,loot:3,inc:5,bty:2,dig:1,draw:dMole}};        // underground for the middle of the path: can't be hit or trapped
 
 const icon=(f,sz=64)=>{const k=document.createElement('canvas');k.width=k.height=sz;f(k.getContext('2d'),sz/2,sz/2,sz);return k.toDataURL()};
 const IC={carrot:icon((c,x,y,s)=>dCarrot(c,x,y+4,s*.9)),coin:icon(dCoin),gnome:COL.map(col=>icon((c,x,y,s)=>dGnome(c,x,y+6,s*1.05,col))),tw:{},pe:{}};
@@ -196,7 +231,7 @@ for(let i=1;i<WP.length;i++){const[a,b]=WP[i-1],[c,d]=WP[i],len=Math.hypot(c-a,d
  if(a===c){for(let r=Math.max(0,Math.round(Math.min(b,d)));r<=Math.min(11,Math.round(Math.max(b,d)));r++)PATH.add(a+','+r)}
  else for(let x=Math.min(a,c);x<=Math.max(a,c);x++)PATH.add(x+','+b)}
 function posAt(dd){for(const g of SEG)if(dd<=g.st+g.len){const f=(dd-g.st)/g.len;return{x:g.a+(g.c-g.a)*f+.5,y:g.b+(g.d-g.b)*f+.5}}const g=SEG.at(-1);return{x:g.c+.5,y:g.d+.5}}
-const buildable=(c,r)=>c>=0&&c<GW&&r>=0&&r<=10&&!PATH.has(c+','+r);
+const buildable=(c,r,trap)=>c>=0&&c<GW&&r>=0&&r<=10&&(trap?PATH.has(c+','+r):!PATH.has(c+','+r));
 
 /* ---------- network backends (same shape as Overclock's) ---------- */
 function LocalNet(){
@@ -247,7 +282,7 @@ const liveHp=i=>Math.max(0,S.pl[i].hp+(W?W.d[i].hp:0));
 const liveCoins=i=>S.pl[i].coins+(W?W.d[i].coins:0);
 
 /* ---------- wave sim (deterministic) ---------- */
-const wildOf=r=>({ant:3+r,bun:Math.floor(r/3),snail:Math.floor((r-1)/4)});
+const wildOf=r=>({ant:3+r,bun:Math.floor(r/3),snail:Math.floor((r-1)/4),beetle:Math.max(0,Math.floor((r-4)/4)),mole:Math.max(0,Math.floor((r-3)/4))});
 function startWave(){
  const r=S.round,nh=1+BAL.wild*(r-1),sh=1+BAL.sent*(r-1);
  W={round:r,t:0,fin:false,maps:S.pl.map(()=>({q:[],cr:[],fx:[],nf:0})),d:S.pl.map(()=>({hp:0,coins:0,bitten:0,stolen:0})),cd:S.pl.map(p=>p.tw.map(()=>0))};
@@ -257,6 +292,8 @@ function startWave(){
   for(let k=0;k<w.ant;k++)add('ant',k*.8);
   for(let k=0;k<w.bun;k++)add('bun',1.5+k*1.2);
   for(let k=0;k<w.snail;k++)add('snail',2+k*1.6);
+  for(let k=0;k<w.beetle;k++)add('beetle',3+k*1.4);
+  for(let k=0;k<w.mole;k++)add('mole',2.5+k*1.1);
  });
  S.pl.forEach((p,o)=>{const m=W.maps[nxt(o)];let t=2.5;
   p.sends.forEach(s=>{for(let k=0;k<PE[s.k].n;k++){m.q.push({k:s.k,owner:o,pay:s.pay,hp:PE[s.k].hp*sh,t});t+=.45}});m.nf=t});
@@ -270,21 +307,29 @@ function leak(i,cr){
  if(cr.owner>=0){const n=nxt(i);if(n!==cr.owner){const nm=W.maps[n],t=Math.max(W.t+.3,nm.nf);nm.nf=t+.4;
   nm.q.push({k:cr.k,owner:cr.owner,pay:cr.pay,hp:cr.hp,mx:cr.mx,t});nm.q.sort((a,b)=>a.t-b.t)}}
 }
+const hit=(c,dmg)=>{c.hp-=Math.max(dmg*.15,dmg-(PE[c.k].armor||0))};
 function step(dt){
  if(!W||W.fin)return;
  W.t+=dt;let busy=false;
  W.maps.forEach((m,i)=>{
   while(m.q.length&&m.q[0].t<=W.t){const q=m.q.shift();m.cr.push({...q,mx:q.mx||q.hp,d:0,slow:0,x:1.5,y:0})}
-  for(const cr of m.cr){cr.d+=PE[cr.k].spd*(cr.slow>0?.5:1)*dt;cr.slow-=dt;const p=posAt(cr.d);cr.x=p.x;cr.y=p.y}
+  const tws=S.pl[i].tw,on=liveHp(i)>0;
+  for(const cr of m.cr){const tile=Math.floor(cr.x-.5+.5)+','+Math.floor(cr.y);
+   const mud=on&&!cr.under&&tws.find(t=>TW[t.t].mud&&t.c+','+t.r===tile);
+   cr.d+=PE[cr.k].spd*(cr.slow>0?.5:1)*(mud?TW.mud.mud-.05*(mud.lvl-1):1)*dt;cr.slow-=dt;const p=posAt(cr.d);cr.x=p.x;cr.y=p.y;
+   cr.under=!!PE[cr.k].dig&&cr.d>PL*.3&&cr.d<PL*.65}
   for(const cr of m.cr.filter(c=>c.d>=PL))leak(i,cr);
   m.cr=m.cr.filter(c=>c.d<PL);
-  if(liveHp(i)>0)S.pl[i].tw.forEach((t,ti)=>{
-   const D=TW[t.t],lv=t.lvl,rng=D.rng+.35*(lv-1),dmg=D.dmg*(1+.7*(lv-1)),tx=t.c+.5,ty=t.r+.5;
+  if(on)tws.forEach((t,ti)=>{
+   const D=TW[t.t],lv=t.lvl;if(!D.rate)return;
+   const rng=D.trap?D.rng:D.rng+.35*(lv-1),dmg=D.dmg*(1+.7*(lv-1)),tx=t.c+.5,ty=t.r+.5;
    if((W.cd[i][ti]-=dt)>0)return;
-   const inR=m.cr.filter(c=>Math.hypot(c.x-tx,c.y-ty)<=rng);if(!inR.length)return;
+   const inR=m.cr.filter(c=>!c.under&&(D.trap?Math.floor(c.x)===t.c&&Math.floor(c.y)===t.r:Math.hypot(c.x-tx,c.y-ty)<=rng));if(!inR.length)return;
    W.cd[i][ti]=1/D.rate;
-   if(D.splash){inR.forEach(c=>{c.hp-=dmg;c.slow=1.2});m.fx.push({ty:'ring',x:tx,y:ty,r:rng,t:.35,m:.35})}
-   else{const g=inR.reduce((a,b)=>b.d>a.d?b:a);g.hp-=dmg;m.fx.push({ty:t.t,x:tx,y:ty,x2:g.x,y2:g.y,t:.18,m:.18})}
+   if(D.splash){inR.forEach(c=>{hit(c,dmg);c.slow=1.2});m.fx.push({ty:'ring',x:tx,y:ty,r:rng,t:.35,m:.35})}
+   else if(D.eat){const thr=D.eat*lv,g=inR.find(c=>c.hp<=thr)||inR.reduce((a,b)=>b.d>a.d?b:a);
+    if(g.hp<=thr)g.hp=0;else hit(g,dmg);m.fx.push({ty:'chomp',x:g.x,y:g.y,t:.4,m:.4})}
+   else{const g=inR.reduce((a,b)=>b.d>a.d?b:a);hit(g,dmg);m.fx.push({ty:D.trap?'snap':t.t,x:tx,y:ty,x2:g.x,y2:g.y,t:D.trap?.4:.18,m:D.trap?.4:.18})}
   });
   for(const cr of m.cr.filter(c=>c.hp<=0)){W.d[i].coins+=PE[cr.k].bty;m.fx.push({ty:'puff',x:cr.x,y:cr.y,t:.3,m:.3});onEv('kill',i)}
   m.cr=m.cr.filter(c=>c.hp>0);
@@ -298,7 +343,8 @@ function endWave(){
  if(MODE==='net'&&!isHost()){render();return} // wait for the host's result
  const N=JSON.parse(JSON.stringify(S));
  N.last=W.d.map(d=>({hp:d.hp,coins:d.coins}));
- N.pl.forEach((p,i)=>{p.hp=Math.max(0,p.hp+W.d[i].hp);p.coins+=W.d[i].coins+p.inc;p.sends=[];if(p.hp<=0)p.out=true});
+ N.pl.forEach((p,i)=>{const earn=p.out?0:p.tw.reduce((a,t)=>a+(TW[t.t].earn?Math.round(TW[t.t].earn*(1+.8*(t.lvl-1))):0),0);N.last[i].coins+=earn;
+  p.hp=Math.max(0,p.hp+W.d[i].hp);p.coins+=W.d[i].coins+p.inc+earn;p.sends=[];if(p.hp<=0)p.out=true});
  // comeback: gardens behind the average carrot count get bonus coins
  const al=N.pl.filter(p=>!p.out),avgHp=al.reduce((a,p)=>a+p.hp,0)/Math.max(1,al.length);
  N.pl.forEach((p,i)=>{const b=p.out?0:Math.round(BAL.cb*Math.max(0,avgHp-p.hp));p.coins+=b;N.last[i].coins+=b;N.last[i].cb=b});
@@ -318,16 +364,17 @@ function drawMap(c,i,T,p,showRange){
  ell(c,1.5*T,.15*T,.38*T,.18*T,'#3a2418');
  const hp=W?liveHp(i):p.hp;
  for(let k=0;k<hp;k++)dCarrot(c,(k+.5)*(GW*T/Math.max(20,hp)),11.55*T,T*.55);
- for(const t of p.tw){TW[t.t].draw(c,(t.c+.5)*T,(t.r+.5)*T,T,COL[i]);
+ for(const t of [...p.tw].sort((a,b)=>(TW[b.t].trap||0)-(TW[a.t].trap||0))){TW[t.t].draw(c,(t.c+.5)*T,(t.r+.5)*T,T,COL[i]);
   for(let l=0;l<t.lvl;l++)circ(c,(t.c+.5)*T+(l-(t.lvl-1)/2)*.18*T,(t.r+.92)*T,.06*T,'#fff')}
  const ht=showRange&&!sel&&hover?p.tw.findIndex(t=>t.c===hover.c&&t.r===hover.r):-1;
  if(showRange&&(sel&&sel.ty==='tw'||ht>=0)){const t=p.tw[ht>=0?ht:sel.i];if(t){c.beginPath();c.arc((t.c+.5)*T,(t.r+.5)*T,(TW[t.t].rng+.35*(t.lvl-1))*T,0,7);c.fillStyle='rgba(255,255,255,.18)';c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke()}}
- if(showRange&&hover&&sel&&sel.ty==='place'&&buildable(hover.c,hover.r)&&!p.tw.some(t=>t.c===hover.c&&t.r===hover.r)){
+ if(showRange&&hover&&sel&&sel.ty==='place'&&buildable(hover.c,hover.r,TW[sel.k].trap)&&!p.tw.some(t=>t.c===hover.c&&t.r===hover.r)){
   c.globalAlpha=.55;TW[sel.k].draw(c,(hover.c+.5)*T,(hover.r+.5)*T,T,COL[i]);c.globalAlpha=1;
-  c.beginPath();c.arc((hover.c+.5)*T,(hover.r+.5)*T,TW[sel.k].rng*T,0,7);c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=2;c.stroke()}
+  if(TW[sel.k].rng>.5){c.beginPath();c.arc((hover.c+.5)*T,(hover.r+.5)*T,TW[sel.k].rng*T,0,7);c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=2;c.stroke()}}
  if(W){const m=W.maps[i];
   for(const cr of m.cr){const x=cr.x*T,y=cr.y*T;
    ell(c,x,y+.25*T,.3*T,.09*T,cr.owner<0?'rgba(0,0,0,.25)':COL[cr.owner]);
+   if(cr.under){dMound(c,x,y,T*.8);continue}
    PE[cr.k].draw(c,x,y,T*(cr.k==='ant'?.8:1));
    if(cr.pay)(cr.pay==='raid'?dCarrot:dCoin)(c,x+.3*T,y-.32*T,T*.32);
    if(cr.hp<cr.mx){c.fillStyle='#0008';c.fillRect(x-.3*T,y-.5*T,.6*T,.08*T);c.fillStyle='#7dff6a';c.fillRect(x-.3*T,y-.5*T,.6*T*cr.hp/cr.mx,.08*T)}}
@@ -336,6 +383,8 @@ function drawMap(c,i,T,p,showRange){
    else if(f.ty==='gnome'||f.ty==='hive')circ(c,(f.x2+(f.x-f.x2)*k)*T,(f.y2+(f.y-f.y2)*k)*T,T*(f.ty==='gnome'?.09:.06),f.ty==='gnome'?'#5b4a3a':'#ffd21f');
    else if(f.ty==='txt'){const y=(f.y-(1-k)*1.4)*T;c.globalAlpha=Math.min(1,k*2);(f.ic==='coin'?dCoin:dCarrot)(c,f.x*T-.35*T,y,T*.6);
     c.font=`700 ${Math.round(T*.55)}px Fredoka,sans-serif`;c.textAlign='left';c.textBaseline='middle';c.lineWidth=T*.12;c.strokeStyle='#3a2a14';c.strokeText(f.txt,f.x*T,y);c.fillStyle=f.col;c.fillText(f.txt,f.x*T,y);c.globalAlpha=1}
+   else if(f.ty==='chomp'){c.globalAlpha=k;dFly(c,f.x*T,f.y*T,T*(1.3-k*.3));c.globalAlpha=1}
+   else if(f.ty==='snap'){c.strokeStyle=`rgba(255,255,255,${k})`;c.lineWidth=T*.1;c.beginPath();c.arc(f.x*T,f.y*T,T*.5*(1.2-k),0,7);c.stroke()}
    else if(f.ty==='puff')circ(c,f.x*T,f.y*T,T*.35*(1.4-k),`rgba(255,255,255,${k*.7})`);
    else{c.globalAlpha=k;(f.ty==='coin'?dCoin:dCarrot)(c,f.x*T,(f.y-(1-k)*1.2)*T,T*.7);c.globalAlpha=1}}}
  if(W?liveHp(i)<=0:p.out){c.fillStyle='rgba(40,30,20,.45)';c.fillRect(0,0,GW*T,GH*T)}
@@ -397,6 +446,9 @@ function roster(){
  return`<div class="box"><div id="roster">${S.pl.map((p,i)=>`<span>${img(IC.gnome[i])}${esc(pname(i))} ${b[p.uid]?'✓':'…'}</span>`).join('')}</div></div>`;
 }
 const NM={gnome:['Gnome','Slingshot gnome. Long range, hits one pest at a time.'],spr:['Sprinkler','Soaks every pest in range and slows them for a moment.'],hive:['Beehive','Fast stings at close range. Good against swarms.'],
+ fly:['Flytrap','Swallows a weakened pest whole, then needs 4 s to digest. Bites harder pests instead.'],comp:['Compost Heap','Doesn\'t fight. Earns you coins at the end of every round.'],
+ mouse:['Mousetrap','Trap: goes on the path. Snaps hard on the first pest that steps on it, then reloads.'],mud:['Mud Puddle','Trap: goes on the path. Every pest crossing it slows way down.'],
+ beetle:['Beetles','A pair with hard shells. Every hit does 2 less damage, so stings barely scratch them.'],mole:['Moles','A group of 3. They tunnel under the middle of the path, where nothing can hit them.'],
  ant:['Ants','A swarm of 4. Cheap and weak, but they add up.'],bun:['Bunnies','A pair of fast runners.'],snail:['Snail','Slow, with lots of health.'],
  raid:['Steal carrots','Pests with this badge take carrots from every garden they get through and give them to you.'],smug:['Steal coins','Pests with this badge earn you coins for every garden they get through.']};
 const twStats=(k,l)=>{const D=TW[k];return{dmg:+(D.dmg*(1+.7*(l-1))).toFixed(1),rng:+(D.rng+.35*(l-1)).toFixed(2),rate:D.rate}};
@@ -404,9 +456,16 @@ const ch=(lab,v,n)=>`<span class="st"><span class="sm">${lab}</span><b>${v}${n!=
 function infoHTML(ty,k,l){
  const head=(ic,sub)=>`<div class="ih">${img(ic)}<div><b>${NM[k][0]}</b>${sub?` <span class="sm">${sub}</span>`:''}<div class="sm">${NM[k][1]}</div></div></div>`;
  if(ty==='tw'){const D=TW[k],a=twStats(k,l||1),b=l&&l<3?twStats(k,l+1):null;
-  return head(IC.tw[k],l?`level ${l} of 3${b?' (green = after upgrade)':''}`:'')+`<div class="sts">${ch('Damage',a.dmg,b&&b.dmg)}${ch('Range',a.rng+' tiles',b&&b.rng+' tiles')}${ch('Shots / sec',a.rate)}${ch('Hits',D.splash?'all in range':'1 pest')}${D.splash?ch('Slows','50% for 1.2 s'):''}${ch(l?'Upgrade cost':'Cost',l?(l<3?D.cost*l:'maxed'):D.cost)}</div>`}
+  const L=l||1,nx=l&&l<3?L+1:null,cost=ch(l?'Upgrade cost':'Cost',l?(l<3?D.cost*l:'maxed'):D.cost);
+  let st;
+  if(D.earn){const e=v=>Math.round(D.earn*(1+.8*(v-1)));st=ch('Earns',e(L)+' coins a round',nx&&e(nx)+' coins a round')}
+  else if(D.mud){const m=v=>Math.round((D.mud-.05*(v-1))*100)+'% speed';st=ch('Where','on the path')+ch('Pests move at',m(L),nx&&m(nx))}
+  else if(D.trap)st=ch('Where','on the path')+ch('Snap damage',a.dmg,b&&b.dmg)+ch('Reloads','every 3 s');
+  else if(D.eat)st=ch('Swallows pests with health up to',D.eat*L,nx&&D.eat*nx)+ch('Bite damage',a.dmg,b&&b.dmg)+ch('Range',a.rng+' tiles',b&&b.rng+' tiles')+ch('Digest time','4 s');
+  else st=ch('Damage',a.dmg,b&&b.dmg)+ch('Range',a.rng+' tiles',b&&b.rng+' tiles')+ch('Shots / sec',a.rate)+ch('Hits',D.splash?'all in range':'1 pest')+(D.splash?ch('Slows','50% for 1.2 s'):'');
+  return head(IC.tw[k],l?`level ${l} of 3${b||nx?' (green = after upgrade)':''}`:'')+`<div class="sts">${st}${cost}</div>`}
  if(ty==='pe'){const Pd=PE[k];
-  return head(IC.pe[k],'')+`<div class="sts">${ch('Health',Math.round(Pd.hp*(1+BAL.sent*(S.round-1))))}${ch('Speed',Pd.spd+' tiles/s')}${ch('Steals',Pd.dmg+' carrots or '+Pd.loot+' coins each')}${ch('Your income','+'+Pd.inc+' every round')}${ch('Cost',Pd.cost+' for '+Pd.n)}</div>`}
+  return head(IC.pe[k],'')+`<div class="sts">${ch('Health',Math.round(Pd.hp*(1+BAL.sent*(S.round-1))))}${ch('Speed',Pd.spd+' tiles/s')}${ch('Steals',Pd.dmg+(Pd.dmg>1?' carrots':' carrot')+' or '+Pd.loot+' coins each')}${Pd.armor?ch('Armor','−'+Pd.armor+' per hit'):''}${Pd.dig?ch('Underground','middle third of the path'):''}${ch('Your income','+'+Pd.inc+' every round')}${ch('Cost',Pd.cost+' for '+Pd.n)}</div>`}
  if(ty==='pay')return head(k==='raid'?IC.carrot:IC.coin,'');
  return'';
 }
@@ -421,13 +480,13 @@ function trayBuild(){
  if(MODE==='net'&&(SEAT<0||ready)){
   $('tray').innerHTML=(SEAT<0?'<div class="box hint">You are watching this game.</div>':`<div class="box"><h3>Waiting for the others…</h3><button id="edit">Change my build</button></div>`)+roster();return}
  const t=sel&&sel.ty==='tw'?p.tw[sel.i]:null;
- let h='<div class="box"><h3>Defenders <span class="sm">(click one, then click the grass)</span></h3><div class="row">';
+ let h=`<div class="box"><h3>Defenders <span class="sm">(click one, then the grass. Traps go on the path)</span></h3><div class="${t?'row':'grid'}">`;
  if(t){const up=TW[t.t].cost*t.lvl,ref=Math.floor(t.spent*.6);
   h+=`<button id="bUp" ${t.lvl>=3||p.coins<up?'disabled':''}>${img(IC.tw[t.t])}${t.lvl>=3?'Max level':`Upgrade ${img(IC.coin)}${up}`}</button><button id="bSell">Sell +${ref}</button><button id="bX">Done</button>`}
  else h+=Object.keys(TW).map(k=>`<button class="shop ${sel&&sel.ty==='place'&&sel.k===k?'on':''}" data-tw="${k}" ${p.coins<TW[k].cost?'disabled':''}>${img(IC.tw[k])}<span>${NM[k][0]}</span><span class="pr">${img(IC.coin)}${TW[k].cost}</span></button>`).join('');
  h+=`</div></div><div class="box"><h3>Send pests to ${img(IC.gnome[nxt(i)])}${esc(pname(nxt(i)))}</h3><div class="row">`+
-  ['raid','smug'].map(k=>`<button data-pay="${k}" class="${pay===k?'on':''}">${img(k==='raid'?IC.carrot:IC.coin)}${NM[k][0]}</button>`).join('')+'</div><div class="row">'+
-  Object.keys(PE).map(k=>`<button class="shop" data-pe="${k}" ${p.coins<PE[k].cost?'disabled':''}>${img(IC.pe[k])}<span>${NM[k][0]} ×${PE[k].n}</span><span class="pr">${img(IC.coin)}${PE[k].cost}</span></button>`).join('')+'</div>';
+  ['raid','smug'].map(k=>`<button data-pay="${k}" class="${pay===k?'on':''}">${img(k==='raid'?IC.carrot:IC.coin)}${NM[k][0]}</button>`).join('')+
+  '</div><div class="grid">'+Object.keys(PE).map(k=>`<button class="shop" data-pe="${k}" ${p.coins<PE[k].cost?'disabled':''}>${img(IC.pe[k])}<span>${NM[k][0]} ×${PE[k].n}</span><span class="pr">${img(IC.coin)}${PE[k].cost}</span></button>`).join('')+'</div>';
  h+='<div class="row"><div id="queue">'+(p.sends.length?p.sends.map((s,j)=>`<button class="chip" data-q="${j}" title="Click to take it back">${img(IC.pe[s.k])}${img(s.pay==='raid'?IC.carrot:IC.coin)}</button>`).join(''):'<span class="sm">Nothing queued. Pick a badge, then a pest.</span>')+'</div><button id="done" class="go">'+(MODE==='net'?'Ready ✓':'Go ➜')+'</button></div></div>';
  h+='<div class="box" id="info"></div>';
  const w=wildOf(S.round);h+=`<div class="box"><h3>Wild pests coming this round</h3><div class="pests">${Object.keys(w).filter(k=>w[k]).map(k=>`<span>${img(IC.pe[k])}${NM[k][0]} ×${w[k]}</span>`).join('')}</div></div>`;
@@ -612,7 +671,7 @@ cv.addEventListener('pointerdown',e=>{
  const{c,r}=cell(e),p=P();
  const ti=p.tw.findIndex(t=>t.c===c&&t.r===r);
  if(ti>=0)sel={ty:'tw',i:ti};
- else if(sel&&sel.ty==='place'&&buildable(c,r)&&p.coins>=TW[sel.k].cost){p.coins-=TW[sel.k].cost;p.tw.push({t:sel.k,c,r,lvl:1,spent:TW[sel.k].cost});snd('plant');if(p.coins<TW[sel.k].cost)sel=null}
+ else if(sel&&sel.ty==='place'&&buildable(c,r,TW[sel.k].trap)&&p.coins>=TW[sel.k].cost){p.coins-=TW[sel.k].cost;p.tw.push({t:sel.k,c,r,lvl:1,spent:TW[sel.k].cost});snd('plant');if(p.coins<TW[sel.k].cost)sel=null}
  else sel=null;
  hud(meIdx());trayBuild();
 });
