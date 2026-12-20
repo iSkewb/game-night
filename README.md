@@ -11,3 +11,7 @@ Merchant Tides (`merchant-tides/`) saves online rooms to the Herd Mind Firebase 
 ## Tongue Tied and the party kit
 
 Tongue Tied (`tongue-tied/`) is a Taboo-style team word game for Discord nights. It is built on `kit/party.js`, a shared kit for the talking games (Firebase rooms, a `?local` test mode for several tabs of one browser, and sounds). Rooms use the Herd Mind Firebase project under `rooms/CODE`, with Herd Mind's existing rules, so no rules change is needed. Cards live in `tongue-tied/deck.js`, one per line: `WORD | five banned words | three sabotage words`. Test with `?local&fast` (15-second turns) in four tabs.
+
+## Name Drop
+
+Name Drop (`name-drop/`) is a three-round fishbowl-style game (talk, one word, then draw) on the same party kit and Firebase rooms as Tongue Tied. Cards live in `name-drop/deck.js`, one per line: `NAME | hint | points`. Players can also write in their own cards during the draft. Round 3 defaults to a shared sketch pad, so no cameras are needed. Test with `?local&fast` in four tabs.
