@@ -31,13 +31,13 @@ function botBuild(p,b,round){
  const TW=api.TW,PE=api.PE;
  let budget=p.coins,sendB=Math.floor(budget*b.send),defB=budget-sendB;
  // defend: upgrade or place, cheapest-useful first
- const kinds=NEW?['gnome','hive','spr','fly','scare','hose','pepper']:['gnome','hive','spr'];
+ const kinds=b.kinds||['gnome','hive','spr']; // default bots only ever placed these 3 (old %3 indexing); set b.kinds to test others
  if(NEW&&round<=5&&p.tw.filter(t=>t.t==='comp').length<b.comp&&defB>=60){const f=CELLS.slice().reverse().find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));p.tw.push({t:'comp',c:f[0],r:f[1],lvl:1,spent:60});defB-=60;p.coins-=60}
- if(NEW&&round%3===0){const k=['mouse','mud','salt'][Math.floor(rnd()*3)],f=TRAPC.find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));if(f&&defB>=TW[k].cost){p.tw.push({t:k,c:f[0],r:f[1],lvl:1,spent:TW[k].cost});defB-=TW[k].cost;p.coins-=TW[k].cost}}
+ if(NEW&&round%(b.trapEvery||3)===0){const tk=b.traps||['mouse','mud','salt'],k=tk[Math.floor(rnd()*tk.length)],f=TRAPC.find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));if(f&&defB>=TW[k].cost){p.tw.push({t:k,c:f[0],r:f[1],lvl:1,spent:TW[k].cost});defB-=TW[k].cost;p.coins-=TW[k].cost}}
  for(let g=0;g<40&&defB>=40;g++){
   const up=p.tw.filter(t=>t.lvl<3&&!api.TW[t.t].trap).sort((a,c)=>a.lvl-c.lvl)[0];
-  const free=CELLS.find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));
-  const k=kinds[p.tw.length%3];
+  const free=(TW[kinds[p.tw.length%kinds.length]].trap?TRAPC:CELLS).find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));
+  const k=kinds[p.tw.length%kinds.length];
   if(free&&(p.tw.length<6||!up||rnd()<.4)&&defB>=TW[k].cost){p.tw.push({t:k,c:free[0],r:free[1],lvl:1,spent:TW[k].cost});defB-=TW[k].cost;p.coins-=TW[k].cost}
   else if(up&&defB>=TW[up.t].cost*up.lvl){const c=TW[up.t].cost*up.lvl;defB-=c;p.coins-=c;up.spent+=c;up.lvl++;if(up.lvl===3)up.sp=rnd()<.5?'a':'b'}
   else break;
