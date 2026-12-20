@@ -113,6 +113,8 @@ a.btn:hover{filter:brightness(1.15);transform:translateY(-1px)}
 a.rules{font:700 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:#7a0c1e;text-decoration:none;border-bottom:2px solid #d6b878;padding-bottom:1px}
 a.rules:hover{border-color:#7a0c1e}
 .tag{position:absolute;right:18px;top:18px;font:700 11px var(--sans);letter-spacing:.12em;padding:5px 8px 3px;border-radius:4px;background:#2b0a10;color:var(--gold)}
+.divider{grid-column:1/-1;margin:14px 0 0;display:flex;align-items:center;gap:18px;font:400 26px var(--deco);letter-spacing:.08em;color:var(--gold)}
+.divider::before,.divider::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
 footer{margin-top:40px;text-align:center;font:600 13px var(--sans);letter-spacing:.08em;color:rgba(248,224,170,.6)}
 
 @media (max-width:760px){
@@ -162,35 +164,36 @@ footer{margin-top:40px;text-align:center;font:600 13px var(--sans);letter-spacin
 // screens: emoji for what you play on (hover shows `device`)
 // img: optional screenshot path, e.g. 'shots/my-game.webp' (960x600)
 // guide: optional how-to-play page, e.g. 'guides/my-game.html'
+// Order = best and most polished first; party games are grouped at the end under their own heading.
 const GAMES = [
-  { name:'Herd Mind', icon:'🐑', guide:'guides/herd-mind.html', img:'shots/herd-mind.webp', status:'live', url:'https://iskewb.github.io/herd-mind/',
-    players:[2,8], minutes:[15,25], kind:'Party', device:'TV + phones', screens:'📺📱',
-    desc:'Everyone ranks five things to match the group. One secret black sheep scores by straying from the herd without getting caught.',
-    how:'One screen hosts, everyone joins on their phone with the room code. Computer players fill in for small groups.' },
-  { name:'Overclock: Space Race', icon:'🚀', guide:'guides/overclock.html', img:'shots/overclock.webp', status:'live', url:'https://iskewb.github.io/overclock/',
-    players:[2,6], minutes:[10,20], kind:'Competitive', device:'Laptops', screens:'💻',
-    desc:'Build a 6×6 rocket factory in real time. Trade rares across planets, fill contracts, bid in auctions, and blockade rivals Battleship-style before the Grand Launch.',
-    how:'Everyone on their own laptop, talking on Discord. Best with 4–6.' },
-  { name:'Undercroft', icon:'🗝️', img:'shots/undercroft.webp', status:'live', url:'https://iskewb.github.io/undercroft/',
-    players:[1,6], minutes:[30,60], kind:'Co-op', device:'Laptops', screens:'💻',
-    desc:'A co-op delve: split into wings, place Blokus-like floor pieces from private hands, and carry murals and items between rooms to clear every floor together.',
-    how:'Claim one hero each; one person can claim several when testing.' },
-  { name:'Ironclad', icon:'⚔️', guide:'guides/ironclad.html', img:'shots/ironclad.webp', status:'live', url:'https://iskewb.github.io/ironclad/',
-    players:[3,6], minutes:[30,60], kind:'Strategy', device:'Laptops or phones', screens:'💻📱',
-    desc:'Diplomacy-style secret orders with face-down bluff armies, alliances that never bind, sieges and musters.',
-    how:'Everyone on their own laptop or phone, talking on Discord. One person creates a room and shares the code. Start with Basic mode.' },
   { name:'Star Jack', icon:'🃏', guide:'guides/star-jack.html', img:'shots/star-jack.webp', status:'live', url:'https://iskewb.github.io/star-jack/',
     players:[2,6], minutes:[17,25], kind:'Competitive', device:'Phones or laptops', screens:'📱💻',
     desc:'A space poker deckbuilder: score Thrust × Overclock hands, build a ship of modules, and duel a rival every round. Last ship flying wins.',
     how:'Everyone joins the same room on their own phone or laptop and picks a ship class at the start.' },
+  { name:'Ironclad', icon:'⚔️', guide:'guides/ironclad.html', img:'shots/ironclad.webp', status:'live', url:'https://iskewb.github.io/ironclad/',
+    players:[3,6], minutes:[30,60], kind:'Strategy', device:'Laptops or phones', screens:'💻📱',
+    desc:'Diplomacy-style secret orders with face-down bluff armies, alliances that never bind, sieges and musters.',
+    how:'Everyone on their own laptop or phone, talking on Discord. One person creates a room and shares the code. Start with Basic mode.' },
   { name:'Merchant Tides', icon:'⚓', guide:'guides/merchant-tides.html', img:'shots/merchant-tides.webp', status:'live', url:'https://iskewb.github.io/game-night/merchant-tides/',
     players:[2,7], minutes:[30,60], kind:'Strategy', device:'One shared screen', screens:'🖥️',
     desc:'Captain a merchant ship across eight ports with hidden prices, secret demand cards and intel. Plan in secret, reveal at once, bid on port orders, chase a secret objective and pay for sabotage.',
     how:'Pass-and-play on one laptop or TV. Start at level 1. Online rooms only work from the claude.ai version for now.' },
+  { name:'Overclock: Space Race', icon:'🚀', guide:'guides/overclock.html', img:'shots/overclock.webp', status:'live', url:'https://iskewb.github.io/overclock/',
+    players:[2,6], minutes:[10,20], kind:'Competitive', device:'Laptops', screens:'💻',
+    desc:'Build a 6×6 rocket factory in real time. Trade rares across planets, fill contracts, bid in auctions, and blockade rivals Battleship-style before the Grand Launch.',
+    how:'Everyone on their own laptop, talking on Discord. Best with 4–6.' },
   { name:'Garden Raid', icon:'🥕', guide:'guides/garden-raid.html', img:'shots/garden-raid.webp', status:'live', url:'https://iskewb.github.io/game-night/garden-raid/',
     players:[2,6], minutes:[15,20], kind:'Competitive', device:'Laptops', screens:'💻',
     desc:'Tower defense where you also attack. Plant gnomes, flytraps, scarecrows and traps, then send ants, snails, moles and crows at the next garden to steal their carrots or coins. Level-3 upgrades branch. Starter shop for first games.',
     how:'Everyone on their own laptop, talking on Discord. One person creates a room and shares the code. Also works pass-and-play on one screen.' },
+  { name:'Undercroft', icon:'🗝️', img:'shots/undercroft.webp', status:'live', url:'https://iskewb.github.io/undercroft/',
+    players:[1,6], minutes:[30,60], kind:'Co-op', device:'Laptops', screens:'💻',
+    desc:'A co-op delve: split into wings, place Blokus-like floor pieces from private hands, and carry murals and items between rooms to clear every floor together.',
+    how:'Claim one hero each; one person can claim several when testing.' },
+  { name:'Herd Mind', icon:'🐑', guide:'guides/herd-mind.html', img:'shots/herd-mind.webp', status:'live', url:'https://iskewb.github.io/herd-mind/',
+    players:[2,8], minutes:[15,25], kind:'Party', device:'TV + phones', screens:'📺📱',
+    desc:'Everyone ranks five things to match the group. One secret black sheep scores by straying from the herd without getting caught.',
+    how:'One screen hosts, everyone joins on their phone with the room code. Computer players fill in for small groups.' },
   { name:'Tongue Tied', icon:'🤐', guide:'guides/tongue-tied.html', img:'shots/tongue-tied.webp', status:'live', url:'https://iskewb.github.io/game-night/tongue-tied/',
     players:[4,10], minutes:[10,25], kind:'Party', device:'Laptops', screens:'💻',
     desc:'Two teams, one word, five banned words. Get your team to say it before time runs out. The other team watches the card, slams the buzzer when you slip, and can sabotage one card a turn with an extra banned word.',
@@ -222,9 +225,10 @@ function fits(g){ const why=[];
 
 // cards (built once so the deal animation plays only on load)
 const tilts=[-1.2,.8,-.5,1.1,-.9,.6,-.4,1];
+const firstParty=GAMES.findIndex(g=>g.kind==='Party');
 $('games').innerHTML=GAMES.map((g,i)=>{
   const st={setup:'SETTING UP',dev:'COMING SOON'}[g.status];
-  return `<article class="card" style="--tilt:${tilts[i%tilts.length]}deg;--i:${i}" data-i="${i}">
+  return (i===firstParty?`<h3 class="divider"><span>♣ Party games ♣</span></h3>`:'')+`<article class="card" style="--tilt:${tilts[i%tilts.length]}deg;--i:${i}" data-i="${i}">
     ${st?`<span class="tag">${st}</span>`:''}
     <div class="top"><span class="suit">${esc(g.icon||'♠')}</span><div><h2>${esc(g.name)}</h2><div class="kind">${esc(g.kind)}</div></div></div>
     <div class="frame" tabindex="0" aria-label="About ${esc(g.name)}">
