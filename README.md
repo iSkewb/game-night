@@ -2,7 +2,7 @@
 
 One page to browse and pick tonight's game: **https://iskewb.github.io/game-night/**
 
-Filter by how many people are playing and how much time you have, or press **Pick for us**. To add a game or change a link or status, edit the `GAMES` list at the top of the script in `index.html` (status: `live`, `setup` or `dev`). Card screenshots live in `shots/` (960×600 WebP) and are set with the `img` field.
+Filter by how many people are playing and how much time you have, or press **Pick for us**. To add a game or change a link or status, edit the `GAMES` list at the top of the script in `index.html` (status: `live`, `setup` or `dev`). Card screenshots live in `shots/` (960×600 WebP) and are set with the `img` field. Each game also has an `icon` emoji (card suit and roulette pocket) and `screens` emoji (what you play on). The red velvet casino look uses the fonts in `fonts/`.
 
 ## Merchant Tides online rooms
 
