@@ -136,7 +136,7 @@ button.on{background:linear-gradient(#fffbe8,#f4e9c8 60%,#e6d6a8);color:#3a2a14;
 #ov .res .d:empty{display:none}
 #ov .res.pod div:first-child{background:linear-gradient(#fff6c8,#ffe27a);border-color:#c99a2a;box-shadow:inset 0 -2px 0 rgba(150,100,0,.2),0 3px 0 #3a2414,0 0 0 3px #ffd34a}
 #ov .res.pod div:first-child::before{background:#e0a21a}
-#ov .res.pod div:first-child::after{content:"🏆";font-size:22px}
+#ov .res.pod div:first-child::after{content:"🏆";font-size:24px;position:absolute;left:-14px;top:-12px;transform:rotate(-12deg)}
 .code{background:linear-gradient(#9a6a40,#7a4c2a 60%,#5f3a1f);color:#f9e6c0;border:3px solid #3a2414;border-radius:14px;padding:2px 22px 2px 30px;text-shadow:0 -2px 0 rgba(0,0,0,.5),0 1px 0 rgba(255,230,190,.35);box-shadow:inset 0 2px 0 rgba(255,230,190,.3),0 6px 0 #3a2414,0 12px 20px rgba(0,0,0,.4);transform:rotate(-1.5deg)}
 #ov .big{filter:drop-shadow(0 6px 0 rgba(0,0,0,.25))}
 .incoming{border-color:#8a3410;background:linear-gradient(#3a2a1a,#2a1f14)}
@@ -149,6 +149,14 @@ button.on{background:linear-gradient(#fffbe8,#f4e9c8 60%,#e6d6a8);color:#3a2a14;
 #bSell,#bX{white-space:nowrap}
 /* info card keeps one fixed height so hovering items never resizes the page (scrolling used to jump) */
 #info{height:272px;min-height:0;overflow-y:auto;justify-content:flex-start}
+/* scoreboard rows: fixed cells so long names / big numbers / catch-up never overflow */
+.res{width:min(500px,100%)}
+#ov .res div.rr{display:grid;grid-template-columns:30px minmax(0,1fr) 104px 118px;gap:6px;align-items:center;font-size:18px}
+.rr .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr .cell{display:flex;align-items:center;gap:3px;white-space:nowrap}
+.rr .cell img{width:24px;height:24px}.rr .cell b{min-width:2.2ch;text-align:right}
+#ov .res .rr .d{font-size:13px;padding:0 5px}
+.rr .cbk{grid-column:2/-1;justify-self:end;font-size:12px;color:#7a5a2a;margin-top:-4px}
 </style>
 </head>
 <body>
@@ -738,7 +746,8 @@ function trayWave(){
 }
 function resRows(){
  return S.pl.map((p,i)=>{const l=S.last?.[i]||{hp:0,coins:0};
-  return`<div>${img(IC.gnome[i])}<span class="nm">${esc(pname(i))}</span>${img(IC.carrot)}${p.hp} <span class="d dn">${l.hp<0?l.hp:''}</span> ${img(IC.coin)}${p.coins}${S.phase==='sum'?` <span class="d up">+${l.coins+p.inc}${l.cb?` (catch-up ${l.cb})`:''}</span>`:''}${p.out?' 💀':''}</div>`});
+  const sum=S.phase==='sum',dc=l.coins+p.inc;
+  return`<div class="rr">${img(IC.gnome[i])}<span class="nm" title="${esc(pname(i))}">${esc(pname(i))}${p.out?' 💀':''}</span><span class="cell">${img(IC.carrot)}<b>${p.hp}</b><span class="d ${l.hp<0?'dn':'up'}">${l.hp?(l.hp>0?'+':'')+l.hp:''}</span></span><span class="cell">${img(IC.coin)}<b>${p.coins}</b><span class="d up">${sum&&dc?'+'+dc:''}</span></span>${sum&&l.cb?`<span class="cbk">incl. catch-up +${l.cb}</span>`:''}</div>`});
 }
 function overlay(h){const o=$('ov');o.className='show';o.innerHTML=h}
 function render(){
