@@ -175,7 +175,7 @@ const FORCE_LOCAL=QS.has('local'); // ?local = rooms between tabs of one browser
 
 const COL=['#e8473b','#2f7fe0','#f0b429','#a066e8','#ff6fb5','#20c0b0'];
 // BAL: balance knobs (garden-raid/sim/sim.js reads these)
-const BAL={wild:.17,sent:.13,coins:150,inc:40,steal:1,hp:30,cb:8,cap:0,rc:3}; // cb: underdog coins per carrot behind the average; cap: most carrots one wave can take (0 = no cap) // rc: coins per carrot a raid pest steals from the player you sent it at (not further down the chain). tuned with sim 2026-12-20
+const BAL={wild:.17,sent:.13,coins:150,inc:40,steal:1,hp:30,cb:8,cap:0,rc:4}; // cb: underdog coins per carrot behind the average; cap: most carrots one wave can take (0 = no cap) // rc: coins per carrot a raid pest steals from the player you sent it at (not further down the chain). tuned with sim 2026-12-20
 const ROUNDS=15,GW=8,GH=12,BUILD_SECS=60,SUM_SECS=12,NET_SPEED=2,MAXP=6;
 const WP=[[1,-.6],[1,2],[6,2],[6,5],[1,5],[1,8],[6,8],[6,11.2]];
 
@@ -385,7 +385,11 @@ const wildOf=r=>{const w={ant:3+r,bun:Math.floor(r/3),snail:Math.floor((r-1)/4),
  for(const k in w)if(!inSet(k))w[k]=0;return w};
 // Sends are delayed: pests bought this round attack in the NEXT wave (p.next), so the defender sees them while building.
 // Final raid: in the last round, this round's sends arrive right away (unseen).
-const finalRaid=()=>S.round>=ROUNDS,atk=p=>(p.next||[]).concat(finalRaid()?p.sends:[]),prv=i=>(i-1+S.n)%S.n;
+// Halftime flip: pests bought from round FLIP on go to the PREVIOUS seat, so everyone faces both neighbors.
+const FLIP=8,dirAt=r=>r>=FLIP&&S.n>2?-1:1,toOf=(o,r)=>(o+dirAt(r)+S.n)%S.n,fromOf=(i,r)=>(i-dirAt(r)+S.n)%S.n;
+const finalRaid=()=>S.round>=ROUNDS,
+ atk=p=>(p.next||[]).map(s=>({...s,dir:dirAt(S.round-1)})).concat(finalRaid()?p.sends.map(s=>({...s,dir:dirAt(S.round)})):[]),
+ prv=i=>fromOf(i,S.round-1);
 function startWave(){
  const r=S.round,nh=1+BAL.wild*(r-1),sh=1+BAL.sent*(r-1);
  W={round:r,t:0,fin:false,maps:S.pl.map(()=>({q:[],cr:[],fx:[],nf:0})),d:S.pl.map(()=>({hp:0,coins:0,bitten:0,stolen:0})),cd:S.pl.map(p=>p.tw.map(()=>0)),
@@ -401,17 +405,17 @@ function startWave(){
   for(let k=0;k<w.mole;k++)add('mole',2.5+k*1.1);
   for(let k=0;k<w.crow;k++)add('crow',3.5+k*1.3);
  });
- S.pl.forEach((p,o)=>{const m=W.maps[nxt(o)];let t=2.5;
-  atk(p).forEach(s=>{for(let k=0;k<PE[s.k].n;k++){m.q.push({k:s.k,owner:o,pay:s.pay,hp:PE[s.k].hp*sh,t});t+=.45}});m.nf=t});
+ W.maps.forEach(m=>m.nf=2.5);
+ S.pl.forEach((p,o)=>atk(p).forEach(s=>{const m=W.maps[(o+s.dir+S.n)%S.n];for(let k=0;k<PE[s.k].n;k++){m.q.push({k:s.k,owner:o,pay:s.pay,dir:s.dir,hp:PE[s.k].hp*sh,t:m.nf});m.nf+=.45}}));
  W.maps.forEach(m=>m.q.sort((a,b)=>a.t-b.t));
- W.log=[];W.inc=W.maps.map(()=>({}));S.pl.forEach((p,o)=>atk(p).forEach(s=>{const g=W.inc[nxt(o)],key=o+s.k+s.pay;g[key]=g[key]||{o,k:s.k,pay:s.pay,n:0};g[key].n+=PE[s.k].n}));
+ W.log=[];W.inc=W.maps.map(()=>({}));S.pl.forEach((p,o)=>atk(p).forEach(s=>{const g=W.inc[(o+s.dir+S.n)%S.n],key=o+s.k+s.pay;g[key]=g[key]||{o,k:s.k,pay:s.pay,n:0};g[key].n+=PE[s.k].n}));
 }
 function leak(i,cr){
  const Pd=PE[cr.k],m=W.maps[i];
- if(cr.owner<0||cr.pay==='raid'){if(liveHp(i)>0&&!(BAL.cap&&W.d[i].bitten>=BAL.cap)){const bite=Math.min(Pd.dmg,liveHp(i),BAL.cap?BAL.cap-W.d[i].bitten:99);W.d[i].hp-=bite;W.d[i].bitten+=bite;if(BAL.steal&&cr.owner>=0&&liveHp(cr.owner)>0)W.d[cr.owner].hp+=bite;if(BAL.rc&&cr.owner>=0&&bite&&i===nxt(cr.owner)){W.d[cr.owner].coins+=BAL.rc*bite;W.d[cr.owner].stolen+=BAL.rc*bite}m.fx.push({ty:'bite',x:cr.x,y:11.5,t:.8,m:.8});onEv('bite',i,cr.owner,bite,cr)}}
+ if(cr.owner<0||cr.pay==='raid'){if(liveHp(i)>0&&!(BAL.cap&&W.d[i].bitten>=BAL.cap)){const bite=Math.min(Pd.dmg,liveHp(i),BAL.cap?BAL.cap-W.d[i].bitten:99);W.d[i].hp-=bite;W.d[i].bitten+=bite;if(BAL.steal&&cr.owner>=0&&liveHp(cr.owner)>0)W.d[cr.owner].hp+=bite;if(BAL.rc&&cr.owner>=0&&bite&&i===(cr.owner+(cr.dir||1)+S.n)%S.n){W.d[cr.owner].coins+=BAL.rc*bite;W.d[cr.owner].stolen+=BAL.rc*bite}m.fx.push({ty:'bite',x:cr.x,y:11.5,t:.8,m:.8});onEv('bite',i,cr.owner,bite,cr)}}
  else{W.d[cr.owner].coins+=Pd.loot;W.d[cr.owner].stolen+=Pd.loot;m.fx.push({ty:'coin',x:cr.x,y:11.5,t:.8,m:.8});onEv('coin',i,cr.owner,Pd.loot,cr)}
- if(cr.owner>=0){const n=nxt(i);if(n!==cr.owner){const nm=W.maps[n],t=Math.max(W.t+.3,nm.nf);nm.nf=t+.4;
-  nm.q.push({k:cr.k,owner:cr.owner,pay:cr.pay,hp:cr.hp,mx:cr.mx,t});nm.q.sort((a,b)=>a.t-b.t)}}
+ if(cr.owner>=0){const n=(i+(cr.dir||1)+S.n)%S.n;if(n!==cr.owner){const nm=W.maps[n],t=Math.max(W.t+.3,nm.nf);nm.nf=t+.4;
+  nm.q.push({k:cr.k,owner:cr.owner,pay:cr.pay,dir:cr.dir,hp:cr.hp,mx:cr.mx,t});nm.q.sort((a,b)=>a.t-b.t)}}
 }
 function tstat(t){const D=TW[t.t],L=t.lvl;
  const s={dmg:D.dmg*(1+.7*(L-1)),rng:D.trap?D.rng:D.rng+.35*(L-1),rate:D.rate,eat:(D.eat||0)*L,earn:D.earn?Math.round(D.earn*(1+.8*(L-1))):0,
@@ -623,6 +627,7 @@ function phaseCues(){
  const k=S?S.phase+S.round:'';if(k===bannerKey)return;bannerKey=k;
  if(!S)return;
  if(S.phase==='wave'){banner(`Round ${S.round}: here they come!`);snd('horn')}
+ else if(S.phase==='build'&&S.round===FLIP&&S.n>2){banner('Halftime: the chain flips!');snd('ding')}
  else if(S.phase==='build'&&MODE==='net'){banner(`Round ${S.round}: build!`);snd('ding')}
  else if(S.phase==='end')snd('win');
 }
@@ -698,7 +703,7 @@ function trayBuild(){
  if(t){const up=TW[t.t].cost*t.lvl,ref=Math.floor(t.spent*.6);
   h+=(t.lvl===2?['a','b'].map(x=>`<button class="shop" data-sp="${x}" ${p.coins<up?'disabled':''}><span>${SP[t.t][x].n}</span><span class="pr">level 3 ${img(IC.coin)}${up}</span></button>`).join('')+'</div><div class="row">':`<button id="bUp" ${t.lvl>=3||p.coins<up?'disabled':''}>${img(IC.tw[t.t])}${t.lvl>=3?'Max level':`Upgrade ${img(IC.coin)}${up}`}</button>`)+`<button id="bSell">Sell +${ref}</button><button id="bX">Done</button>`}
  else h+=Object.keys(TW).filter(inSet).map(k=>`<button class="shop ${sel&&sel.ty==='place'&&sel.k===k?'on':''}" data-tw="${k}" ${p.coins<TW[k].cost?'disabled':''}>${img(IC.tw[k])}<span>${NM[k][0]}</span><span class="pr">${img(IC.coin)}${TW[k].cost}</span></button>`).join('');
- h+=`</div></div><div class="box"><h3>Send pests to ${img(IC.gnome[nxt(i)])}${esc(pname(nxt(i)))} <span class="sm">${finalRaid()?'🔥 Final raid: they arrive this wave, unseen':'they arrive next wave'}</span></h3><div class="row">`+
+ h+=`</div></div><div class="box"><h3>Send pests ${dirAt(S.round)<0?'⬅':'➡'} ${img(IC.gnome[toOf(i,S.round)])}${esc(pname(toOf(i,S.round)))} <span class="sm">${finalRaid()?'🔥 Final raid: they arrive this wave, unseen':S.round===FLIP&&S.n>2?'🔄 chain flipped! They arrive next wave':'they arrive next wave'}</span></h3><div class="row">`+
   ['raid','smug'].map(k=>`<button data-pay="${k}" class="${pay===k?'on':''}">${img(k==='raid'?IC.carrot:IC.coin)}${NM[k][0]}</button>`).join('')+
   '</div><div class="grid">'+Object.keys(PE).filter(inSet).map(k=>`<button class="shop" data-pe="${k}" ${p.coins<PE[k].cost?'disabled':''}>${img(IC.pe[k])}<span>${NM[k][0]} ×${PE[k].n}</span><span class="pr">${img(IC.coin)}${PE[k].cost}</span></button>`).join('')+'</div>';
  h+='<div class="row"><div id="queue">'+(p.sends.length?p.sends.map((s,j)=>`<button class="chip" data-q="${j}" title="Click to take it back">${img(IC.pe[s.k])}${img(s.pay==='raid'?IC.carrot:IC.coin)}</button>`).join(''):'<span class="sm">Nothing queued. Pick a badge, then a pest.</span>')+'</div><button id="done" class="go">'+(MODE==='net'?'Ready ✓':'Go ➜')+'</button></div></div>';
