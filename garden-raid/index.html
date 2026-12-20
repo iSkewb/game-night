@@ -147,6 +147,8 @@ button.on{background:linear-gradient(#fffbe8,#f4e9c8 60%,#e6d6a8);color:#3a2a14;
 #bUp{flex:2.2;white-space:nowrap;gap:6px;padding:4px 10px}
 #bUp img{width:30px;height:30px}#bUp img+img{width:22px;height:22px;margin-left:-2px}
 #bSell,#bX{white-space:nowrap}
+/* info card keeps one fixed height so hovering items never resizes the page (scrolling used to jump) */
+#info{height:272px;min-height:0;overflow-y:auto;justify-content:flex-start}
 </style>
 </head>
 <body>
