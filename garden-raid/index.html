@@ -275,7 +275,7 @@ function endWave(){
  N.round++;
  const alive=N.pl.filter(p=>!p.out).length;
  N.phase=(N.round>ROUNDS||alive<=1)?'end':'sum';N.cur=0;N.sumEnd=now()+SUM_SECS*1000;
- if(MODE==='net'){NET.set(rp('state'),JSON.stringify(N))}
+ if(MODE==='net'){W.sent=true;NET.set(rp('state'),JSON.stringify(N))}
  else{S=N;W=null;sel=null;render()}
 }
 
@@ -417,8 +417,8 @@ async function go(code){
 }
 function join(code){
  MODE='net';ROOM=code;try{sessionStorage.setItem('gr_room',code)}catch(e){}
- NET.on(rp('meta'),v=>{meta=v;if(!S)render()});
- NET.on(rp('players'),v=>{players=v||{};if(!S)render()});
+ NET.on(rp('meta'),v=>{const was=isHost();meta=v;if(!S||was!==isHost())render()});
+ let pk='';NET.on(rp('players'),v=>{players=v||{};const k=Object.entries(players).map(([u,p])=>u+p.name+p.t).sort().join();if(k!==pk){pk=k;if(!S)render()}});
  NET.on(rp('builds'),v=>{builds=v||{};if(S&&S.phase==='build'){if(isHost())hostTick();if(ready||SEAT<0||MODE==='net')refreshRoster()}});
  NET.on(rp('state'),onState);
  render();
@@ -458,16 +458,30 @@ function submit(){
 function hostTick(){
  if(!isHost()||!S)return;
  if(S.phase==='build'){
-  const b=builds[S.round]||{},all=S.pl.every(p=>b[p.uid]);
+  const b=builds[S.round]||{},all=S.pl.every(p=>b[p.uid]||(p.uid!==ME&&!fresh(p.uid))); // don't wait for players who dropped
   if(all||now()>S.deadline+2500){
    const N=JSON.parse(JSON.stringify(S));
    N.pl.forEach(p=>{if(b[p.uid]){const x=JSON.parse(b[p.uid]);p.coins=x.coins;p.inc=x.inc;p.tw=x.tw||[];p.sends=x.sends||[]}else p.sends=[]});
    N.phase='wave';S.phase='wave_';NET.set(rp('state'),JSON.stringify(N));
   }
- }else if(S.phase==='sum'&&now()>S.sumEnd){S.phase='sum_';nextRound()}
+ }else if(S.phase==='wave'&&W&&W.fin&&!W.sent)endWave(); // a host who took over mid-wave
+ else if(S.phase==='sum'&&now()>S.sumEnd){S.phase='sum_';nextRound()}
+}
+// Host handoff: everyone writes a heartbeat; if the host goes quiet for 12 s, the first connected player
+// in seat order (lobby: join order) takes over. Everyone computes the same pick, so only one claims it.
+let beat=0;
+const fresh=u=>players[u]&&now()-(players[u].seen||0)<8000; // connected recently
+function handoff(){
+ if(now()-beat>3000){beat=now();NET.set(rp(`players/${ME}/seen`),beat)}
+ if(!meta||meta.host===ME)return;
+ if(fresh(meta.host)||now()-(meta.created||0)<15000)return;
+ const order=S?S.pl.map(p=>p.uid):Object.entries(players).sort((a,b)=>a[1].t-b[1].t).map(e=>e[0]);
+ if(order.filter(fresh)[0]===ME)NET.set(rp('meta/host'),ME);
 }
 setInterval(()=>{
- if(MODE!=='net'||!S)return;
+ if(MODE!=='net')return;
+ handoff();
+ if(!S)return;
  hostTick();
  if(S.phase==='build'&&SEAT>=0&&!ready&&now()>S.deadline)submit();
  if(S.phase==='build')hud(meIdx()<0?0:meIdx());
