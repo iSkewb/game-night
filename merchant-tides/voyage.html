@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Merchant Tides: Voyage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;600;700&family=IM+Fell+English&family=IM+Fell+English+SC&family=Pirata+One&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2b1a0e;--mute:#5f4630;--line:rgba(70,40,15,.28);--good:#2e6b34;--coral:#9e2a1c;--wax:#8f1d16;--paper:#ecdcb4;--sea:#1f2c2d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--sea);color:var(--ink);font:17px/1.45 "EB Garamond",Georgia,serif}
+h1,h2{font-family:"Pirata One","IM Fell English",Georgia,serif;font-weight:400;margin:0;line-height:1.05}
+h3{font-family:"IM Fell English SC",Georgia,serif;font-weight:400;font-size:19px;margin:0}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(3vw,14px);background:#263738;color:#f1dfb5;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+header h1{font-size:clamp(28px,4vw,42px);color:#f3dfa8}header p{margin:2px 0 0;color:#cdb98d;font-style:italic;font-size:15px}
+header a,header button{color:#f1dfb5}
+main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);gap:18px;max-width:1320px;margin:18px auto;padding:0 max(2vw,12px)}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--paper);border-radius:6px;padding:16px;box-shadow:inset 0 0 0 1px rgba(80,40,10,.35),inset 0 0 16px 2px rgba(120,62,18,.18),0 6px 16px rgba(0,0,0,.35)}
+button{font:inherit;font-weight:600;min-height:44px;border-radius:8px;border:1.5px solid rgba(70,40,15,.45);padding:8px 14px;background:rgba(255,248,225,.85);color:var(--ink);cursor:pointer}
+button.go{background:radial-gradient(circle at 35% 30%,#c0392b,#8f1d16 55%,#5e0f0b);color:#fbe9c8;border-color:#4a0b07;border-radius:999px}
+button.ghost{background:transparent}
+header button.ghost{border-color:rgba(240,215,160,.45)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--wax);outline-offset:2px}
+input,select{font:inherit;min-height:44px;border-radius:6px;border:1.5px solid rgba(70,40,15,.45);background:rgba(255,248,225,.7);padding:6px 10px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tag{font-size:14px;color:var(--mute)}
+.mapwrap{position:relative}
+svg{display:block;width:100%;height:auto}
+#map{border-radius:6px;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.node{cursor:default}.node.can{cursor:pointer}
+.node.can .hl{stroke:var(--wax);stroke-width:3.5;fill:rgba(255,240,200,.55)}
+.node.can:hover .hl{fill:#fff1c8}
+.side{display:grid;gap:14px;align-content:start}
+.who{display:flex;align-items:center;gap:10px}.who .dot{width:18px;height:18px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block;flex:none;border:2px solid var(--ink)}
+.dice{display:flex;gap:14px;align-items:center;justify-content:center;margin:12px 0}
+.die{position:relative;width:76px;height:76px;border-radius:14px;background:#fffaf0;border:2px solid var(--ink);box-shadow:0 4px 0 rgba(40,20,5,.45);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:10px;cursor:pointer;transition:transform .15s}
+.die i{width:14px;height:14px;border-radius:50%;background:var(--ink);place-self:center}
+.die.sail{outline:4px solid var(--wax);outline-offset:3px}
+.die .lab{position:absolute;left:0;right:0;bottom:-26px;text-align:center;font:600 14px "EB Garamond",serif;color:var(--mute)}
+.die.sail .lab{color:var(--wax)}
+.die:disabled,.die[aria-disabled="true"]{cursor:default}
+@keyframes roll{0%{transform:rotate(0) scale(1)}30%{transform:rotate(200deg) scale(1.15)}60%{transform:rotate(330deg) scale(.95)}100%{transform:rotate(360deg) scale(1)}}
+.die.rolling{animation:roll .6s ease-out}
+.step{font-size:20px;font-family:"IM Fell English",Georgia,serif;margin:4px 0 0}
+.ctrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:8px}
+.ctr{border:1px solid var(--line);border-radius:10px;padding:10px;background:rgba(255,248,225,.55);display:grid;gap:6px;justify-items:center;text-align:center}
+.ctr .gl{display:flex;gap:2px}.ctr b{font:22px "IM Fell English",serif}
+.ctr.ok{border:2.5px solid var(--good)}
+.goods{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:8px}
+.goods button{display:flex;align-items:center;gap:6px;justify-content:center}
+.hold{display:flex;gap:4px;flex-wrap:wrap;align-items:center;min-height:32px}
+.slot{width:30px;height:30px;border-radius:6px;border:1.5px dashed rgba(70,40,15,.35);display:grid;place-items:center}
+.slot.full{border-style:solid;background:rgba(255,248,225,.7)}
+.gold{font:600 22px "IM Fell English",serif;display:inline-flex;align-items:center;gap:6px}
+.coin{display:inline-block;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe9a0,#d4a72c 60%,#8a6414);border:1px solid #6b4a10}
+.caps{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:14px}
+.cap{display:grid;gap:4px;padding:8px 10px;border-radius:8px;background:var(--paper);border:1px solid var(--line)}
+.cap.now{border:2.5px solid var(--wax)}
+.cap .top{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.bar{height:8px;border-radius:4px;background:rgba(70,40,15,.15);overflow:hidden}.bar i{display:block;height:100%;background:#c79a2b}
+.log{font-size:14px;color:var(--mute);max-height:150px;overflow:auto;margin:0;padding:0;list-style:none}.log li{padding:2px 0;border-bottom:1px solid var(--line)}
+.modal{position:fixed;inset:0;background:rgba(10,15,15,.55);display:grid;place-items:center;z-index:20;padding:16px}
+.scard{width:min(360px,92vw);border-radius:14px;background:var(--paper);padding:22px;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.6);border:3px solid #6b4a1e;animation:flip .45s ease-out}
+@keyframes flip{from{transform:rotateY(90deg) scale(.8);opacity:0}to{transform:none;opacity:1}}
+.scard .art{font-size:64px;line-height:1.1}
+.scard h2{font-size:30px;margin:6px 0}
+.scard p{margin:8px 0 14px}
+.scard .row{justify-content:center}
+.setup{max-width:560px;margin:24px auto;display:grid;gap:14px}
+.pl{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+.help li{margin:4px 0}
+@media(prefers-reduced-motion:reduce){.die.rolling,.scard{animation:none}}
+</style></head><body>
+<header><div><h1>Merchant Tides: Voyage</h1><p id="sub">Roll, sail, deliver. The board-game mode.</p></div>
+<div class="row"><button class="ghost" id="snd" title="Sound">🔊</button><a class="tag" style="color:#cdb98d" href="./">Classic mode</a><button class="ghost" id="quit" hidden>Quit</button></div></header>
+<div id="app"></div>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="g0" viewBox="-10 -10 20 20"><path d="M0 9V-5" stroke="#6b4e12" stroke-width="1.6"/><ellipse cx="-3" cy="-6" rx="2.4" ry="3.6" fill="#e2b93b" stroke="#6b4e12" stroke-width=".8" transform="rotate(-25 -3 -6)"/><ellipse cx="3" cy="-6" rx="2.4" ry="3.6" fill="#e2b93b" stroke="#6b4e12" stroke-width=".8" transform="rotate(25 3 -6)"/><ellipse cx="-3" cy="-1" rx="2.4" ry="3.6" fill="#e2b93b" stroke="#6b4e12" stroke-width=".8" transform="rotate(-25 -3 -1)"/><ellipse cx="3" cy="-1" rx="2.4" ry="3.6" fill="#e2b93b" stroke="#6b4e12" stroke-width=".8" transform="rotate(25 3 -1)"/><ellipse cx="-3" cy="4" rx="2.4" ry="3.6" fill="#e2b93b" stroke="#6b4e12" stroke-width=".8" transform="rotate(-25 -3 4)"/><ellipse cx="3" cy="4" rx="2.4" ry="3.6" fill="#e2b93b" stroke="#6b4e12" stroke-width=".8" transform="rotate(25 3 4)"/></symbol>
+<symbol id="g1" viewBox="-10 -10 20 20"><path d="M-9 6L-6 -2H6L9 6Z" fill="#8a949e" stroke="#2b2f33" stroke-width="1"/><path d="M-6 -2L-4 -7H4L6 -2" fill="#c3cbd2" stroke="#2b2f33" stroke-width="1"/></symbol>
+<symbol id="g2" viewBox="-10 -10 20 20"><rect x="-8" y="-6" width="16" height="12" rx="3.5" fill="#8e4cb8" stroke="#3a1650" stroke-width="1"/><path d="M-4 -6V6M0 -6V6M4 -6V6" stroke="#d2a6ee" stroke-width="1"/></symbol>
+<symbol id="g3" viewBox="-10 -10 20 20"><path d="M-7 8Q-9 -1 -4 -4L-5 -8H5L4 -4Q9 -1 7 8Z" fill="#c8531f" stroke="#4a1a06" stroke-width="1"/><path d="M-5 -8H5" stroke="#4a1a06" stroke-width="1.8"/></symbol>
+</defs></svg>
+<script>
+{
+/* ================= data ================= */
+const GOODS=[{n:'Grain',c:1},{n:'Iron',c:2},{n:'Silk',c:3},{n:'Spice',c:4}];
+const PORTS=[{n:'Northreach',x:150,y:120,make:[0]},{n:'Ironmouth',x:440,y:90,make:[1]},{n:'Saltmere',x:240,y:310,make:[0]},{n:'Port Vell',x:540,y:300,make:[0,1,2,3],mark:1},
+ {n:'Ambergate',x:820,y:130,make:[2]},{n:'Coralis',x:880,y:380,make:[3]},{n:'Duskhaven',x:650,y:510,make:[1]},{n:'Sunspire',x:300,y:520,make:[3]}];
+const LANES=[[0,1],[0,2],[1,3],[1,4],[2,3],[2,7],[3,4],[3,6],[3,5],[4,5],[5,6],[6,7]];
+const COLORS=['#a3261b','#1f3f73','#2f6b3a','#c08a1e','#5e3a78','#1f6f6b'];
+const HOLD=5,WH_COST=5,WH_UP=6,RENT=[0,2,4],PV_MARK=1;
+const gi=(g,s=22)=>`<svg viewBox="0 0 20 20" width="${s}" height="${s}" style="display:inline-block;width:${s}px;height:${s}px" aria-label="${GOODS[g].n}"><use href="#g${g}" width="20" height="20"/></svg>`;
+const rnd=n=>Math.floor(Math.random()*n),d6=()=>1+rnd(6),shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=s=>document.querySelector(s);
+
+/* board graph: ports are nodes 0..7, sea spaces follow */
+const NODES=PORTS.map((p,i)=>({id:i,port:i,x:p.x,y:p.y,adj:[]}));
+LANES.forEach(([a,b])=>{const A=PORTS[a],B=PORTS[b],d=Math.hypot(A.x-B.x,A.y-B.y),k=Math.max(2,Math.round(d/90));let prev=a;
+  for(let i=0;i<k;i++){const t=.17+.66*(i+1)/(k+1),id=NODES.length;NODES.push({id,port:-1,x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t,adj:[],q:i%2===0});NODES[prev].adj.push(id);NODES[id].adj.push(prev);prev=id}
+  NODES[prev].adj.push(b);NODES[b].adj.push(prev)});
+// shortest port-to-port hops (through lanes) for contract rewards
+const PH=PORTS.map((_,a)=>{const D=PORTS.map(()=>99);D[a]=0;const q=[a];while(q.length){const x=q.shift();LANES.forEach(([u,v])=>{const y=u===x?v:v===x?u:-1;if(y>=0&&D[y]>D[x]+1){D[y]=D[x]+1;q.push(y)}})}return D});
+const makers=g=>PORTS.map((p,i)=>i).filter(i=>PORTS[i].make.includes(g));
+const costAt=(port,g)=>GOODS[g].c+(PORTS[port].mark&&PORTS[port].make.length>1?PV_MARK:0);
+// reachable nodes within n steps; entering a port ends the move
+function reach(from,n){const best=new Map([[from,{d:0,path:[from]}]]),q=[from];
+  while(q.length){const x=q.shift(),cur=best.get(x);if(cur.d>=n)continue;if(x!==from&&NODES[x].port>=0)continue;
+    NODES[x].adj.forEach(y=>{if(!best.has(y)){best.set(y,{d:cur.d+1,path:[...cur.path,y]});q.push(y)}})}
+  best.delete(from);return best}
+// steps between nodes ignoring the port stop rule (for the bots)
+const DIST=NODES.map((_,a)=>{const D=NODES.map(()=>999);D[a]=0;const q=[a];while(q.length){const x=q.shift();NODES[x].adj.forEach(y=>{if(D[y]>D[x]+1){D[y]=D[x]+1;q.push(y)}})}return D});
+
+/* sea cards */
+const DECK=[
+ ['wind',3,'🌬️','Fair winds','Sail again, up to your sail die.'],
+ ['storm',3,'⛈️','Storm','If your work die is 4 or more you ride it out. Otherwise lose a crate.'],
+ ['pirate',3,'🏴‍☠️','Pirates!','Pay them 3 gold, or fight: on a work die of 4 or more you win 3 gold, otherwise they take a crate and 1 gold.'],
+ ['bottle',2,'🍾','Message in a bottle','A grateful letter and 2 gold.'],
+ ['treasure',2,'🗝️','Treasure map','Roll a die and take that much gold.'],
+ ['flot',2,'📦','Floating cargo','Haul aboard one free crate of any good.'],
+ ['calm',2,'😶','Becalmed','Your next sail die counts as 1.'],
+ ['pass',2,'📜','Harbour pass','Keep this. It pays your next harbour fee.'],
+ ['smug',2,'🦜','Smugglers','Buy up to 2 crates of any good for 2 gold each.'],
+ ['chart',2,'🧭','Sea chart','Next turn roll three dice and keep the two you like.'],
+ ['press',1,'⚖️','Royal tax','The richest other captain pays you 2 gold.'],
+ ['aid',1,'🤝','Guild aid','The captain with the least gold (maybe you) gets 3 gold.']];
+const newDeck=()=>shuffle(DECK.flatMap(([k,n])=>Array(n).fill(k)));
+const CARD=Object.fromEntries(DECK.map(([k,n,art,t,d])=>[k,{art,t,d}]));
+
+/* ================= state ================= */
+let S=null,MOVING=false,SND=(()=>{try{return localStorage.getItem('mtv-snd')!=='0'}catch(e){return true}})();
+const save=()=>{try{if(!BOTS)localStorage.setItem('mt-voyage',JSON.stringify(S))}catch(e){}};
+const BOTS=new URLSearchParams(location.search).has('bots');
+function newContract(port,avoid){let g,tries=0;
+  do{g=rnd(4);tries++}while((PORTS[port].make.includes(g)||(avoid&&avoid.includes(g)))&&tries<40);
+  const hops=Math.min(...makers(g).filter(m=>m!==port).map(m=>PH[m][port])),qty=2+rnd(2);
+  return {g,qty,pay:qty*GOODS[g].c+qty*(1+hops)}}
+function startGame(names,target){const ports=shuffle(PORTS.map((p,i)=>i).filter(i=>!PORTS[i].mark));
+  S={phase:'play',target,round:1,turn:0,stage:'roll',dice:null,sail:null,work:0,log:[],deck:newDeck(),wh:{},card:null,
+    players:names.map((n,i)=>({name:n,color:COLORS[i],gold:6,hold:[],at:ports[i%ports.length],pass:0,calm:0,chart:0,dl:0})),
+    contracts:PORTS.map((p,i)=>{const a=newContract(i);return [a,newContract(i,[a.g])]}),endRound:0};
+  note(`Round 1. ${S.players[0].name} sails first.`);save();render()}
+const cur=()=>S.players[S.turn];
+const note=t=>{S.log.unshift(t);S.log=S.log.slice(0,40)};
+const port=()=>NODES[cur().at].port;
+
+/* ================= turn actions ================= */
+function roll(){const p=cur();if(S.stage!=='roll')return;
+  let ds=[d6(),d6()];if(p.chart){ds=[d6(),d6(),d6()].sort((a,b)=>b-a).slice(0,2);p.chart=0;note(`${p.name} reads the sea chart and keeps ${ds[0]} and ${ds[1]}.`)}
+  S.dice=ds;S.sail=null;S.stage='pick';sfx('dice');render(true);
+  if(p.calm){p.calm=0;S.dice=ds;S.sail=-1;S.work=Math.max(...ds);S.calmTurn=1;S.stage='move';note(`${p.name} is becalmed: sail 1, work ${S.work}.`);render()}}
+function pickDie(i){if(S.stage!=='pick'&&!(S.stage==='move'&&S.sail!=null&&S.sail>=0&&!S.calmTurn))return;S.sail=i;S.work=S.dice[1-i];S.stage='move';sfx('tick');render()}
+const sailN=()=>S.calmTurn?1:S.dice[S.sail];
+const againN=()=>S.sail>=0?S.dice[S.sail]:1;
+function moveTo(id,again){const p=cur(),r=reach(p.at,again?again:sailN()).get(id);if(!r||MOVING)return;
+  MOVING=true;S.stage='sailing';const path=r.path.slice(1);animateShip(S.turn,path,()=>{MOVING=false;p.at=id;sfx('wave');land()})}
+function stay(){const p=cur();if(NODES[p.at].port<0)return;note(`${p.name} stays in ${PORTS[NODES[p.at].port].n}.`);land(true)}
+function land(stayed){const p=cur(),n=NODES[p.at];S.calmTurn=0;
+  if(n.port>=0){const w=S.wh[n.port];if(!stayed&&w&&w.o!==S.turn){const fee=RENT[w.l],o=S.players[w.o];
+      if(p.pass){p.pass--;note(`${p.name} shows a harbour pass at ${o.name}'s warehouse.`)}else{const pay=Math.min(fee,p.gold);p.gold-=pay;o.gold+=pay;note(`${p.name} pays ${o.name} ${pay} gold harbour fee in ${PORTS[n.port].n}.`);sfx('horn')}}
+    if(!stayed)note(`${p.name} docks at ${PORTS[n.port].n}.`);S.stage='port';S.loads=0}
+  else{S.stage='sea';S.raided=0;if(n.q){draw();return}note(`${p.name} drops anchor at sea.`)}
+  save();render()}
+function draw(){if(!S.deck.length)S.deck=newDeck();const k=S.deck.pop();S.card={k,done:0};sfx('card');save();render()}
+function loseCrate(p,why){if(!p.hold.length)return false;const g=p.hold.splice(rnd(p.hold.length),1)[0];note(`${p.name} loses a crate of ${GOODS[g].n.toLowerCase()}${why?' '+why:''}.`);return true}
+function resolveCard(opt){const p=cur(),c=S.card;if(!c)return;const k=c.k,W=S.work;let msg='';
+  if(k==='wind'){S.card=null;note(`${p.name} catches a fair wind.`);S.stage='again';save();return render()}
+  if(k==='storm'){if(W>=4)msg=`${p.name} rides out the storm.`;else{if(!loseCrate(p,'to the storm'))msg=`${p.name}'s empty hold survives the storm.`}}
+  if(k==='pirate'){if(opt==='pay'){const x=Math.min(3,p.gold);p.gold-=x;msg=`${p.name} pays the pirates ${x} gold.`}
+    else if(W>=4){p.gold+=3;msg=`${p.name} fights off the pirates and takes 3 gold!`;sfx('coin')}else{loseCrate(p,'to pirates');if(p.gold>0)p.gold--;msg=`The pirates win this one.`}}
+  if(k==='bottle'){p.gold+=2;msg=`${p.name} finds 2 gold in a bottle.`;sfx('coin')}
+  if(k==='treasure'){const r=d6();p.gold+=r;msg=`${p.name} digs up ${r} gold.`;sfx('coin')}
+  if(k==='flot'){if(opt!=null&&p.hold.length<HOLD){p.hold.push(+opt);msg=`${p.name} hauls aboard a crate of ${GOODS[+opt].n.toLowerCase()}.`}else msg=`${p.name}'s hold is full; the cargo drifts away.`}
+  if(k==='calm'){p.calm=1;msg=`${p.name} will be becalmed next turn.`}
+  if(k==='pass'){p.pass++;msg=`${p.name} pockets a harbour pass.`}
+  if(k==='smug'){if(Array.isArray(opt)){opt.forEach(g=>{if(p.hold.length<HOLD&&p.gold>=2){p.hold.push(g);p.gold-=2}});msg=`${p.name} deals with smugglers (${opt.length} crate${opt.length===1?'':'s'}).`}else msg=`${p.name} waves the smugglers off.`}
+  if(k==='chart'){p.chart=1;msg=`${p.name} studies a sea chart.`}
+  if(k==='press'){const others=S.players.filter(q=>q!==p);const r=others.sort((a,b)=>b.gold-a.gold)[0];if(r){const x=Math.min(2,r.gold);r.gold-=x;p.gold+=x;msg=`${r.name} pays ${p.name} ${x} gold in royal tax.`}}
+  if(k==='aid'){const poor=[...S.players].sort((a,b)=>a.gold-b.gold)[0];poor.gold+=3;msg=`Guild aid: ${poor.name} gets 3 gold.`;sfx('coin')}
+  if(msg)note(msg);S.card=null;save();render()}
+function raid(i){const p=cur(),q=S.players[i];if(S.stage!=='sea'||S.raided||q.at!==p.at)return;S.raided=1;
+  if(S.work>=4){if(q.hold.length&&p.hold.length<HOLD){const g=q.hold.splice(rnd(q.hold.length),1)[0];p.hold.push(g);note(`${p.name} raids ${q.name} and takes a crate of ${GOODS[g].n.toLowerCase()}!`)}else{const x=Math.min(2,q.gold);q.gold-=x;p.gold+=x;note(`${p.name} raids ${q.name} for ${x} gold!`)}sfx('coin')}
+  else{const x=Math.min(1,p.gold);p.gold-=x;q.gold+=x;note(`${q.name} beats off ${p.name}'s raid and takes ${x} gold.`)}save();render()}
+function deliver(ci){const p=cur(),pi=port(),c=S.contracts[pi][ci];if(S.stage!=='port'||!c)return;
+  const have=p.hold.filter(g=>g===c.g).length;if(have<c.qty)return;
+  for(let k=0;k<c.qty;k++)p.hold.splice(p.hold.indexOf(c.g),1);p.gold+=c.pay;p.dl++;
+  note(`${p.name} delivers ${c.qty} ${GOODS[c.g].n.toLowerCase()} to ${PORTS[pi].n} for ${c.pay} gold.`);
+  const other=S.contracts[pi][1-ci];S.contracts[pi][ci]=newContract(pi,other?[other.g]:null);sfx('coin');save();render()}
+function load(g){const p=cur(),pi=port();if(S.stage!=='port'||!PORTS[pi].make.includes(g)||S.loads>=S.work||p.hold.length>=HOLD||p.gold<costAt(pi,g))return;
+  p.gold-=costAt(pi,g);p.hold.push(g);S.loads++;sfx('buy');save();render()}
+function sellOff(g){const p=cur();if(S.stage!=='port')return;const i=p.hold.indexOf(g);if(i<0)return;p.hold.splice(i,1);p.gold+=1;note(`${p.name} sells off a crate of ${GOODS[g].n.toLowerCase()} for 1 gold.`);save();render()}
+function build(){const p=cur(),pi=port(),w=S.wh[pi];if(S.stage!=='port')return;
+  if(!w&&p.gold>=WH_COST){p.gold-=WH_COST;S.wh[pi]={o:S.turn,l:1};note(`${p.name} builds a warehouse in ${PORTS[pi].n}. Rivals docking here pay ${RENT[1]} gold.`);sfx('horn')}
+  else if(w&&w.o===S.turn&&w.l===1&&p.gold>=WH_UP){p.gold-=WH_UP;w.l=2;note(`${p.name} expands the ${PORTS[pi].n} warehouse. Fee is now ${RENT[2]} gold.`);sfx('horn')}
+  save();render()}
+function endTurn(){if(S.card||MOVING)return;const p=cur();
+  if(NODES[p.at].port>=0&&!p.hold.length&&p.gold<2){p.gold+=2;note(`${p.name} works the docks for 2 gold.`)}
+  if(p.gold>=S.target&&!S.endRound){S.endRound=S.round;note(`${p.name} has ${p.gold} gold! The season ends after this round.`)}
+  S.turn++;if(S.turn>=S.players.length){S.turn=0;if(S.endRound){return finish()}S.round++;note(`Round ${S.round}.`)}
+  S.stage='roll';S.dice=null;S.sail=null;S.work=0;save();render();if(BOTS)setTimeout(bot,0)}
+function finish(){S.phase='over';const w=[...S.players].sort((a,b)=>b.gold-a.gold||whOf(b)-whOf(a));note(`${w[0].name} wins with ${w[0].gold} gold!`);sfx('win');save();render()}
+const whOf=p=>Object.values(S.wh).filter(w=>S.players[w.o]===p).length;
+
+/* ================= drawing ================= */
+const SHIP=c=>`<path d="M-21 0Q-19 9 -10 10L13 10Q21 8 23 -3L15 1Z" fill="#5a3418" stroke="#2b1a0e" stroke-width="1.2"/><path d="M-18 4H19" stroke="${c}" stroke-width="2.6"/><path d="M-8 1V-26M4 1V-31M15 0V-18" stroke="#2b1a0e" stroke-width="1.6"/><path d="M-15 -24Q-8 -20 -1 -24L-1 -8Q-8 -5 -15 -8Z M-2 -29Q4 -25 11 -29L11 -10Q4 -7 -2 -10Z M10 -16Q15 -13 20 -16L20 -6Q15 -4 10 -6Z" fill="#f1e4c4" stroke="#2b1a0e" stroke-width=".9"/><path d="M4 -31L17 -28L4 -25Z" fill="${c}" stroke="#2b1a0e" stroke-width=".6"/>`;
+function shipPos(i,id){const n=NODES[id],here=S.players.map((q,j)=>j).filter(j=>S.players[j].at===id),k=here.indexOf(i),m=here.length;
+  if(n.port>=0){const a=k*1.1-1.6;return[n.x+Math.cos(a)*78,n.y-24+Math.sin(a)*22]}return[n.x+(k-(m-1)/2)*22,n.y-10-(k%2)*6]}
+function mapSVG(){const p=S.phase==='play'?cur():null;
+  const can=p&&(S.stage==='move'||S.stage==='again')&&S.sail!=null&&!MOVING?reach(p.at,S.stage==='again'?againN():sailN()):new Map();
+  const lanes=LANES.map(([a,b])=>`<line x1="${PORTS[a].x}" y1="${PORTS[a].y}" x2="${PORTS[b].x}" y2="${PORTS[b].y}" stroke="#3b2412" stroke-width="2" stroke-dasharray="2 9" stroke-linecap="round" opacity=".45"/>`).join('');
+  const sea=NODES.filter(n=>n.port<0).map(n=>`<g class="node${can.has(n.id)?' can':''}" data-n="${n.id}" ${can.has(n.id)?'role="button" tabindex="0" aria-label="Sail here"':''}><circle class="hl" cx="${n.x}" cy="${n.y}" r="19" fill="${n.q?'#f4e3b6':'#e7d7ae'}" stroke="#3b2412" stroke-width="1.4"/>${n.q?`<text x="${n.x}" y="${n.y+7}" text-anchor="middle" font-size="20" font-weight="700" fill="#8f1d16" font-family="IM Fell English,serif">?</text>`:''}</g>`).join('');
+  const ports=PORTS.map((P,i)=>{const w=S.wh[i],c=S.contracts[i],cn=can.has(i);
+    return `<g class="node${cn?' can':''}" data-n="${i}" ${cn?'role="button" tabindex="0" aria-label="Sail to '+P.n+'"':''}>
+      <ellipse class="hl" cx="${P.x}" cy="${P.y}" rx="70" ry="40" fill="none" stroke="transparent"/>
+      <ellipse cx="${P.x}" cy="${P.y}" rx="60" ry="32" fill="#d9bd80" stroke="#3b2412" stroke-width="2"/>
+      <text x="${P.x}" y="${P.y-2}" text-anchor="middle" font-size="19" fill="#2b1a0e" font-family="IM Fell English,serif">${P.n}</text>
+      <g transform="translate(${P.x-(P.make.length*13)} ${P.y+4})">${P.make.map((g,k)=>`<use href="#g${g}" x="${k*26}" y="0" width="24" height="24"/>`).join('')}</g>
+      ${w?`<g transform="translate(${P.x+44} ${P.y-44})"><rect x="-13" y="-6" width="26" height="20" fill="${S.players[w.o].color}" stroke="#2b1a0e" stroke-width="1.2"/><path d="M-16 -6L0 -18L16 -6Z" fill="${S.players[w.o].color}" stroke="#2b1a0e" stroke-width="1.2"/>${w.l>1?'<text x="0" y="10" text-anchor="middle" font-size="12" fill="#fff" font-weight="700">II</text>':''}</g>`:''}
+      <g transform="translate(${P.x-56} ${P.y+40})">${c.map((k,j)=>`<g transform="translate(${j*58} 0)"><title>Order: ${k.qty} ${GOODS[k.g].n.toLowerCase()} pays ${k.pay} gold</title><rect width="54" height="26" rx="5" fill="#f7ecd0" stroke="#3b2412"/><use href="#g${k.g}" x="1" y="3" width="20" height="20"/><text x="19" y="18" font-size="13" font-weight="700" fill="#2b1a0e">${k.qty}</text><circle cx="35" cy="13" r="5.5" fill="#d4a72c" stroke="#6b4a10"/><text x="42" y="18" font-size="14" font-weight="700" fill="#2b1a0e">${k.pay}</text></g>`).join('')}</g></g>`}).join('');
+  const ships=S.players.map((q,i)=>{const [x,y]=shipPos(i,q.at);return `<g class="ship" data-ship="${i}" style="transform:translate(${x}px,${y}px)">${S.phase==='play'&&i===S.turn?'<ellipse cx="0" cy="-8" rx="30" ry="26" fill="none" stroke="#8f1d16" stroke-width="2.5" stroke-dasharray="4 4"/>':''}${SHIP(q.color)}</g>`}).join('');
+  return `<svg id="map" viewBox="0 0 1000 600" aria-label="Sea chart"><rect width="1000" height="600" fill="#cfdcd2"/><rect width="1000" height="600" fill="#e6d2a4" opacity=".55"/>${lanes}${sea}${ports}${ships}</svg>`}
+function dieHTML(v,i,cls,label){const pip={1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]}[v]||[];
+  return `<button class="die ${cls}" data-die="${i}" aria-label="Die showing ${v}${label?', '+label:''}">${Array.from({length:9},(_,k)=>pip.includes(k+1)?`<i style="grid-area:${Math.floor(k/3)+1}/${k%3+1}"></i>`:'').join('')}${label?`<span class="lab">${label}</span>`:''}</button>`}
+function sidePanel(){const p=cur(),pi=port();let body='';
+  const dice=S.dice?`<div class="dice">${S.dice.map((v,i)=>dieHTML(v,i,(S.sail===i||(S.sail===-1&&false))?'sail':'',S.sail==null?'':S.sail===i?'⛵ sail':'⚒ work')).join('')}</div><div style="height:18px"></div>`:'';
+  if(S.stage==='roll')body=`<p class="step">Roll the dice.</p>${p.chart?'<p class="tag">Sea chart: you roll three and keep two.</p>':''}${p.calm?'<p class="tag">Becalmed: you sail only 1 this turn.</p>':''}<div class="row" style="justify-content:center;margin-top:10px"><button class="go" id="roll" style="min-width:200px">🎲 Roll</button></div>`;
+  else if(S.stage==='pick')body=`${dice}<p class="step">Tap the die you sail with.</p><p class="tag">The other die is your work: how many crates you can load in port, and your strength against storms, pirates and raids.</p>`;
+  else if(S.stage==='move'||S.stage==='again')body=`${dice}<p class="step">${S.stage==='again'?'Fair winds! Sail again.':'Pick a glowing space on the map.'}</p><p class="tag">Sail up to ${S.stage==='again'?againN():sailN()}. Docking at a port ends your move. <b>?</b> spaces draw a sea card.</p><div class="row">${S.stage==='move'&&!S.calmTurn?'<button class="ghost" id="swap">Swap dice</button>':''}${NODES[p.at].port>=0&&S.stage==='move'?'<button class="ghost" id="stay">Stay in port</button>':''}${S.stage==='again'?'<button class="ghost" id="endnow">Stay here</button>':''}</div>`;
+  else if(S.stage==='sailing')body=`${dice}<p class="step">Sailing…</p>`;
+  else if(S.stage==='sea'){const here=S.players.map((q,i)=>i).filter(i=>i!==S.turn&&S.players[i].at===p.at);
+    body=`${dice}<p class="step">At sea.</p>${here.length&&!S.raided?`<p class="tag">A rival is right here. Raid them: with a work die of 4 or more you take a crate (or 2 gold); fail and they take 1 gold.</p><div class="row">${here.map(i=>`<button data-raid="${i}">⚔ Raid ${esc(S.players[i].name)}</button>`).join('')}</div>`:''}<div class="row" style="margin-top:12px"><button class="go" id="end" style="flex:1">End turn</button></div>`}
+  else if(S.stage==='port'){const P=PORTS[pi],w=S.wh[pi],left=S.work-S.loads;
+    const ctr=S.contracts[pi].map((c,ci)=>{const have=p.hold.filter(g=>g===c.g).length,ok=have>=c.qty;return `<div class="ctr${ok?' ok':''}"><div class="gl">${Array.from({length:c.qty},()=>gi(c.g,26)).join('')}</div><b><span class="coin"></span> ${c.pay}</b><button ${ok?'class="go"':''} data-del="${ci}" ${ok?'':'disabled'}>${ok?'Deliver':`need ${c.qty}`}</button></div>`}).join('');
+    const loads=P.make.map(g=>`<button data-load="${g}" ${left<=0||p.hold.length>=HOLD||p.gold<costAt(pi,g)?'disabled':''}>${gi(g)} ${costAt(pi,g)} <span class="coin"></span></button>`).join('');
+    const bld=!w?`<button data-build ${p.gold<WH_COST?'disabled':''}>🏠 Build warehouse · ${WH_COST} <span class="coin"></span></button>`:w.o===S.turn&&w.l===1?`<button data-build ${p.gold<WH_UP?'disabled':''}>🏠 Expand warehouse · ${WH_UP} <span class="coin"></span></button>`:'';
+    body=`${dice}<p class="step">In ${P.n}</p>
+    <h3 style="margin-top:10px">Orders here</h3><div class="ctrs">${ctr}</div>
+    <h3 style="margin-top:14px">Load cargo <span class="tag">(${left} of ${S.work} work left)</span></h3><div class="goods">${loads}</div>
+    ${bld?`<div class="row" style="margin-top:12px">${bld}</div><p class="tag" style="margin:4px 0 0">Rivals who dock here pay you ${w?RENT[2]:RENT[1]} gold.</p>`:''}
+    ${p.hold.length?`<details style="margin-top:10px"><summary class="tag">Sell off a crate for 1 gold</summary><div class="row" style="margin-top:6px">${[...new Set(p.hold)].map(g=>`<button class="ghost" data-sell="${g}">${gi(g)} 1 <span class="coin"></span></button>`).join('')}</div></details>`:''}
+    <div class="row" style="margin-top:14px"><button class="go" id="end" style="flex:1">End turn</button></div>`}
+  return `<div class="card"><div class="who"><span class="dot" style="background:${p.color}"></span><h2>${esc(p.name)}</h2><span class="gold" style="margin-left:auto"><span class="coin"></span>${p.gold}</span></div>
+   <div class="hold" style="margin-top:6px">${Array.from({length:HOLD},(_,k)=>p.hold[k]!=null?`<span class="slot full">${gi(p.hold[k])}</span>`:'<span class="slot"></span>').join('')}${p.pass?`<span class="tag">📜×${p.pass}</span>`:''}</div>${body}</div>
+   <div class="card"><h3>Ship's log</h3><ul class="log" style="margin-top:6px">${S.log.slice(0,12).map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`}
+function caps(){return `<div class="caps">${S.players.map((q,i)=>`<div class="cap${S.phase==='play'&&i===S.turn?' now':''}"><div class="top"><span class="row" style="gap:6px"><span class="dot" style="background:${q.color}"></span><b>${esc(q.name)}</b></span><span class="gold" style="font-size:19px"><span class="coin"></span>${q.gold}</span></div>
+  <div class="bar" title="${q.gold} of ${S.target} gold"><i style="width:${Math.min(100,100*q.gold/S.target)}%"></i></div>
+  <div class="hold">${q.hold.map(g=>gi(g,20)).join('')||'<span class="tag">empty hold</span>'}${whOf(q)?`<span class="tag" style="margin-left:auto">🏠×${whOf(q)}</span>`:''}</div></div>`).join('')}</div>`}
+function cardModal(){const c=S.card;if(!c)return '';const C=CARD[c.k],p=cur(),W=S.work;let btn='';
+  if(c.k==='pirate')btn=`<button data-opt="pay">Pay 3 gold</button><button class="go" data-opt="fight">⚔ Fight (work ${W})</button>`;
+  else if(c.k==='flot')btn=p.hold.length<HOLD?[0,1,2,3].map(g=>`<button data-opt="${g}">${gi(g)} ${GOODS[g].n}</button>`).join(''):`<button class="go" data-opt="x">OK</button>`;
+  else if(c.k==='smug'){const pick=S.smug||[];btn=`<div style="width:100%" class="tag">Pick up to 2 (2 gold each): ${pick.map(g=>gi(g,20)).join('')||'none yet'}</div>${[0,1,2,3].map(g=>`<button data-smug="${g}" ${pick.length>=2||p.gold<2*(pick.length+1)||p.hold.length+pick.length>=HOLD?'disabled':''}>${gi(g)}</button>`).join('')}<button class="go" data-opt="smugdone">Done</button>`}
+  else if(c.k==='storm')btn=`<button class="go" data-opt="x">${W>=4?'Ride it out (work '+W+')':'Brace (work '+W+')'}</button>`;
+  else btn=`<button class="go" data-opt="x">OK</button>`;
+  return `<div class="modal" role="dialog" aria-modal="true" aria-label="${C.t}"><div class="scard"><div class="art">${C.art}</div><h2>${C.t}</h2><p>${C.d}</p><div class="row">${btn}</div></div></div>`}
+function setupView(){const names=(()=>{try{return JSON.parse(localStorage.getItem('mtv-names'))}catch(e){return null}})()||['Captain 1','Captain 2','Captain 3','Captain 4'];
+  return `<div class="setup"><div class="card"><h2>Set sail</h2><p class="tag">2 to 6 captains around one screen. Take turns rolling, sailing and delivering orders.</p>
+  <div id="names" style="display:grid;gap:8px;margin-top:10px">${names.map((n,i)=>`<div class="pl"><span class="dot" style="background:${COLORS[i]}"></span><input value="${esc(n)}" data-nm="${i}" aria-label="Captain ${i+1} name"><button class="ghost" data-rm="${i}" aria-label="Remove" ${names.length<=2?'disabled':''}>✕</button></div>`).join('')}</div>
+  <div class="row" style="margin-top:8px"><button class="ghost" id="add" ${names.length>=6?'disabled':''}>+ Add captain</button></div>
+  <label class="tag" style="display:block;margin-top:12px">Gold to win<select id="tgt"><option value="20">20 · short (about 20 min)</option><option value="30" selected>30 · standard</option><option value="40">40 · long</option></select></label>
+  <button class="go" id="start" style="width:100%;margin-top:14px">Start the voyage</button></div>
+  <div class="card help"><h3>How to play</h3><ul style="padding-left:18px;margin:8px 0 0">
+  <li>🎲 Roll two dice. Pick one to <b>sail</b> with; the other is your <b>work</b> die.</li>
+  <li>⛵ Sail up to your sail die. Docking at a port ends your move. Landing on <b>?</b> draws a sea card: storms, pirates, treasure, fair winds.</li>
+  <li>📦 In port, load up to your work die in crates of the goods that port makes. Deliver crates to fill a port's order cards for gold.</li>
+  <li>🏠 Build warehouses. Rivals who dock there pay you a fee.</li>
+  <li>⚔ Stop on a rival's space at sea to raid them.</li>
+  <li>🏆 First to the target gold ends the season at the end of that round. Most gold wins.</li></ul></div></div>`}
+function overView(){const w=[...S.players].sort((a,b)=>b.gold-a.gold||whOf(b)-whOf(a));
+  return `<div class="card" style="text-align:center"><div style="font-size:54px">🏆</div><h2>${esc(w[0].name)} wins!</h2><p>${w.map((q,i)=>`${i+1}. ${esc(q.name)}: ${q.gold} gold, ${q.dl} deliveries, ${whOf(q)} warehouse${whOf(q)===1?'':'s'}`).join('<br>')}</p><button class="go" id="again">New voyage</button></div>`}
+function render(rolling){const app=$('#app');$('#quit').hidden=!S||S.phase==='setup';
+  if(!S||S.phase==='setup'){$('#sub').textContent='Roll, sail, deliver. The board-game mode.';app.innerHTML=setupView();return}
+  $('#sub').textContent=S.phase==='over'?'Season over':`Round ${S.round} · first to ${S.target} gold${S.endRound?' · last round!':''}`;
+  app.innerHTML=`<main><div><div class="mapwrap">${mapSVG()}</div>${caps()}</div><div class="side">${S.phase==='over'?overView():sidePanel()}</div></main>${S.phase==='play'?cardModal():''}`;
+  if(rolling)document.querySelectorAll('.die').forEach(d=>d.classList.add('rolling'));
+  const m=document.querySelector('.modal button.go,.modal button');if(m&&!BOTS)m.focus()}
+function animateShip(i,path,done){const el=document.querySelector(`[data-ship="${i}"]`);if(!el||BOTS||matchMedia('(prefers-reduced-motion: reduce)').matches)return done();
+  const p=S.players[i],from=p.at,last=path[path.length-1];p.at=last;const fin=shipPos(i,last);p.at=from;
+  const pts=path.slice(0,-1).map(id=>[NODES[id].x,NODES[id].y-10]).concat([fin]);
+  const a=el.animate([{transform:el.style.transform},...pts.map(([x,y])=>({transform:`translate(${x}px,${y}px)`}))],{duration:260*pts.length,easing:'ease-in-out',fill:'forwards'});a.onfinish=()=>done()}
+
+/* ================= sound ================= */
+let AC=null;function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}return AC}
+function tone(f,d,t=0,type='sine',v=.15){const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain(),s=a.currentTime+t;o.type=type;o.frequency.setValueAtTime(f,s);g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g).connect(a.destination);o.start(s);o.stop(s+d)}
+function noise(d,t=0,v=.2,f=800){const a=ac();if(!a)return;const b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=(Math.random()*2-1)*(1-i/c.length);const s=a.createBufferSource(),fl=a.createBiquadFilter(),g=a.createGain();fl.type='bandpass';fl.frequency.value=f;g.gain.value=v;s.buffer=b;s.connect(fl).connect(g).connect(a.destination);s.start(a.currentTime+t)}
+function sfx(k){if(!SND||BOTS)return;
+  if(k==='dice')[0,.07,.15,.24,.33].forEach((t,i)=>noise(.05,t,.35,1800+i*300));
+  if(k==='coin'){tone(1320,.12,0,'triangle',.12);tone(1760,.18,.07,'triangle',.1)}
+  if(k==='buy')tone(520,.1,0,'triangle',.12);
+  if(k==='tick')tone(880,.05,0,'square',.05);
+  if(k==='card')noise(.25,0,.25,3000);
+  if(k==='wave')noise(.5,0,.12,500);
+  if(k==='horn'){tone(196,.5,0,'sawtooth',.06);tone(294,.5,.05,'sawtooth',.05)}
+  if(k==='win')[523,659,784,1047].forEach((f,i)=>tone(f,.35,i*.12,'triangle',.12))}
+
+/* ================= simple computer captain (for tests: ?bots) ================= */
+function bot(){if(!S||S.phase!=='play')return;const p=cur(),next=()=>setTimeout(bot,0);
+  if(S.stage==='roll'){roll();return next()}
+  if(S.card){const k=S.card.k;if(k==='pirate')resolveCard(S.work>=4||p.gold<3?'fight':'pay');else if(k==='flot')resolveCard(p.hold[0]??3);else if(k==='smug')resolveCard([]);else resolveCard('x');return next()}
+  // plan: one contract at a time. Need its goods? go to the cheapest reachable maker, then deliver.
+  const ok=c=>c&&S.contracts[c.port].some(x=>x.g===c.g&&x.qty===c.qty);
+  if(!ok(p.bp)){let best=null;S.contracts.forEach((cs,i)=>cs.forEach(c=>{const have=p.hold.filter(g=>g===c.g).length,need=Math.max(0,c.qty-have);
+      makers(c.g).filter(m=>m!==i).forEach(m=>{if(need*costAt(m,c.g)>p.gold&&need>0)return;if(need+p.hold.length-have>HOLD&&need>0)return;
+        const d=(need?DIST[p.at][m]+DIST[m][i]:DIST[p.at][i])+1,v=(c.pay-need*costAt(m,c.g))/d;if(!best||v>best.v)best={v,port:i,g:c.g,qty:c.qty,m}})}));
+    p.bp=best}
+  const plan=p.bp,have=plan?p.hold.filter(g=>g===plan.g).length:0,goal=!plan?p.at:have>=plan.qty?plan.port:plan.m;
+  if(S.stage==='pick'){if(NODES[p.at].port===goal&&S.stage==='pick'){pickDie(S.dice[0]<=S.dice[1]?0:1);stay();return next()}
+    let best=null;[0,1].forEach(i=>{reach(p.at,S.dice[i]).forEach((v,id)=>{const sc=-DIST[id][goal]*10+S.dice[1-i]*(DIST[id][goal]===0?1:0);if(!best||sc>best.sc)best={sc,i,id}})});
+    pickDie(best.i);moveTo(best.id);return next()}
+  if(S.stage==='move'||S.stage==='again'){const r=reach(p.at,S.stage==='again'?againN():sailN());let best=null;r.forEach((v,id)=>{const sc=-DIST[id][goal];if(!best||sc>best.sc)best={sc,id}});
+    if(best&&(S.stage!=='again'||best.sc>-DIST[p.at][goal]))moveTo(best.id,S.stage==='again'?againN():0);else if(S.stage==='again'){S.stage=NODES[p.at].port>=0?'port':'sea';render()}else if(NODES[p.at].port>=0)stay();return next()}
+  if(S.stage==='sea'){const r=S.players.findIndex((q,i)=>i!==S.turn&&q.at===p.at);if(r>=0&&!S.raided&&S.work>=4)raid(r);endTurn();return}
+  if(S.stage==='port'){const pi=port();S.contracts[pi].forEach((c,ci)=>{if(p.hold.filter(g=>g===c.g).length>=c.qty)deliver(ci)});
+    if(plan&&pi===plan.m){while(p.hold.filter(g=>g===plan.g).length<plan.qty&&S.loads<S.work&&p.hold.length<HOLD&&p.gold>=costAt(pi,plan.g))load(plan.g)}
+    if(!ok(p.bp))p.bp=null;
+    if(!p.bp&&p.hold.length&&p.gold<4)[...p.hold].forEach(g=>{if(!S.contracts.some(cs=>cs.some(c=>c.g===g)))sellOff(g)});
+    if(!S.wh[pi]&&p.gold>=WH_COST+10)build();endTurn();return}}
+
+/* ================= input ================= */
+document.addEventListener('click',e=>{const t=e.target.closest('button,.node');if(!t)return;const d=t.dataset;
+  if(t.id==='snd'){SND=!SND;try{localStorage.setItem('mtv-snd',SND?'1':'0')}catch(x){}t.textContent=SND?'🔊':'🔇';return}
+  if(t.id==='quit'){if(S&&S.phase==='play'&&!confirmQuit())return;S=null;try{localStorage.removeItem('mt-voyage')}catch(x){}return render()}
+  if(t.id==='add'||d.rm!=null||t.id==='start'){const names=[...document.querySelectorAll('[data-nm]')].map(i=>i.value);
+    if(t.id==='add')names.push('Captain '+(names.length+1));if(d.rm!=null)names.splice(+d.rm,1);try{localStorage.setItem('mtv-names',JSON.stringify(names))}catch(x){}
+    if(t.id==='start'){const n=names.map(s=>s.trim()).filter(Boolean);if(n.length>=2)startGame(n,+$('#tgt').value)}else render();return}
+  if(!S)return;
+  if(t.id==='again'){S=null;return render()}
+  if(t.id==='roll')return roll();
+  if(d.die!=null)return pickDie(+d.die);
+  if(t.id==='swap'&&S.sail!=null){S.sail=1-S.sail;S.work=S.dice[1-S.sail];sfx('tick');return render()}
+  if(t.id==='stay')return stay();
+  if(t.id==='endnow'){S.stage=NODES[cur().at].port>=0?'port':'sea';return render()}
+  if(d.n!=null&&t.classList.contains('can'))return moveTo(+d.n,S.stage==='again'?againN():0);
+  if(d.opt!=null){if(d.opt==='smugdone'){const pick=S.smug||[];S.smug=null;return resolveCard(pick)}return resolveCard(d.opt)}
+  if(d.smug!=null){S.smug=[...(S.smug||[]),+d.smug];return render()}
+  if(d.raid!=null)return raid(+d.raid);
+  if(d.del!=null)return deliver(+d.del);
+  if(d.load!=null)return load(+d.load);
+  if(d.sell!=null)return sellOff(+d.sell);
+  if(d.build!=null)return build();
+  if(t.id==='end')return endTurn()});
+document.addEventListener('keydown',e=>{const n=e.target.closest?.('.node.can');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();n.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+// quitting a game in progress asks once, using the in-page bar rather than a browser dialog
+let QUITARM=0;function confirmQuit(){if(Date.now()-QUITARM<4000)return true;QUITARM=Date.now();const q=$('#quit');q.textContent='Tap again to quit';setTimeout(()=>{q.textContent='Quit'},4000);return false}
+
+try{S=JSON.parse(localStorage.getItem('mt-voyage'))}catch(e){S=null}
+if(S&&S.stage==='sailing')S.stage='move';
+render();
+if(BOTS)window.VOY={get S(){return S},startGame,bot};
+}
+</script></body></html>
