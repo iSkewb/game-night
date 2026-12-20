@@ -23,6 +23,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Fredoka,system
 #thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #thumbs div{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font-size:14px}
 #thumbs canvas{border-radius:6px;border:3px solid transparent;max-width:100%}
+#thumbs span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tray{display:flex;flex-direction:column;gap:8px}
 .row{display:flex;gap:6px;align-items:stretch}
 .box{background:var(--panel);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:6px}
@@ -166,6 +167,9 @@ body.two #tray{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);ga
 body.two .tcol{display:flex;flex-direction:column;gap:8px}
 body.two #thumbs{grid-template-columns:repeat(6,minmax(0,1fr))}
 .gobox .row{align-items:center}
+/* audit fixes: header notes wrap under the title instead of squeezing; phone HUD/banner/info fit */
+.box h3{flex-wrap:wrap;row-gap:0}.box h3 .sm{flex:1 0 280px}
+@media(max-width:560px){#hud{font-size:16px;gap:4px;padding:4px 14px}#hud img{width:22px;height:22px}#hud .hv{min-width:0}#hud .cap{display:block;font-size:9px;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#banner{top:16%;font-size:24px;padding:0 10px}#info{height:210px}}
 @media(max-height:800px){body.two .shop{font-size:13px;padding-bottom:4px}body.two .shop img{width:30px;height:30px;margin-top:-10px}body.two .shop::before{height:12px}body.two .box{padding:6px;gap:4px}body.two button{min-height:40px}body.two #hud{padding:3px 12px}body.two .shop .pr img{width:16px;height:16px;margin:0}}
 </style>
 </head>
@@ -1104,6 +1108,16 @@ function loop(t){
  requestAnimationFrame(loop);
 }
 addEventListener('resize',()=>{if(S&&S.phase!=='pass')render()});
+// Browsers pause requestAnimationFrame in hidden tabs. Keep the wave running in the background (timers still fire
+// about once a second there), so a host who alt-tabs doesn't freeze the round for everyone.
+let bgT=performance.now();
+setInterval(()=>{
+ const n=performance.now(),el=Math.min(60,(n-bgT)/1000);bgT=n;
+ if(!document.hidden||!S||S.phase!=='wave'||!W||W.fin)return;
+ const sp=MODE==='net'?NET_SPEED:speed,k=Math.ceil(el/.05)*sp;
+ for(let j=0;j<k&&W&&!W.fin;j++)step(.05);
+},500);
+
 if(QS.has("test"))window.GR={get S(){return S},set S(v){S=v},get W(){return W},step,render,PE,TW,buildable,get MODE(){return MODE},drawMap,get T(){return T},cx,startWave};
 
 // rejoin after a reload
