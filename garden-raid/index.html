@@ -170,7 +170,7 @@ const FORCE_LOCAL=QS.has('local'); // ?local = rooms between tabs of one browser
 
 const COL=['#e8473b','#2f7fe0','#f0b429','#a066e8','#ff6fb5','#20c0b0'];
 // BAL: balance knobs (garden-raid/sim/sim.js reads these)
-const BAL={wild:.25,sent:.1,coins:150,inc:40,steal:1,hp:25,cb:8,cap:0,rc:3}; // cb: underdog coins per carrot behind the average; cap: most carrots one wave can take (0 = no cap) // rc: coins per carrot a raid pest steals from the player you sent it at (not further down the chain). tuned with sim 2026-12-20
+const BAL={wild:.25,sent:.1,coins:150,inc:40,steal:1,hp:30,cb:8,cap:0,rc:3}; // cb: underdog coins per carrot behind the average; cap: most carrots one wave can take (0 = no cap) // rc: coins per carrot a raid pest steals from the player you sent it at (not further down the chain). tuned with sim 2026-12-20
 const ROUNDS=15,GW=8,GH=12,BUILD_SECS=60,SUM_SECS=12,NET_SPEED=2,MAXP=6;
 const WP=[[1,-.6],[1,2],[6,2],[6,5],[1,5],[1,8],[6,8],[6,11.2]];
 
@@ -278,16 +278,16 @@ function dCrow(c,x,y,s){
  ell(c,x,y+.04*s,.2*s,.12*s,'#1d1d24');circ(c,x+.2*s,y-.02*s,.09*s,'#1d1d24');poly(c,[[x+.27*s,y-.04*s],[x+.4*s,y],[x+.27*s,y+.03*s]],'#f0a020');circ(c,x+.22*s,y-.04*s,.02*s,'#fff');
 }
 const TW={
- gnome:{cost:40,rng:2.6,rate:1,dmg:5,draw:dGnome},
- spr:{cost:55,rng:1.7,rate:.7,dmg:2.2,splash:1,draw:dSpr},
- hive:{cost:50,rng:2,rate:3,dmg:1.4,draw:dHive},
- fly:{cost:70,rng:1.5,rate:.25,dmg:12,eat:30,draw:dFly},   // eats a pest whose health is at or below eat (x lvl), else bites for dmg
+ gnome:{cost:45,rng:2.6,rate:1,dmg:3.5,draw:dGnome},
+ spr:{cost:55,rng:1.7,rate:.7,dmg:1.65,splash:1,draw:dSpr},
+ hive:{cost:45,rng:2,rate:3,dmg:1.4,draw:dHive},
+ fly:{cost:50,rng:1.5,rate:.25,dmg:12,eat:30,draw:dFly},   // eats a pest whose health is at or below eat (x lvl), else bites for dmg
  comp:{cost:60,rng:0,rate:0,dmg:0,earn:15,draw:dComp},    // no attack: earns coins at the end of each round
  mouse:{cost:35,rng:.5,rate:1/3,dmg:25,trap:1,draw:dMouse}, // on the path: snaps the first pest on its tile, reloads in 3 s
  mud:{cost:30,rng:.5,rate:0,dmg:0,mud:.4,trap:1,draw:dMud},  // on the path: pests on it move at 40% speed
- scare:{cost:65,rng:1.6,rate:.2,dmg:0,scare:1.2,draw:dScare},   // every 5 s, pests in range turn and walk backward for 1.2 s
- hose:{cost:75,rng:3,rate:.8,dmg:3,pierce:1,draw:dHose},       // sprays a line: hits every pest along it
- pepper:{cost:60,rng:2,rate:.8,dmg:1,dot:2,draw:dPepper},      // sets the target burning: 2 damage a second for 3 s, ignores armor
+ scare:{cost:45,rng:1.6,rate:0.33,dmg:0,scare:1.5,draw:dScare},   // every 3 s, pests in range turn and walk backward for 1.2 s
+ hose:{cost:60,rng:3,rate:.8,dmg:3.6,pierce:1,draw:dHose},       // sprays a line: hits every pest along it
+ pepper:{cost:45,rng:2,rate:.8,dmg:1,dot:3.2,draw:dPepper},      // sets the target burning: 3.2 damage a second for 3 s, ignores armor
  salt:{cost:25,rng:.5,rate:0,dmg:0,salt:30,salt2:6,trap:1,draw:dSalt}}; // on the path: burns snails 30/s, everything else 6/s
 // Level 3 is a choice between two specializations (t.sp = 'a' or 'b'); f changes the stats from tstat()
 const SP={
@@ -433,13 +433,13 @@ function step(dt){
    const inR=m.cr.filter(c=>!c.under&&c.hp>0&&(D.trap?!PE[c.k].fly&&Math.floor(c.x)===t.c&&Math.floor(c.y)===t.r:Math.hypot(c.x-tx,c.y-ty)<=st.rng));if(!inR.length)return;
    W.cd[i][ti]=1/st.rate;
    const first=inR.reduce((a,b)=>b.d>a.d?b:a);
-   if(D.scare){inR.forEach(c=>c.scare=st.scare);m.fx.push({ty:'scare',x:tx,y:ty,r:st.rng,t:.5,m:.5})}
+   if(D.scare){inR.forEach(c=>{if(!c.sc||c.scare<-2.5){c.scare=st.scare;c.sc=1}});m.fx.push({ty:'scare',x:tx,y:ty,r:st.rng,t:.5,m:.5})}
    else if(D.splash){inR.forEach(c=>{hit(c,st.dmg,st.ap);c.slow=st.slowT;c.slowF=st.slowF});m.fx.push({ty:'ring',x:tx,y:ty,r:st.rng,t:.35,m:.35})}
    else if(D.eat){const g=inR.find(c=>c.hp<=st.eat)||first;if(g.hp<=st.eat)g.hp=0;else hit(g,st.dmg,st.ap);m.fx.push({ty:'chomp',x:g.x,y:g.y,t:.4,m:.4})}
    else if(D.pierce){const dx=first.x-tx,dy=first.y-ty,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
     m.cr.forEach(c=>{if(c.under||c.hp<=0)return;const px=c.x-tx,py=c.y-ty,a=px*ux+py*uy;if(a>=0&&a<=st.rng&&Math.abs(px*uy-py*ux)<.45)hit(c,st.dmg,st.ap)});
     m.fx.push({ty:'hose',x:tx,y:ty,x2:tx+ux*st.rng,y2:ty+uy*st.rng,t:.25,m:.25})}
-   else inR.sort((a,b)=>b.d-a.d).slice(0,st.multi).forEach(g=>{hit(g,st.dmg,st.ap);if(st.dot){const was=g.burn>0;g.burn=3;g.bdps=was?Math.max(g.bdps,st.dot):st.dot}
+   else inR.sort((a,b)=>(st.dot?(a.burn>0)-(b.burn>0):0)||b.d-a.d).slice(0,st.multi).forEach(g=>{hit(g,st.dmg,st.ap);if(st.dot){const was=g.burn>0;g.burn=3;g.bdps=was?Math.max(g.bdps,st.dot):st.dot}
     m.fx.push({ty:D.trap?'snap':D.dot?'pepper':t.t,x:tx,y:ty,x2:g.x,y2:g.y,t:D.trap?.4:.18,m:D.trap?.4:.18})});
   });
   for(const cr of m.cr.filter(c=>c.hp<=0)){W.d[i].coins+=PE[cr.k].bty;m.fx.push({ty:'puff',x:cr.x,y:cr.y,t:.45,m:.45,k:cr.k});onEv('kill',i)}
@@ -642,7 +642,7 @@ function roster(){
 const NM={gnome:['Gnome','Slingshot gnome. Long range, hits one pest at a time.'],spr:['Sprinkler','Soaks every pest in range and slows them for a moment.'],hive:['Beehive','Fast stings at close range. Good against swarms.'],
  fly:['Flytrap','Swallows a weakened pest whole, then needs 4 s to digest. Bites harder pests instead.'],comp:['Compost Heap','Doesn\'t fight. Earns you coins at the end of every round.'],
  mouse:['Mousetrap','Trap: goes on the path. Snaps hard on the first pest that steps on it, then reloads.'],mud:['Mud Puddle','Trap: goes on the path. Every pest crossing it slows way down.'],
- scare:['Scarecrow','Every 5 s, pests near it panic and walk backward for a moment.'],hose:['Garden Hose','Sprays a long line that hits every pest along it.'],
+ scare:['Scarecrow','Every 3 s, pests near it panic and walk backward for a moment (each pest at most once every 4 s).'],hose:['Garden Hose','Sprays a long line that hits every pest along it.'],
  pepper:['Pepper Plant','Sets pests on fire. Burning ignores armor.'],salt:['Salt Line','Trap: goes on the path. Burns snails badly, everything else a little.'],
  crow:['Crows','A pair of fliers. They fly right over traps.'],
  beetle:['Beetles','A pair with hard shells. Every hit does 2 less damage, so stings barely scratch them.'],mole:['Moles','A group of 3. They tunnel under the middle of the path, where nothing can hit them.'],

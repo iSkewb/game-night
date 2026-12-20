@@ -10,7 +10,7 @@ const api=new Function('OV',stub+code+`
  Object.assign(BAL,OV.BAL||{});for(const k in OV.TW||{})Object.assign(TW[k],OV.TW[k]);for(const k in OV.PE||{})Object.assign(PE[k],OV.PE[k]);
  return {SP,BAL,TW,PE,buildable,startWave,step,endWave,ROUNDS,get S(){return S},set S(v){S=v},get W(){return W},set W(v){W=v}}`)(OV);
 
-const rnd=(()=>{let x=12345;return()=>((x=Math.imul(x^x>>>15,2246822507)^Math.imul(x^x>>>13,3266489909),(x^=x>>>16)>>>0)/4294967296)})();
+const rnd=(()=>{let x=OV.seed||12345;return()=>((x=Math.imul(x^x>>>15,2246822507)^Math.imul(x^x>>>13,3266489909),(x^=x>>>16)>>>0)/4294967296)})();
 const CELLS=[];for(let r=0;r<=10;r++)for(let c=0;c<8;c++)if(api.buildable(c,r))CELLS.push([c,r]);
 // cells ranked by how much path is within 2.3 tiles (a reasonable player places near bends)
 const PATHPTS=[];{const WP=[[1,-.6],[1,2],[6,2],[6,5],[1,5],[1,8],[6,8],[6,11.2]];for(let i=1;i<WP.length;i++)for(let f=0;f<1;f+=.05)PATHPTS.push([WP[i-1][0]+(WP[i][0]-WP[i-1][0])*f+.5,WP[i-1][1]+(WP[i][1]-WP[i-1][1])*f+.5])}
