@@ -1,0 +1,74 @@
+// Garden Raid balance sim: runs the game's own TW/PE/path/wave code (pulled out of ../index.html) with bot players.
+// node garden-raid/sim/sim.js [games=200] [players=4] '{"override":"json"}'
+const fs=require('fs'),path=require('path');
+const src=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+const cut=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw Error('marker '+a);return src.slice(i,j)};
+const code=cut('const BAL=','/* ---------- sprites')+cut('const TW=','const icon=')+cut('/* ---------- path','/* ---------- network')+cut('/* ---------- wave sim','/* ---------- drawing');
+const stub='const dGnome=0,dSpr=0,dHive=0,dAnt=0,dSnail=0,dBun=0,dCarrot=0,dCoin=0;let S,W,MODE="hot";const isHost=()=>true,now=()=>0,NET=null,rp=x=>x,render=()=>{};let sel;const nxt=i=>(i+1)%S.n;const liveHp=i=>Math.max(0,S.pl[i].hp+(W?W.d[i].hp:0));';
+const OV=JSON.parse(process.argv[4]||'{}');
+const api=new Function('OV',stub+code+`
+ Object.assign(BAL,OV.BAL||{});for(const k in OV.TW||{})Object.assign(TW[k],OV.TW[k]);for(const k in OV.PE||{})Object.assign(PE[k],OV.PE[k]);
+ return {BAL,TW,PE,buildable,startWave,step,endWave,ROUNDS,get S(){return S},set S(v){S=v},get W(){return W},set W(v){W=v}}`)(OV);
+
+const rnd=(()=>{let x=12345;return()=>((x=Math.imul(x^x>>>15,2246822507)^Math.imul(x^x>>>13,3266489909),(x^=x>>>16)>>>0)/4294967296)})();
+const CELLS=[];for(let r=0;r<=10;r++)for(let c=0;c<8;c++)if(api.buildable(c,r))CELLS.push([c,r]);
+// cells ranked by how much path is within 2.3 tiles (a reasonable player places near bends)
+const PATHPTS=[];{const WP=[[1,-.6],[1,2],[6,2],[6,5],[1,5],[1,8],[6,8],[6,11.2]];for(let i=1;i<WP.length;i++)for(let f=0;f<1;f+=.05)PATHPTS.push([WP[i-1][0]+(WP[i][0]-WP[i-1][0])*f+.5,WP[i-1][1]+(WP[i][1]-WP[i-1][1])*f+.5])}
+const cov=([c,r])=>PATHPTS.filter(([x,y])=>Math.hypot(x-c-.5,y-r-.5)<2.3).length;
+CELLS.sort((a,b)=>cov(b)-cov(a));
+// Bot strategies: share of spend on sends, payload choice, pest mix
+const BOTS={
+ turtle:{send:0,   pay:'raid'},
+ raider:{send:.5,  pay:'raid'},
+ smuggler:{send:.5,pay:'smug'},
+ balanced:{send:.3,pay:'mix'},
+ rusher:{send:.8,  pay:'raid'},
+};
+function botBuild(p,b,round){
+ const TW=api.TW,PE=api.PE;
+ let budget=p.coins,sendB=Math.floor(budget*b.send),defB=budget-sendB;
+ // defend: upgrade or place, cheapest-useful first
+ const kinds=['gnome','hive','spr'];
+ for(let g=0;g<40&&defB>=40;g++){
+  const up=p.tw.filter(t=>t.lvl<3).sort((a,c)=>a.lvl-c.lvl)[0];
+  const free=CELLS.find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));
+  const k=kinds[p.tw.length%3];
+  if(free&&(p.tw.length<6||!up||rnd()<.4)&&defB>=TW[k].cost){p.tw.push({t:k,c:free[0],r:free[1],lvl:1,spent:TW[k].cost});defB-=TW[k].cost;p.coins-=TW[k].cost}
+  else if(up&&defB>=TW[up.t].cost*up.lvl){const c=TW[up.t].cost*up.lvl;defB-=c;p.coins-=c;up.spent+=c;up.lvl++}
+  else break;
+ }
+ const ks=['ant','bun','snail'];
+ for(let g=0;g<40;g++){const k=ks[Math.floor(rnd()*3)];if(PE[k].cost>sendB||PE[k].cost>p.coins)break;
+  sendB-=PE[k].cost;p.coins-=PE[k].cost;p.inc+=PE[k].inc;p.sends.push({k,pay:b.pay==='mix'?(rnd()<.5?'raid':'smug'):b.pay})}
+}
+const BALv=api.BAL;
+function game(names){
+ const n=names.length;
+ api.S={n,round:1,phase:'build',cur:0,pl:names.map(nm=>({name:nm,hp:BALv.hp,coins:BALv.coins,inc:BALv.inc,tw:[],sends:[],out:false}))};
+ const hist=[];
+ while(api.S.phase!=='end'){
+  const S=api.S;S.pl.forEach((p,i)=>botBuild(p,BOTS[names[i]],S.round));
+  api.startWave();const W=api.W;let k=0;while(api.W&&k<1e5){api.step(1/30);k++}
+  hist.push({leak:W.d.map(d=>d.bitten),stolen:W.d.map(d=>d.stolen),coins:api.S.pl.map(p=>p.coins)});
+  api.S.phase=api.S.phase==='sum'?'build':api.S.phase;
+ }
+ const S=api.S,score=i=>(S.pl[i].out?-1:S.pl[i].hp)*1e6+S.pl[i].coins;
+ const win=[...Array(n).keys()].sort((a,b)=>score(b)-score(a))[0];
+ return{win,rounds:S.round-1,hp:S.pl.map(p=>p.hp),out:S.pl.map(p=>p.out),hist};
+}
+const G=+process.argv[2]||200,NP=+process.argv[3]||4,mix=Object.keys(BOTS);
+const wins={},seats={},len=[],outs=[],alive=[];mix.forEach(b=>{wins[b]=0;seats[b]=0});
+let firstOut=[];
+for(let g=0;g<G;g++){
+ const names=[...Array(NP)].map(()=>mix[Math.floor(rnd()*mix.length)]);
+ const r=game(names);names.forEach(b=>seats[b]++);wins[names[r.win]]++;len.push(r.rounds);
+ outs.push(r.out.filter(Boolean).length);
+ const fo=r.hist.findIndex((h,i)=>false);
+}
+const avg=a=>(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1);
+console.log(`players ${NP}, games ${G}, avg rounds ${avg(len)}, games ending early ${len.filter(x=>x<15).length}, avg eliminated ${avg(outs)}`);
+for(const b of mix)console.log(b.padEnd(9),'win rate',(wins[b]/seats[b]*NP*100).toFixed(0)+'% of fair share','(seats',seats[b]+')');
+// solo neutral-only check: how many carrots does a pure defender lose to wild pests alone?
+api.S={n:2,round:1,phase:'build',pl:['turtle','turtle'].map(nm=>({hp:BALv.hp,coins:BALv.coins,inc:BALv.inc,tw:[],sends:[],out:false}))};
+const lost=[];while(api.S.phase!=='end'){api.S.pl.forEach(p=>botBuild(p,BOTS.turtle,api.S.round));api.startWave();const w=api.W;while(api.W)api.step(1/30);lost.push(w.d[0].bitten);if(api.S.phase==='sum')api.S.phase='build'}
+console.log('turtle vs turtle, carrots lost to wild pests per round:',lost.join(' '),'| final coins',api.S.pl[0].coins,'towers',api.S.pl[0].tw.length);

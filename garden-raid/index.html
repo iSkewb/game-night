@@ -89,6 +89,8 @@ const QS=new URLSearchParams(location.search);
 const FORCE_LOCAL=QS.has('local'); // ?local = rooms between tabs of one browser, no Firebase
 
 const COL=['#e8473b','#2f7fe0','#f0b429','#a066e8','#ff6fb5','#20c0b0'];
+// BAL: balance knobs (garden-raid/sim/sim.js reads these)
+const BAL={wild:.25,sent:.1,coins:150,inc:40,steal:1,hp:25}; // tuned with sim 2026-12-20
 const ROUNDS=15,GW=8,GH=12,BUILD_SECS=60,SUM_SECS=12,NET_SPEED=2,MAXP=6;
 const WP=[[1,-.6],[1,2],[6,2],[6,5],[1,5],[1,8],[6,8],[6,11.2]];
 
@@ -150,9 +152,9 @@ const TW={
  spr:{cost:55,rng:1.7,rate:.7,dmg:2.2,splash:1,draw:dSpr},
  hive:{cost:50,rng:2,rate:3,dmg:1.4,draw:dHive}};
 const PE={
- ant:{cost:15,n:4,hp:7,spd:2.2,dmg:1,loot:3,inc:1,bty:1,draw:dAnt},
- bun:{cost:25,n:2,hp:15,spd:3.4,dmg:2,loot:7,inc:2,bty:2,draw:dBun},
- snail:{cost:30,n:1,hp:55,spd:1,dmg:4,loot:14,inc:3,bty:4,draw:dSnail}};
+ ant:{cost:15,n:4,hp:7,spd:2.2,dmg:1,loot:4,inc:4,bty:1,draw:dAnt},
+ bun:{cost:25,n:2,hp:15,spd:3.4,dmg:2,loot:10,inc:6,bty:2,draw:dBun},
+ snail:{cost:30,n:1,hp:55,spd:1,dmg:4,loot:20,inc:8,bty:4,draw:dSnail}};
 
 const icon=(f,sz=64)=>{const k=document.createElement('canvas');k.width=k.height=sz;f(k.getContext('2d'),sz/2,sz/2,sz);return k.toDataURL()};
 const IC={carrot:icon((c,x,y,s)=>dCarrot(c,x,y+4,s*.9)),coin:icon(dCoin),gnome:COL.map(col=>icon((c,x,y,s)=>dGnome(c,x,y+6,s*1.05,col))),tw:{},pe:{}};
@@ -213,19 +215,19 @@ const nxt=i=>(i+1)%S.n;
 const pname=i=>S.pl[i].name||('Player '+(i+1));
 const meIdx=()=>MODE==='net'?SEAT:S.cur;
 const P=()=>MODE==='net'?mine:S.pl[S.cur]; // the build I'm editing
-const newPl=(name,uid)=>({name,uid,hp:20,coins:150,inc:40,tw:[],sends:[],out:false});
+const newPl=(name,uid)=>({name,uid,hp:BAL.hp,coins:BAL.coins,inc:BAL.inc,tw:[],sends:[],out:false});
 const liveHp=i=>Math.max(0,S.pl[i].hp+(W?W.d[i].hp:0));
 const liveCoins=i=>S.pl[i].coins+(W?W.d[i].coins:0);
 
 /* ---------- wave sim (deterministic) ---------- */
 function startWave(){
- const r=S.round,nh=1+.15*(r-1),sh=1+.1*(r-1);
+ const r=S.round,nh=1+BAL.wild*(r-1),sh=1+BAL.sent*(r-1);
  W={round:r,t:0,fin:false,maps:S.pl.map(()=>({q:[],cr:[],fx:[],nf:0})),d:S.pl.map(()=>({hp:0,coins:0,bitten:0,stolen:0})),cd:S.pl.map(p=>p.tw.map(()=>0))};
  W.maps.forEach(m=>{
   const add=(k,t)=>m.q.push({k,owner:-1,pay:null,hp:PE[k].hp*nh,t});
   for(let k=0;k<3+r;k++)add('ant',k*.8);
-  for(let k=0;k<Math.floor(r/4);k++)add('bun',1.5+k*1.2);
-  if(r%3===0)for(let k=0;k<r/3;k++)add('snail',2+k*1.6);
+  for(let k=0;k<Math.floor(r/3);k++)add('bun',1.5+k*1.2);
+  for(let k=0;k<Math.floor((r-1)/4);k++)add('snail',2+k*1.6);
  });
  S.pl.forEach((p,o)=>{const m=W.maps[nxt(o)];let t=2.5;
   p.sends.forEach(s=>{for(let k=0;k<PE[s.k].n;k++){m.q.push({k:s.k,owner:o,pay:s.pay,hp:PE[s.k].hp*sh,t});t+=.45}});m.nf=t});
@@ -233,7 +235,7 @@ function startWave(){
 }
 function leak(i,cr){
  const Pd=PE[cr.k],m=W.maps[i];
- if(cr.owner<0||cr.pay==='raid'){if(liveHp(i)>0){W.d[i].hp-=Pd.dmg;W.d[i].bitten+=Pd.dmg;m.fx.push({ty:'bite',x:cr.x,y:11.5,t:.8,m:.8})}}
+ if(cr.owner<0||cr.pay==='raid'){if(liveHp(i)>0){const bite=Math.min(Pd.dmg,liveHp(i));W.d[i].hp-=bite;W.d[i].bitten+=bite;if(BAL.steal&&cr.owner>=0&&liveHp(cr.owner)>0)W.d[cr.owner].hp+=bite;m.fx.push({ty:'bite',x:cr.x,y:11.5,t:.8,m:.8})}}
  else{W.d[cr.owner].coins+=Pd.loot;W.d[cr.owner].stolen+=Pd.loot;m.fx.push({ty:'coin',x:cr.x,y:11.5,t:.8,m:.8})}
  if(cr.owner>=0){const n=nxt(i);if(n!==cr.owner){const nm=W.maps[n],t=Math.max(W.t+.3,nm.nf);nm.nf=t+.4;
   nm.q.push({k:cr.k,owner:cr.owner,pay:cr.pay,hp:cr.hp,mx:cr.mx,t});nm.q.sort((a,b)=>a.t-b.t)}}
@@ -282,7 +284,7 @@ function drawMap(c,i,T,p,showRange){
  for(const[w,col]of[[.8,'#c9a465'],[.62,'#e2c48b']]){c.strokeStyle=col;c.lineWidth=T*w;c.beginPath();WP.forEach(([x,y],k)=>c[k?'lineTo':'moveTo']((x+.5)*T,(y+.5)*T));c.stroke()}
  ell(c,1.5*T,.15*T,.38*T,.18*T,'#3a2418');
  const hp=W?liveHp(i):p.hp;
- for(let k=0;k<hp;k++)dCarrot(c,(k+.5)*(GW*T/20),11.55*T,T*.55);
+ for(let k=0;k<hp;k++)dCarrot(c,(k+.5)*(GW*T/Math.max(20,hp)),11.55*T,T*.55);
  for(const t of p.tw){TW[t.t].draw(c,(t.c+.5)*T,(t.r+.5)*T,T,COL[i]);
   for(let l=0;l<t.lvl;l++)circ(c,(t.c+.5)*T+(l-(t.lvl-1)/2)*.18*T,(t.r+.92)*T,.06*T,'#fff')}
  if(showRange&&sel&&sel.ty==='tw'){const t=p.tw[sel.i];if(t){c.beginPath();c.arc((t.c+.5)*T,(t.r+.5)*T,(TW[t.t].rng+.35*(t.lvl-1))*T,0,7);c.fillStyle='rgba(255,255,255,.18)';c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke()}}
@@ -333,10 +335,10 @@ function trayBuild(){
   h+=`<button id="bUp" ${t.lvl>=3||p.coins<up?'disabled':''}>${img(IC.tw[t.t])}⬆ ${t.lvl>=3?'max':img(IC.coin)+up}</button><button id="bSell">✕ +${ref}</button><button id="bX">✓</button>`}
  else h+=Object.keys(TW).map(k=>`<button data-tw="${k}" class="${sel&&sel.ty==='place'&&sel.k===k?'on':''}" ${p.coins<TW[k].cost?'disabled':''}>${img(IC.tw[k])}${TW[k].cost}</button>`).join('');
  h+=`</div></div><div class="box"><h3>Send to ${img(IC.gnome[nxt(i)])}${esc(pname(nxt(i)))}</h3><div class="row">`+
-  `<button data-pay="raid" class="${pay==='raid'?'on':''}" title="Eats carrots">${img(IC.carrot)}</button><button data-pay="smug" class="${pay==='smug'?'on':''}" title="Steals coins for you">${img(IC.coin)}</button>`+
+  `<button data-pay="raid" class="${pay==='raid'?'on':''}" title="Steals carrots">${img(IC.carrot)}</button><button data-pay="smug" class="${pay==='smug'?'on':''}" title="Steals coins for you">${img(IC.coin)}</button>`+
   Object.keys(PE).map(k=>`<button data-pe="${k}" ${p.coins<PE[k].cost?'disabled':''}>${img(IC.pe[k])}<span>×${PE[k].n}<br><span class="sm">${PE[k].cost}</span></span></button>`).join('')+'</div>';
  h+='<div class="row"><div id="queue">'+p.sends.map((s,j)=>`<button class="chip" data-q="${j}">${img(IC.pe[s.k])}${img(s.pay==='raid'?IC.carrot:IC.coin)}</button>`).join('')+'</div><button id="done" class="go">'+(MODE==='net'?'Ready ✓':'Go ➜')+'</button></div></div>';
- if(S.round===1&&!p.tw.length)h+='<div class="hint">Pick a defender and click the grass to plant it. Buy pests to send: carrot pests eat their veggies, coin pests steal cash for you. Anything that gets past them walks on to the next garden.</div>';
+ if(S.round===1&&!p.tw.length)h+='<div class="hint">Pick a defender and click the grass to plant it. Buy pests to send: carrot pests steal carrots for you, coin pests steal cash for you. Anything that gets past them walks on to the next garden.</div>';
  $('tray').innerHTML=h+roster();
 }
 function trayWave(){
