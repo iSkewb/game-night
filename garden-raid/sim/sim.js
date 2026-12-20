@@ -4,7 +4,7 @@ const fs=require('fs'),path=require('path');
 const src=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const cut=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw Error('marker '+a);return src.slice(i,j)};
 const code=cut('const BAL=','/* ---------- sprites')+cut('const TW=','const icon=')+cut('/* ---------- path','/* ---------- network')+cut('/* ---------- wave sim','/* ---------- drawing');
-const stub='const dGnome=0,dSpr=0,dHive=0,dAnt=0,dSnail=0,dBun=0,dCarrot=0,dCoin=0;let S,W,MODE="hot";const isHost=()=>true,now=()=>0,NET=null,rp=x=>x,render=()=>{};let sel;const nxt=i=>(i+1)%S.n;const liveHp=i=>Math.max(0,S.pl[i].hp+(W?W.d[i].hp:0));';
+const stub='const onEv=()=>{};const dGnome=0,dSpr=0,dHive=0,dAnt=0,dSnail=0,dBun=0,dCarrot=0,dCoin=0;let S,W,MODE="hot";const isHost=()=>true,now=()=>0,NET=null,rp=x=>x,render=()=>{};let sel;const nxt=i=>(i+1)%S.n;const liveHp=i=>Math.max(0,S.pl[i].hp+(W?W.d[i].hp:0));';
 const OV=JSON.parse(process.argv[4]||'{}');
 const api=new Function('OV',stub+code+`
  Object.assign(BAL,OV.BAL||{});for(const k in OV.TW||{})Object.assign(TW[k],OV.TW[k]);for(const k in OV.PE||{})Object.assign(PE[k],OV.PE[k]);

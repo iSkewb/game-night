@@ -61,6 +61,20 @@ button img{width:36px;height:36px}
 .err{color:#ffb0a0;font-size:15px;min-height:1em}
 .code{font-size:56px;letter-spacing:.15em;font-weight:700}
 a{color:#ffd34a}
+#bar{height:8px;border-radius:4px;background:#1b3520;overflow:hidden;display:none}
+#bar i{display:block;height:100%;background:#9fef8a;transition:width .4s linear}
+#bar.low i{background:#ff7b39}
+#banner{position:fixed;left:0;right:0;top:38%;text-align:center;font-size:clamp(36px,6vw,64px);font-weight:700;pointer-events:none;color:#fff;text-shadow:0 4px 0 #3a2a14,0 0 24px rgba(0,0,0,.5);opacity:0;z-index:4}
+#banner.pop{animation:bn 1.8s ease-out}
+@keyframes bn{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.08)}25%{transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#banner.pop{animation:none;opacity:0}}
+.mute{min-height:36px;padding:0 6px;background:transparent;font-size:20px}
+.pests{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:15px}
+.pests span{display:inline-flex;align-items:center;gap:2px}
+.pests img{width:28px;height:28px}
+#feed{display:flex;flex-direction:column;gap:3px;font-size:15px;min-height:24px}
+#feed div{display:flex;align-items:center;gap:4px}
+#feed img{width:22px;height:22px}
 </style>
 </head>
 <body>
@@ -68,11 +82,13 @@ a{color:#ffd34a}
  <canvas id="cv"></canvas>
  <div id="side">
   <div id="hud"></div>
+  <div id="bar"><i></i></div>
   <div id="tray"></div>
   <div id="thumbs"></div>
  </div>
 </div>
 <div id="ov"></div>
+<div id="banner"></div>
 <script type="module">
 // ============ CONFIG ============
 const FIREBASE_CONFIG = { // shared with Herd Mind / Overclock (same Firebase project); these web values are meant to be public
@@ -220,23 +236,26 @@ const liveHp=i=>Math.max(0,S.pl[i].hp+(W?W.d[i].hp:0));
 const liveCoins=i=>S.pl[i].coins+(W?W.d[i].coins:0);
 
 /* ---------- wave sim (deterministic) ---------- */
+const wildOf=r=>({ant:3+r,bun:Math.floor(r/3),snail:Math.floor((r-1)/4)});
 function startWave(){
  const r=S.round,nh=1+BAL.wild*(r-1),sh=1+BAL.sent*(r-1);
  W={round:r,t:0,fin:false,maps:S.pl.map(()=>({q:[],cr:[],fx:[],nf:0})),d:S.pl.map(()=>({hp:0,coins:0,bitten:0,stolen:0})),cd:S.pl.map(p=>p.tw.map(()=>0))};
  W.maps.forEach(m=>{
   const add=(k,t)=>m.q.push({k,owner:-1,pay:null,hp:PE[k].hp*nh,t});
-  for(let k=0;k<3+r;k++)add('ant',k*.8);
-  for(let k=0;k<Math.floor(r/3);k++)add('bun',1.5+k*1.2);
-  for(let k=0;k<Math.floor((r-1)/4);k++)add('snail',2+k*1.6);
+  const w=wildOf(r);
+  for(let k=0;k<w.ant;k++)add('ant',k*.8);
+  for(let k=0;k<w.bun;k++)add('bun',1.5+k*1.2);
+  for(let k=0;k<w.snail;k++)add('snail',2+k*1.6);
  });
  S.pl.forEach((p,o)=>{const m=W.maps[nxt(o)];let t=2.5;
   p.sends.forEach(s=>{for(let k=0;k<PE[s.k].n;k++){m.q.push({k:s.k,owner:o,pay:s.pay,hp:PE[s.k].hp*sh,t});t+=.45}});m.nf=t});
  W.maps.forEach(m=>m.q.sort((a,b)=>a.t-b.t));
+ W.log=[];W.inc=W.maps.map(()=>({}));S.pl.forEach((p,o)=>p.sends.forEach(s=>{const g=W.inc[nxt(o)],key=o+s.k+s.pay;g[key]=g[key]||{o,k:s.k,pay:s.pay,n:0};g[key].n+=PE[s.k].n}));
 }
 function leak(i,cr){
  const Pd=PE[cr.k],m=W.maps[i];
- if(cr.owner<0||cr.pay==='raid'){if(liveHp(i)>0&&!(BAL.cap&&W.d[i].bitten>=BAL.cap)){const bite=Math.min(Pd.dmg,liveHp(i),BAL.cap?BAL.cap-W.d[i].bitten:99);W.d[i].hp-=bite;W.d[i].bitten+=bite;if(BAL.steal&&cr.owner>=0&&liveHp(cr.owner)>0)W.d[cr.owner].hp+=bite;m.fx.push({ty:'bite',x:cr.x,y:11.5,t:.8,m:.8})}}
- else{W.d[cr.owner].coins+=Pd.loot;W.d[cr.owner].stolen+=Pd.loot;m.fx.push({ty:'coin',x:cr.x,y:11.5,t:.8,m:.8})}
+ if(cr.owner<0||cr.pay==='raid'){if(liveHp(i)>0&&!(BAL.cap&&W.d[i].bitten>=BAL.cap)){const bite=Math.min(Pd.dmg,liveHp(i),BAL.cap?BAL.cap-W.d[i].bitten:99);W.d[i].hp-=bite;W.d[i].bitten+=bite;if(BAL.steal&&cr.owner>=0&&liveHp(cr.owner)>0)W.d[cr.owner].hp+=bite;m.fx.push({ty:'bite',x:cr.x,y:11.5,t:.8,m:.8});onEv('bite',i,cr.owner,bite,cr)}}
+ else{W.d[cr.owner].coins+=Pd.loot;W.d[cr.owner].stolen+=Pd.loot;m.fx.push({ty:'coin',x:cr.x,y:11.5,t:.8,m:.8});onEv('coin',i,cr.owner,Pd.loot,cr)}
  if(cr.owner>=0){const n=nxt(i);if(n!==cr.owner){const nm=W.maps[n],t=Math.max(W.t+.3,nm.nf);nm.nf=t+.4;
   nm.q.push({k:cr.k,owner:cr.owner,pay:cr.pay,hp:cr.hp,mx:cr.mx,t});nm.q.sort((a,b)=>a.t-b.t)}}
 }
@@ -256,7 +275,7 @@ function step(dt){
    if(D.splash){inR.forEach(c=>{c.hp-=dmg;c.slow=1.2});m.fx.push({ty:'ring',x:tx,y:ty,r:rng,t:.35,m:.35})}
    else{const g=inR.reduce((a,b)=>b.d>a.d?b:a);g.hp-=dmg;m.fx.push({ty:t.t,x:tx,y:ty,x2:g.x,y2:g.y,t:.18,m:.18})}
   });
-  for(const cr of m.cr.filter(c=>c.hp<=0)){W.d[i].coins+=PE[cr.k].bty;m.fx.push({ty:'puff',x:cr.x,y:cr.y,t:.3,m:.3})}
+  for(const cr of m.cr.filter(c=>c.hp<=0)){W.d[i].coins+=PE[cr.k].bty;m.fx.push({ty:'puff',x:cr.x,y:cr.y,t:.3,m:.3});onEv('kill',i)}
   m.cr=m.cr.filter(c=>c.hp>0);
   m.fx.forEach(f=>f.t-=dt);m.fx=m.fx.filter(f=>f.t>0);
   if(m.q.length||m.cr.length)busy=true;
@@ -290,7 +309,8 @@ function drawMap(c,i,T,p,showRange){
  for(let k=0;k<hp;k++)dCarrot(c,(k+.5)*(GW*T/Math.max(20,hp)),11.55*T,T*.55);
  for(const t of p.tw){TW[t.t].draw(c,(t.c+.5)*T,(t.r+.5)*T,T,COL[i]);
   for(let l=0;l<t.lvl;l++)circ(c,(t.c+.5)*T+(l-(t.lvl-1)/2)*.18*T,(t.r+.92)*T,.06*T,'#fff')}
- if(showRange&&sel&&sel.ty==='tw'){const t=p.tw[sel.i];if(t){c.beginPath();c.arc((t.c+.5)*T,(t.r+.5)*T,(TW[t.t].rng+.35*(t.lvl-1))*T,0,7);c.fillStyle='rgba(255,255,255,.18)';c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke()}}
+ const ht=showRange&&!sel&&hover?p.tw.findIndex(t=>t.c===hover.c&&t.r===hover.r):-1;
+ if(showRange&&(sel&&sel.ty==='tw'||ht>=0)){const t=p.tw[ht>=0?ht:sel.i];if(t){c.beginPath();c.arc((t.c+.5)*T,(t.r+.5)*T,(TW[t.t].rng+.35*(t.lvl-1))*T,0,7);c.fillStyle='rgba(255,255,255,.18)';c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke()}}
  if(showRange&&hover&&sel&&sel.ty==='place'&&buildable(hover.c,hover.r)&&!p.tw.some(t=>t.c===hover.c&&t.r===hover.r)){
   c.globalAlpha=.55;TW[sel.k].draw(c,(hover.c+.5)*T,(hover.r+.5)*T,T,COL[i]);c.globalAlpha=1;
   c.beginPath();c.arc((hover.c+.5)*T,(hover.r+.5)*T,TW[sel.k].rng*T,0,7);c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=2;c.stroke()}
@@ -303,9 +323,46 @@ function drawMap(c,i,T,p,showRange){
   for(const f of m.fx){const k=f.t/f.m;
    if(f.ty==='ring'){c.beginPath();c.arc(f.x*T,f.y*T,f.r*T*(1-k*.6),0,7);c.strokeStyle=`rgba(124,199,255,${k})`;c.lineWidth=T*.12;c.stroke()}
    else if(f.ty==='gnome'||f.ty==='hive')circ(c,(f.x2+(f.x-f.x2)*k)*T,(f.y2+(f.y-f.y2)*k)*T,T*(f.ty==='gnome'?.09:.06),f.ty==='gnome'?'#5b4a3a':'#ffd21f');
+   else if(f.ty==='txt'){const y=(f.y-(1-k)*1.4)*T;c.globalAlpha=Math.min(1,k*2);(f.ic==='coin'?dCoin:dCarrot)(c,f.x*T-.35*T,y,T*.6);
+    c.font=`700 ${Math.round(T*.55)}px Fredoka,sans-serif`;c.textAlign='left';c.textBaseline='middle';c.lineWidth=T*.12;c.strokeStyle='#3a2a14';c.strokeText(f.txt,f.x*T,y);c.fillStyle=f.col;c.fillText(f.txt,f.x*T,y);c.globalAlpha=1}
    else if(f.ty==='puff')circ(c,f.x*T,f.y*T,T*.35*(1.4-k),`rgba(255,255,255,${k*.7})`);
    else{c.globalAlpha=k;(f.ty==='coin'?dCoin:dCarrot)(c,f.x*T,(f.y-(1-k)*1.2)*T,T*.7);c.globalAlpha=1}}}
  if(W?liveHp(i)<=0:p.out){c.fillStyle='rgba(40,30,20,.45)';c.fillRect(0,0,GW*T,GH*T)}
+}
+
+/* ---------- sound + events ---------- */
+let AC=null,muted=false,lastPop=0;try{muted=localStorage.getItem('gr_mute')==='1'}catch(e){}
+function snd(k,vol=1){
+ if(muted)return;try{AC=AC||new AudioContext();if(AC.state==='suspended')AC.resume()}catch(e){return}
+ const t=AC.currentTime;if(k==='pop'){if(t-lastPop<.07)return;lastPop=t}
+ const tone=(f1,f2,d,type,v,at=0)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f1,t+at);o.frequency.exponentialRampToValueAtTime(f2,t+at+d);
+  g.gain.setValueAtTime(v*vol,t+at);g.gain.exponentialRampToValueAtTime(.001,t+at+d);o.connect(g).connect(AC.destination);o.start(t+at);o.stop(t+at+d+.02)};
+ ({pop:()=>tone(700,300,.08,'triangle',.06),thud:()=>tone(170,55,.28,'sine',.4),coin:()=>{tone(988,988,.08,'square',.05);tone(1319,1319,.2,'square',.05,.08)},
+  steal:()=>tone(523,880,.18,'triangle',.18),plant:()=>tone(260,520,.1,'triangle',.18),up:()=>{tone(440,660,.08,'triangle',.14);tone(660,990,.12,'triangle',.14,.08)},
+  sell:()=>tone(500,250,.12,'triangle',.14),ding:()=>tone(880,880,.5,'sine',.16),tick:()=>tone(1200,1200,.04,'square',.04),
+  horn:()=>{tone(392,392,.22,'sawtooth',.07);tone(523,523,.45,'sawtooth',.07,.2)},win:()=>[523,659,784,1047].forEach((f,j)=>tone(f,f,.3,'triangle',.14,j*.13))})[k]?.();
+}
+addEventListener('pointerdown',()=>{if(!AC&&!muted)try{AC=new AudioContext()}catch(e){}},{once:true});
+// wave events (called from the sim): steal pop-ups, the steals feed and sounds
+function onEv(ty,i,o,n,cr){
+ if(ty==='kill'){if(i===S.view)snd('pop');return}
+ if(o>=0){W.maps[i].fx.push({ty:'txt',x:cr.x,y:10.7,txt:(ty==='bite'?'−':'+')+n,col:COL[o],ic:ty,t:1.3,m:1.3});
+  const L=W.log,l=L[L.length-1];if(l&&l.o===o&&l.i===i&&l.ty===ty)l.n+=n;else L.push({o,i,ty,n});if(L.length>7)L.shift();W.logDirty=true}
+ const me=meIdx();
+ if(i===me&&ty==='bite')snd('thud');else if(o>=0&&o===me)snd(ty==='coin'?'coin':'steal');else if(i===S.view&&ty==='bite')snd('thud',.35);
+}
+function feed(){
+ const f=$('feed');if(!f||!W)return;W.logDirty=false;
+ f.innerHTML=W.log.length?W.log.slice().reverse().map(l=>`<div>${img(IC.gnome[l.o])}<b style="color:${COL[l.o]}">${esc(pname(l.o))}</b> ${l.ty==='coin'?'got':'took'} ${l.n}${img(l.ty==='coin'?IC.coin:IC.carrot)}${l.ty==='coin'?'past':'from'} ${img(IC.gnome[l.i])}${esc(pname(l.i))}</div>`).join(''):'<span class="sm">Nothing yet</span>';
+}
+let bannerKey='';
+function banner(txt){const b=$('banner');b.textContent=txt;b.className='';void b.offsetWidth;b.className='pop'}
+function phaseCues(){
+ const k=S?S.phase+S.round:'';if(k===bannerKey)return;bannerKey=k;
+ if(!S)return;
+ if(S.phase==='wave'){banner(`Round ${S.round}: here they come!`);snd('horn')}
+ else if(S.phase==='build'&&MODE==='net'){banner(`Round ${S.round}: build!`);snd('ding')}
+ else if(S.phase==='end')snd('win');
 }
 
 /* ---------- layout + UI ---------- */
@@ -320,7 +377,7 @@ function hud(i){
  let tm='';
  if(MODE==='net'&&S.phase==='build'){const s=Math.max(0,Math.ceil((S.deadline-now())/1000));tm=`<span class="${s<=10?'dn':''}">⏱ ${s}</span>`}
  const p=S.phase==='build'&&i===meIdx()?P():S.pl[i];
- const v=`<span>${img(IC.gnome[i])}</span><span>${img(IC.carrot)}${W?liveHp(i):p.hp}</span><span>${img(IC.coin)}${W?liveCoins(i):p.coins}<span class="sm">+${p.inc}</span></span>${tm}<span class="sm">${Math.min(S.round,ROUNDS)}/${ROUNDS}</span>`;
+ const v=`<span>${img(IC.gnome[i])}</span><span>${img(IC.carrot)}${W?liveHp(i):p.hp}</span><span>${img(IC.coin)}${W?liveCoins(i):p.coins}<span class="sm">+${p.inc}</span></span>${tm}<span class="sm">${Math.min(S.round,ROUNDS)}/${ROUNDS}</span><button id="mute" class="mute" title="Sound">${muted?'🔇':'🔊'}</button>`;
  if(v!==hudS){hudS=v;$('hud').innerHTML=v}
 }
 function roster(){
@@ -341,12 +398,17 @@ function trayBuild(){
   `<button data-pay="raid" class="${pay==='raid'?'on':''}" title="Steals carrots">${img(IC.carrot)}</button><button data-pay="smug" class="${pay==='smug'?'on':''}" title="Steals coins for you">${img(IC.coin)}</button>`+
   Object.keys(PE).map(k=>`<button data-pe="${k}" ${p.coins<PE[k].cost?'disabled':''}>${img(IC.pe[k])}<span>×${PE[k].n}<br><span class="sm">${PE[k].cost}</span></span></button>`).join('')+'</div>';
  h+='<div class="row"><div id="queue">'+p.sends.map((s,j)=>`<button class="chip" data-q="${j}">${img(IC.pe[s.k])}${img(s.pay==='raid'?IC.carrot:IC.coin)}</button>`).join('')+'</div><button id="done" class="go">'+(MODE==='net'?'Ready ✓':'Go ➜')+'</button></div></div>';
+ const w=wildOf(S.round);h+=`<div class="box"><h3>Wild pests this round</h3><div class="pests">${Object.keys(w).filter(k=>w[k]).map(k=>`<span>${img(IC.pe[k])}×${w[k]}</span>`).join('')}</div></div>`;
  if(S.round===1&&!p.tw.length)h+='<div class="hint">Pick a defender and click the grass to plant it. Buy pests to send: carrot pests steal carrots for you, coin pests steal cash for you. Anything that gets past them walks on to the next garden.</div>';
  $('tray').innerHTML=h+roster();
 }
 function trayWave(){
  const others=S.pl.map((_,i)=>i);
- $('tray').innerHTML=(MODE==='net'?'':`<div class="row"><button id="spd">▶ ×${speed}</button></div>`)+(W&&W.fin?'<div class="box hint">Waiting for the host…</div>':'');
+ const inc=W?Object.values(W.inc[S.view]):[];
+ $('tray').innerHTML=(MODE==='net'?'':`<div class="row"><button id="spd">▶ ×${speed}</button></div>`)+(W&&W.fin?'<div class="box hint">Waiting for the host…</div>':'')+
+  `<div class="box"><h3>Sent into ${img(IC.gnome[S.view])}${esc(pname(S.view))}'s garden</h3><div class="pests">${inc.length?inc.map(g=>`<span>${img(IC.gnome[g.o])}${img(IC.pe[g.k])}×${g.n}${img(g.pay==='raid'?IC.carrot:IC.coin)}</span>`).join(''):'<span class="sm">Only wild pests</span>'}</div></div>`+
+  `<div class="box"><h3>Steals</h3><div id="feed"></div></div>`;
+ if(W)W.logDirty=true;
  const tt=Math.max(8,Math.min(16,Math.floor(($('side').clientWidth-40)/3/GW)));
  $('thumbs').innerHTML=others.map(i=>`<div data-v="${i}"><canvas style="border-color:${i===S.view?'#fff':COL[i]}"></canvas><span>${esc(pname(i))}</span></div>`).join('');
  $('thumbs').querySelectorAll('div').forEach(d=>{const k=d.querySelector('canvas'),dp=devicePixelRatio||1;k.width=GW*tt*dp;k.height=GH*tt*dp;k.style.width=GW*tt+'px';k.style.height=GH*tt+'px';k.getContext('2d').setTransform(dp,0,0,dp,0,0);k.dataset.t=tt;
@@ -358,7 +420,7 @@ function resRows(){
 }
 function overlay(h){const o=$('ov');o.className='show';o.innerHTML=h}
 function render(){
- $('ov').className='';fit();$('thumbs').innerHTML='';$('tray').innerHTML='';hudS='';$('hud').innerHTML='';
+ $('ov').className='';phaseCues();fit();$('thumbs').innerHTML='';$('tray').innerHTML='';hudS='';$('hud').innerHTML='';
  if(MODE==='net'&&!S)return lobby();
  if(!S)return title();
  if(S.phase==='pass'){overlay(`<img class="big" src="${IC.gnome[S.cur]}" alt=""><h1>${esc(pname(S.cur))}</h1><div class="sm">Round ${S.round} of ${ROUNDS}</div><button id="go" class="go">Build</button>`);
@@ -431,7 +493,7 @@ function lobby(){
   <div class="res">${list.map(([u,p],i)=>`<div>${img(IC.gnome[i])}<span class="nm">${esc(p.name)}${u===ME?' (you)':''}</span>${meta&&meta.host===u?'<span class="sm">host</span>':''}</div>`).join('')}</div>
   ${host?`<button id="go" class="go" ${list.length<2?'disabled':''}>Start</button>`:'<div class="sm">Waiting for the host to start…</div>'}
   <button id="quit">Leave</button>`);
- if(host)$('go').onclick=()=>{const pl=list.map(([u,p])=>newPl(p.name,u));
+ if(host)$('go').onclick=()=>{const pl=Object.entries(players).filter(e=>e[1].name).sort((a,b)=>a[1].t-b[1].t).slice(0,MAXP).map(([u,p])=>newPl(p.name,u));
   NET.set(rp('builds'),null);NET.set(rp('state'),JSON.stringify({n:pl.length,round:1,phase:'build',cur:0,deadline:now()+BUILD_SECS*1000,pl}))};
  $('quit').onclick=leave;
 }
@@ -452,7 +514,7 @@ function onState(str){
  render();
 }
 function submit(){
- if(SEAT<0)return;ready=true;sel=null;
+ if(SEAT<0)return;ready=true;sel=null;snd('ding');
  NET.set(rp(`builds/${S.round}/${ME}`),JSON.stringify({coins:mine.coins,inc:mine.inc,tw:mine.tw,sends:mine.sends}));trayBuild();
 }
 function hostTick(){
@@ -469,10 +531,10 @@ function hostTick(){
 }
 // Host handoff: everyone writes a heartbeat; if the host goes quiet for 12 s, the first connected player
 // in seat order (lobby: join order) takes over. Everyone computes the same pick, so only one claims it.
-let beat=0;
+let beat=0,tickS=0;
 const fresh=u=>players[u]&&now()-(players[u].seen||0)<8000; // connected recently
 function handoff(){
- if(now()-beat>3000){beat=now();NET.set(rp(`players/${ME}/seen`),beat)}
+ if(now()-beat>3000){beat=now();if(players[ME]&&players[ME].name)NET.set(rp(`players/${ME}/seen`),beat);else if(NAME&&!S)NET.set(rp(`players/${ME}`),{name:NAME,t:Date.now(),seen:beat})}
  if(!meta||meta.host===ME)return;
  if(fresh(meta.host)||now()-(meta.created||0)<15000)return;
  const order=S?S.pl.map(p=>p.uid):Object.entries(players).sort((a,b)=>a[1].t-b[1].t).map(e=>e[0]);
@@ -484,21 +546,24 @@ setInterval(()=>{
  if(!S)return;
  hostTick();
  if(S.phase==='build'&&SEAT>=0&&!ready&&now()>S.deadline)submit();
- if(S.phase==='build')hud(meIdx()<0?0:meIdx());
+ if(S.phase==='build'){hud(meIdx()<0?0:meIdx());const left=(S.deadline-now())/1000,bar=$('bar');bar.style.display='block';bar.className=left<=10?'low':'';bar.firstChild.style.width=Math.max(0,Math.min(100,left/BUILD_SECS*100))+'%';
+  const sec=Math.ceil(left);if(!ready&&sec<=5&&sec>0&&sec!==tickS){tickS=sec;snd('tick')}}else $('bar').style.display='none';
  if(S.phase==='sum'&&$('cd'))$('cd').textContent='Next round in '+Math.max(0,Math.ceil((S.sumEnd-now())/1000));
 },400);
 
 /* ---------- input ---------- */
+$('hud').addEventListener('click',e=>{if(e.target.closest('#mute')){muted=!muted;try{localStorage.setItem('gr_mute',muted?'1':'0')}catch(x){}hudS='';hud(S.phase==='wave'?S.view:Math.max(0,meIdx()));if(!muted)snd('ding')}});
 $('tray').addEventListener('click',e=>{
- const b=e.target.closest('button');if(!b||!S||S.phase!=='build')return;
+ const b=e.target.closest('button');if(b&&b.id==='spd'){speed=speed%3+1;b.textContent='▶ ×'+speed;return}
+ if(!b||!S||S.phase!=='build')return;
  if(b.id==='edit'){ready=false;NET.set(rp(`builds/${S.round}/${ME}`),null);trayBuild();return}
  const p=P();if(!p)return;
  if(b.dataset.tw)sel=sel&&sel.ty==='place'&&sel.k===b.dataset.tw?null:{ty:'place',k:b.dataset.tw};
  else if(b.dataset.pay)pay=b.dataset.pay;
- else if(b.dataset.pe){const Pd=PE[b.dataset.pe];if(p.coins>=Pd.cost){p.coins-=Pd.cost;p.inc+=Pd.inc;p.sends.push({k:b.dataset.pe,pay})}}
+ else if(b.dataset.pe){const Pd=PE[b.dataset.pe];if(p.coins>=Pd.cost){p.coins-=Pd.cost;p.inc+=Pd.inc;p.sends.push({k:b.dataset.pe,pay});snd('plant',.6)}}
  else if(b.dataset.q){const s=p.sends.splice(+b.dataset.q,1)[0];p.coins+=PE[s.k].cost;p.inc-=PE[s.k].inc}
- else if(b.id==='bUp'){const t=p.tw[sel.i],c=TW[t.t].cost*t.lvl;if(t.lvl<3&&p.coins>=c){p.coins-=c;t.spent+=c;t.lvl++}}
- else if(b.id==='bSell'){const t=p.tw.splice(sel.i,1)[0];p.coins+=Math.floor(t.spent*.6);sel=null}
+ else if(b.id==='bUp'){const t=p.tw[sel.i],c=TW[t.t].cost*t.lvl;if(t.lvl<3&&p.coins>=c){p.coins-=c;t.spent+=c;t.lvl++;snd('up')}}
+ else if(b.id==='bSell'){const t=p.tw.splice(sel.i,1)[0];p.coins+=Math.floor(t.spent*.6);sel=null;snd('sell')}
  else if(b.id==='bX')sel=null;
  else if(b.id==='done'){sel=null;if(MODE==='net'){submit();return}
   if(S.cur<S.n-1){S.cur++;S.phase='pass'}else{S.phase='wave';S.view=0}render();return}
@@ -512,7 +577,7 @@ cv.addEventListener('pointerdown',e=>{
  const{c,r}=cell(e),p=P();
  const ti=p.tw.findIndex(t=>t.c===c&&t.r===r);
  if(ti>=0)sel={ty:'tw',i:ti};
- else if(sel&&sel.ty==='place'&&buildable(c,r)&&p.coins>=TW[sel.k].cost){p.coins-=TW[sel.k].cost;p.tw.push({t:sel.k,c,r,lvl:1,spent:TW[sel.k].cost});if(p.coins<TW[sel.k].cost)sel=null}
+ else if(sel&&sel.ty==='place'&&buildable(c,r)&&p.coins>=TW[sel.k].cost){p.coins-=TW[sel.k].cost;p.tw.push({t:sel.k,c,r,lvl:1,spent:TW[sel.k].cost});snd('plant');if(p.coins<TW[sel.k].cost)sel=null}
  else sel=null;
  hud(meIdx());trayBuild();
 });
@@ -531,6 +596,7 @@ function loop(t){
   if(S&&S.phase==='build'){const i=meIdx();if(i>=0)drawMap(cx,i,T,P(),true);else drawMap(cx,0,T,S.pl[0],false)}
   else if(S&&S.phase==='wave'&&W){drawMap(cx,S.view,T,S.pl[S.view],false);hud(S.view);
    if(W.fin&&!$('tray').innerHTML.includes('Waiting'))trayWave();
+   if(W&&W.logDirty)feed();
    $('thumbs').querySelectorAll('div').forEach(d=>{const k=d.querySelector('canvas');drawMap(k.getContext('2d'),+d.dataset.v,+k.dataset.t,S.pl[+d.dataset.v],false)})}
  }
  requestAnimationFrame(loop);
