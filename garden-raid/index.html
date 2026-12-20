@@ -34,7 +34,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff}
 button:disabled{opacity:.4;cursor:default}
 button.on{background:#f4e9c8;color:#3a2a14}
 .row>button{flex:1}
-button img{width:36px;height:36px}
+button img{width:36px;height:36px;flex:none}
 .chip{min-height:38px;padding:2px 6px;background:#2f5733;border-radius:10px}
 .chip img{width:24px;height:24px}
 #queue{flex:1;display:flex;gap:4px;flex-wrap:wrap;align-items:center;min-height:44px}
@@ -61,6 +61,17 @@ button img{width:36px;height:36px}
 .err{color:#ffb0a0;font-size:15px;min-height:1em}
 .code{font-size:56px;letter-spacing:.15em;font-weight:700}
 a{color:#ffd34a}
+.shop{flex-direction:column;gap:0;padding:6px 4px;line-height:1.15;font-size:15px}
+.shop .pr{display:inline-flex;align-items:center;font-size:14px;color:var(--soft);font-weight:400}
+.shop .pr img,.box h3 .sm img{width:18px;height:18px}
+.on .pr{color:#5a4a2a}
+#info{min-height:96px}
+.ih{display:flex;gap:8px;align-items:flex-start}.ih img{width:44px;height:44px;flex:none}
+.sts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.st{display:flex;flex-direction:column;background:#2f5733;border-radius:8px;padding:3px 8px;font-size:15px;line-height:1.2}
+.st .sm{font-size:12px}
+.hv{display:flex;flex-direction:column;align-items:center;line-height:1.05}
+.cap{font-size:11px;color:var(--soft);font-weight:400}
 #bar{height:8px;border-radius:4px;background:#1b3520;overflow:hidden;display:none}
 #bar i{display:block;height:100%;background:#9fef8a;transition:width .4s linear}
 #bar.low i{background:#ff7b39}
@@ -377,7 +388,7 @@ function hud(i){
  let tm='';
  if(MODE==='net'&&S.phase==='build'){const s=Math.max(0,Math.ceil((S.deadline-now())/1000));tm=`<span class="${s<=10?'dn':''}">⏱ ${s}</span>`}
  const p=S.phase==='build'&&i===meIdx()?P():S.pl[i];
- const v=`<span>${img(IC.gnome[i])}</span><span>${img(IC.carrot)}${W?liveHp(i):p.hp}</span><span>${img(IC.coin)}${W?liveCoins(i):p.coins}<span class="sm">+${p.inc}</span></span>${tm}<span class="sm">${Math.min(S.round,ROUNDS)}/${ROUNDS}</span><button id="mute" class="mute" title="Sound">${muted?'🔇':'🔊'}</button>`;
+ const v=`<span class="hv">${img(IC.gnome[i])}<span class="cap">${esc(pname(i))}</span></span><span class="hv"><span>${img(IC.carrot)}${W?liveHp(i):p.hp}</span><span class="cap">carrots (health)</span></span><span class="hv"><span>${img(IC.coin)}${W?liveCoins(i):p.coins}</span><span class="cap">coins, +${p.inc} a round</span></span>${tm?`<span class="hv">${tm}<span class="cap">build time</span></span>`:''}<span class="hv"><span>${Math.min(S.round,ROUNDS)}/${ROUNDS}</span><span class="cap">round</span></span><button id="mute" class="mute" title="Sound">${muted?'🔇':'🔊'}</button>`;
  if(v!==hudS){hudS=v;$('hud').innerHTML=v}
 }
 function roster(){
@@ -385,29 +396,49 @@ function roster(){
  const b=builds[S.round]||{};
  return`<div class="box"><div id="roster">${S.pl.map((p,i)=>`<span>${img(IC.gnome[i])}${esc(pname(i))} ${b[p.uid]?'✓':'…'}</span>`).join('')}</div></div>`;
 }
+const NM={gnome:['Gnome','Slingshot gnome. Long range, hits one pest at a time.'],spr:['Sprinkler','Soaks every pest in range and slows them for a moment.'],hive:['Beehive','Fast stings at close range. Good against swarms.'],
+ ant:['Ants','A swarm of 4. Cheap and weak, but they add up.'],bun:['Bunnies','A pair of fast runners.'],snail:['Snail','Slow, with lots of health.'],
+ raid:['Steal carrots','Pests with this badge take carrots from every garden they get through and give them to you.'],smug:['Steal coins','Pests with this badge earn you coins for every garden they get through.']};
+const twStats=(k,l)=>{const D=TW[k];return{dmg:+(D.dmg*(1+.7*(l-1))).toFixed(1),rng:+(D.rng+.35*(l-1)).toFixed(2),rate:D.rate}};
+const ch=(lab,v,n)=>`<span class="st"><span class="sm">${lab}</span><b>${v}${n!=null&&n!==v?` <span class="up">→ ${n}</span>`:''}</b></span>`;
+function infoHTML(ty,k,l){
+ const head=(ic,sub)=>`<div class="ih">${img(ic)}<div><b>${NM[k][0]}</b>${sub?` <span class="sm">${sub}</span>`:''}<div class="sm">${NM[k][1]}</div></div></div>`;
+ if(ty==='tw'){const D=TW[k],a=twStats(k,l||1),b=l&&l<3?twStats(k,l+1):null;
+  return head(IC.tw[k],l?`level ${l} of 3${b?' (green = after upgrade)':''}`:'')+`<div class="sts">${ch('Damage',a.dmg,b&&b.dmg)}${ch('Range',a.rng+' tiles',b&&b.rng+' tiles')}${ch('Shots / sec',a.rate)}${ch('Hits',D.splash?'all in range':'1 pest')}${D.splash?ch('Slows','50% for 1.2 s'):''}${ch(l?'Upgrade cost':'Cost',l?(l<3?D.cost*l:'maxed'):D.cost)}</div>`}
+ if(ty==='pe'){const Pd=PE[k];
+  return head(IC.pe[k],'')+`<div class="sts">${ch('Health',Math.round(Pd.hp*(1+BAL.sent*(S.round-1))))}${ch('Speed',Pd.spd+' tiles/s')}${ch('Steals',Pd.dmg+' carrots or '+Pd.loot+' coins each')}${ch('Your income','+'+Pd.inc+' every round')}${ch('Cost',Pd.cost+' for '+Pd.n)}</div>`}
+ if(ty==='pay')return head(k==='raid'?IC.carrot:IC.coin,'');
+ return'';
+}
+let hov=null;
+function info(){
+ const el=$('info');if(!el||!S||S.phase!=='build')return;const p=P();
+ const t=sel&&sel.ty==='tw'?p.tw[sel.i]:null;
+ el.innerHTML=hov?infoHTML(hov.ty,hov.k,hov.l):t?infoHTML('tw',t.t,t.lvl):sel&&sel.ty==='place'?infoHTML('tw',sel.k):'<span class="sm">Point at anything to see what it does. Click a planted defender to upgrade or sell it.</span>';
+}
 function trayBuild(){
  const i=meIdx(),p=P();
  if(MODE==='net'&&(SEAT<0||ready)){
   $('tray').innerHTML=(SEAT<0?'<div class="box hint">You are watching this game.</div>':`<div class="box"><h3>Waiting for the others…</h3><button id="edit">Change my build</button></div>`)+roster();return}
  const t=sel&&sel.ty==='tw'?p.tw[sel.i]:null;
- let h='<div class="box"><h3>Defend</h3><div class="row">';
+ let h='<div class="box"><h3>Defenders <span class="sm">(click one, then click the grass)</span></h3><div class="row">';
  if(t){const up=TW[t.t].cost*t.lvl,ref=Math.floor(t.spent*.6);
-  h+=`<button id="bUp" ${t.lvl>=3||p.coins<up?'disabled':''}>${img(IC.tw[t.t])}⬆ ${t.lvl>=3?'max':img(IC.coin)+up}</button><button id="bSell">✕ +${ref}</button><button id="bX">✓</button>`}
- else h+=Object.keys(TW).map(k=>`<button data-tw="${k}" class="${sel&&sel.ty==='place'&&sel.k===k?'on':''}" ${p.coins<TW[k].cost?'disabled':''}>${img(IC.tw[k])}${TW[k].cost}</button>`).join('');
- h+=`</div></div><div class="box"><h3>Send to ${img(IC.gnome[nxt(i)])}${esc(pname(nxt(i)))}</h3><div class="row">`+
-  `<button data-pay="raid" class="${pay==='raid'?'on':''}" title="Steals carrots">${img(IC.carrot)}</button><button data-pay="smug" class="${pay==='smug'?'on':''}" title="Steals coins for you">${img(IC.coin)}</button>`+
-  Object.keys(PE).map(k=>`<button data-pe="${k}" ${p.coins<PE[k].cost?'disabled':''}>${img(IC.pe[k])}<span>×${PE[k].n}<br><span class="sm">${PE[k].cost}</span></span></button>`).join('')+'</div>';
- h+='<div class="row"><div id="queue">'+p.sends.map((s,j)=>`<button class="chip" data-q="${j}">${img(IC.pe[s.k])}${img(s.pay==='raid'?IC.carrot:IC.coin)}</button>`).join('')+'</div><button id="done" class="go">'+(MODE==='net'?'Ready ✓':'Go ➜')+'</button></div></div>';
- const w=wildOf(S.round);h+=`<div class="box"><h3>Wild pests this round</h3><div class="pests">${Object.keys(w).filter(k=>w[k]).map(k=>`<span>${img(IC.pe[k])}×${w[k]}</span>`).join('')}</div></div>`;
- if(S.round===1&&!p.tw.length)h+='<div class="hint">Pick a defender and click the grass to plant it. Buy pests to send: carrot pests steal carrots for you, coin pests steal cash for you. Anything that gets past them walks on to the next garden.</div>';
- $('tray').innerHTML=h+roster();
+  h+=`<button id="bUp" ${t.lvl>=3||p.coins<up?'disabled':''}>${img(IC.tw[t.t])}${t.lvl>=3?'Max level':`Upgrade ${img(IC.coin)}${up}`}</button><button id="bSell">Sell +${ref}</button><button id="bX">Done</button>`}
+ else h+=Object.keys(TW).map(k=>`<button class="shop ${sel&&sel.ty==='place'&&sel.k===k?'on':''}" data-tw="${k}" ${p.coins<TW[k].cost?'disabled':''}>${img(IC.tw[k])}<span>${NM[k][0]}</span><span class="pr">${img(IC.coin)}${TW[k].cost}</span></button>`).join('');
+ h+=`</div></div><div class="box"><h3>Send pests to ${img(IC.gnome[nxt(i)])}${esc(pname(nxt(i)))}</h3><div class="row">`+
+  ['raid','smug'].map(k=>`<button data-pay="${k}" class="${pay===k?'on':''}">${img(k==='raid'?IC.carrot:IC.coin)}${NM[k][0]}</button>`).join('')+'</div><div class="row">'+
+  Object.keys(PE).map(k=>`<button class="shop" data-pe="${k}" ${p.coins<PE[k].cost?'disabled':''}>${img(IC.pe[k])}<span>${NM[k][0]} ×${PE[k].n}</span><span class="pr">${img(IC.coin)}${PE[k].cost}</span></button>`).join('')+'</div>';
+ h+='<div class="row"><div id="queue">'+(p.sends.length?p.sends.map((s,j)=>`<button class="chip" data-q="${j}" title="Click to take it back">${img(IC.pe[s.k])}${img(s.pay==='raid'?IC.carrot:IC.coin)}</button>`).join(''):'<span class="sm">Nothing queued. Pick a badge, then a pest.</span>')+'</div><button id="done" class="go">'+(MODE==='net'?'Ready ✓':'Go ➜')+'</button></div></div>';
+ h+='<div class="box" id="info"></div>';
+ const w=wildOf(S.round);h+=`<div class="box"><h3>Wild pests coming this round</h3><div class="pests">${Object.keys(w).filter(k=>w[k]).map(k=>`<span>${img(IC.pe[k])}${NM[k][0]} ×${w[k]}</span>`).join('')}</div></div>`;
+ $('tray').innerHTML=h+roster();info();
 }
 function trayWave(){
  const others=S.pl.map((_,i)=>i);
  const inc=W?Object.values(W.inc[S.view]):[];
  $('tray').innerHTML=(MODE==='net'?'':`<div class="row"><button id="spd">▶ ×${speed}</button></div>`)+(W&&W.fin?'<div class="box hint">Waiting for the host…</div>':'')+
-  `<div class="box"><h3>Sent into ${img(IC.gnome[S.view])}${esc(pname(S.view))}'s garden</h3><div class="pests">${inc.length?inc.map(g=>`<span>${img(IC.gnome[g.o])}${img(IC.pe[g.k])}×${g.n}${img(g.pay==='raid'?IC.carrot:IC.coin)}</span>`).join(''):'<span class="sm">Only wild pests</span>'}</div></div>`+
-  `<div class="box"><h3>Steals</h3><div id="feed"></div></div>`;
+  `<div class="box"><h3>Sent into ${img(IC.gnome[S.view])}${esc(pname(S.view))}'s garden</h3><div class="pests">${inc.length?inc.map(g=>`<span>${img(IC.gnome[g.o])}${esc(pname(g.o))}: ${img(IC.pe[g.k])}${NM[g.k][0]} ×${g.n}${img(g.pay==='raid'?IC.carrot:IC.coin)}</span>`).join(''):'<span class="sm">Only wild pests</span>'}</div></div>`+
+  `<div class="box"><h3>Steals</h3><div id="feed"></div></div><div class="hint">Click a small garden to watch it.</div>`;
  if(W)W.logDirty=true;
  const tt=Math.max(8,Math.min(16,Math.floor(($('side').clientWidth-40)/3/GW)));
  $('thumbs').innerHTML=others.map(i=>`<div data-v="${i}"><canvas style="border-color:${i===S.view?'#fff':COL[i]}"></canvas><span>${esc(pname(i))}</span></div>`).join('');
@@ -552,6 +583,10 @@ setInterval(()=>{
 },400);
 
 /* ---------- input ---------- */
+$('tray').addEventListener('pointerover',e=>{const b=e.target.closest('[data-tw],[data-pe],[data-pay],[data-q]');
+ const n=b?(b.dataset.tw?{ty:'tw',k:b.dataset.tw}:b.dataset.pe?{ty:'pe',k:b.dataset.pe}:b.dataset.pay?{ty:'pay',k:b.dataset.pay}:{ty:'pe',k:P()?.sends[+b.dataset.q]?.k}):null;
+ if(JSON.stringify(n)!==JSON.stringify(hov)){hov=n&&n.k?n:null;info()}});
+$('tray').addEventListener('pointerleave',()=>{hov=null;info()});
 $('hud').addEventListener('click',e=>{if(e.target.closest('#mute')){muted=!muted;try{localStorage.setItem('gr_mute',muted?'1':'0')}catch(x){}hudS='';hud(S.phase==='wave'?S.view:Math.max(0,meIdx()));if(!muted)snd('ding')}});
 $('tray').addEventListener('click',e=>{
  const b=e.target.closest('button');if(b&&b.id==='spd'){speed=speed%3+1;b.textContent='▶ ×'+speed;return}
@@ -570,8 +605,8 @@ $('tray').addEventListener('click',e=>{
  hud(meIdx());trayBuild();
 });
 const cell=e=>{const r=cv.getBoundingClientRect();return{c:Math.floor((e.clientX-r.left)/T),r:Math.floor((e.clientY-r.top)/T)}};
-cv.addEventListener('pointermove',e=>{hover=cell(e)});
-cv.addEventListener('pointerleave',()=>{hover=null});
+cv.addEventListener('pointermove',e=>{hover=cell(e);if(S&&S.phase==='build'&&P()){const t=P().tw.find(t=>t.c===hover.c&&t.r===hover.r),n=t?{ty:'tw',k:t.t,l:t.lvl}:null;if(JSON.stringify(n)!==JSON.stringify(hov)){hov=n;info()}}});
+cv.addEventListener('pointerleave',()=>{hover=null;if(hov){hov=null;info()}});
 cv.addEventListener('pointerdown',e=>{
  if(!S||S.phase!=='build'||(MODE==='net'&&(ready||SEAT<0)))return;
  const{c,r}=cell(e),p=P();
