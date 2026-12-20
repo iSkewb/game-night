@@ -49,15 +49,22 @@ function enter(c) {
   code = c; loaded = false;
   const q = new URLSearchParams(location.search); q.set('room', c); history.replaceState(null, '', location.pathname + '?' + q);
   unsub.forEach(u => u && u()); unsub = [];
-  unsub.push(S.on(`rooms/${c}/pub`, v => {
-    pub = v; loaded = true; const old = G; G = v?.game || null;
-    players = Object.entries(v?.players || {}).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.joined - b.joined);
+  // Only pub/ is readable by everyone under the shared rules, so all live data lives there.
+  // Listen to game and players separately so 10Hz world updates don't re-render menus.
+  let gotG = false, gotP = false;
+  unsub.push(S.on(`rooms/${c}/pub/game`, v => {
+    gotG = true; loaded = gotG && gotP; const old = G; G = v || null;
     onGame(old); renderUI();
   }, e => { errMsg = 'Connection problem: ' + (e?.message || e); renderUI(); }));
-  unsub.push(S.on(`rooms/${c}/pos`, v => { posAll = v || {}; }));
-  unsub.push(S.on(`rooms/${c}/seen`, v => { seen = v || {}; }));
-  unsub.push(S.on(`rooms/${c}/w`, v => { if (v) { W = typeof v === 'string' ? JSON.parse(v) : v; lastWAt = performance.now(); onWorld(); } }));
-  unsub.push(S.on(`rooms/${c}/act`, v => { if (isHost()) queueActs(v || {}); }));
+  unsub.push(S.on(`rooms/${c}/pub/players`, v => {
+    gotP = true; loaded = gotG && gotP;
+    players = Object.entries(v || {}).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.joined - b.joined);
+    renderUI();
+  }));
+  unsub.push(S.on(`rooms/${c}/pub/pos`, v => { posAll = v || {}; }));
+  unsub.push(S.on(`rooms/${c}/pub/seen`, v => { seen = v || {}; }));
+  unsub.push(S.on(`rooms/${c}/pub/w`, v => { if (v) { W = typeof v === 'string' ? JSON.parse(v) : v; lastWAt = performance.now(); onWorld(); } }));
+  unsub.push(S.on(`rooms/${c}/pub/act`, v => { if (isHost()) queueActs(v || {}); }));
   renderUI();
 }
 function leave() {
@@ -76,13 +83,13 @@ async function hostBegin() {
   const ids = seats.map(p => p.id);
   const cols = Object.fromEntries(seats.map((p, k) => [p.id, COLORS[k % COLORS.length]]));
   const bt = Object.fromEntries(seats.filter(p => p.bot).map(p => [p.id, 1]));
-  await S.set(`rooms/${code}/pos`, null);
-  await S.set(`rooms/${code}/w`, null);
+  await S.set(`rooms/${code}/pub/pos`, null);
+  await S.set(`rooms/${code}/pub/w`, null);
   await S.update(`rooms/${code}/pub`, { game: { phase: 'intro', hostId: uid(), heist: 1, seed: (Math.random() * 2 ** 31) | 0, ids, cols, bots: bt, names: Object.fromEntries(seats.map(p => [p.id, p.name])), totals: Object.fromEntries(ids.map(id => [id, 0])), startAt: S.now() + 3500 } });
 }
 async function hostNextHeist() {
   if (G.heist >= T.heists) { await S.update(`rooms/${code}/pub/game`, { phase: 'over' }); return; }
-  await S.set(`rooms/${code}/w`, null);
+  await S.set(`rooms/${code}/pub/w`, null);
   await S.update(`rooms/${code}/pub/game`, { phase: 'intro', heist: G.heist + 1, seed: (Math.random() * 2 ** 31) | 0, startAt: S.now() + 3500, last: null });
 }
 function hostStartHeist() {
@@ -142,7 +149,7 @@ function hostPublish() {
     ev: evLog,
   };
   // stored as one JSON string: Firebase drops empty arrays and this keeps the write small and atomic
-  S.set(`rooms/${code}/w`, JSON.stringify(snap)).finally(() => { pubBusy = false; });
+  S.set(`rooms/${code}/pub/w`, JSON.stringify(snap)).finally(() => { pubBusy = false; });
 }
 async function hostEnd(P) {
   stopHost();
@@ -221,7 +228,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (k === 'e') eDown = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; eDown = false; });
 let actK = 0;
-function act(a, extra = {}) { if (!code) return; actK = Math.max(actK + 1, Date.now()); S.set(`rooms/${code}/act/${uid()}`, { k: actK, a, ...extra }); }
+function act(a, extra = {}) { if (!code) return; actK = Math.max(actK + 1, Date.now()); S.set(`rooms/${code}/pub/act/${uid()}`, { k: actK, a, ...extra }); }
 function nearestLoot() {
   if (!M || !W) return null;
   let best = null, bd = 1.5;
@@ -412,7 +419,7 @@ function frame(now) {
   } else { me.mv = 0; me.hold = null; }
   // send my position ~12x a second
   sendAcc += dt;
-  if (playing && sendAcc > .083) { sendAcc = 0; S.set(`rooms/${code}/pos/${uid()}`, { x: +me.x.toFixed(2), z: +me.z.toFixed(2), a: +me.a.toFixed(2), mv: me.mv, sp: me.sp, hold: me.hold || null }); }
+  if (playing && sendAcc > .083) { sendAcc = 0; S.set(`rooms/${code}/pub/pos/${uid()}`, { x: +me.x.toFixed(2), z: +me.z.toFixed(2), a: +me.a.toFixed(2), mv: me.mv, sp: me.sp, hold: me.hold || null }); }
   // thieves
   const clock = W ? W.c + (G.phase === 'heist' ? (now - lastWAt) / 1000 : 0) : 0;
   (G.ids || []).forEach(id => {
@@ -623,5 +630,5 @@ addEventListener('click', e => {
   const rc = (Q.get('room') || '').toUpperCase();
   if (/^[A-Z]{4}$/.test(rc)) enter(rc); else renderUI();
   requestAnimationFrame(frame);
-  setInterval(() => { if (code && G && (G.ids || []).includes(uid())) S.set(`rooms/${code}/seen/${uid()}`, S.now()); if (G?.phase === 'tally' || G?.phase === 'intro') renderUI(); }, 4000);
+  setInterval(() => { if (code && G && (G.ids || []).includes(uid())) S.set(`rooms/${code}/pub/seen/${uid()}`, S.now()); if (G?.phase === 'tally' || G?.phase === 'intro') renderUI(); }, 4000);
 })();
