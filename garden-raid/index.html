@@ -87,6 +87,44 @@ a{color:#ffd34a}
 #feed{display:flex;flex-direction:column;gap:3px;font-size:15px;min-height:24px}
 #feed div{display:flex;align-items:center;gap:4px}
 #feed img{width:22px;height:22px}
+/* ---------- skin: chunky garden look (wood boards, seed-packet tiles, pressable buttons). Cheap effects only: gradients + box-shadow, no blend/filter layers */
+body{background:radial-gradient(ellipse at 50% -10%,#3a6a3c 0,transparent 60%),radial-gradient(circle at 20% 80%,#2b5230 0,transparent 40%),repeating-linear-gradient(135deg,#24452a 0 18px,#22412a 18px 36px)}
+#hud{background:linear-gradient(#8a5a35,#6b4226 55%,#5a361e);box-shadow:inset 0 2px 0 rgba(255,230,190,.3),inset 0 -3px 0 rgba(0,0,0,.25),0 4px 0 #3a2414,0 8px 14px rgba(0,0,0,.35);border:2px solid #3a2414;text-shadow:0 2px 0 rgba(0,0,0,.35);position:relative}
+#hud::before,#hud::after{content:"";position:absolute;top:50%;width:7px;height:7px;margin-top:-3px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e8d3a8,#8a6a3a 60%,#3a2414)}
+#hud::before{left:5px}#hud::after{right:5px}
+#cv{box-shadow:0 0 0 5px var(--wood),0 0 0 8px #3a2414,0 10px 24px rgba(0,0,0,.45)}
+.box,.card{background:linear-gradient(#21402a,#19331f);border:2px solid #0f2414;box-shadow:inset 0 1px 0 rgba(200,255,190,.12),0 4px 0 #0f2414,0 8px 16px rgba(0,0,0,.3)}
+.box h3{color:#f4e9c8;text-shadow:0 2px 0 rgba(0,0,0,.4);letter-spacing:.02em}
+button{background:linear-gradient(#5a9a5a,#3b6b3f 60%,#335e37);border:2px solid #1d3a20;box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.18),0 4px 0 #1d3a20;text-shadow:0 1px 0 rgba(0,0,0,.4);transition:transform .06s,box-shadow .06s;position:relative;top:0}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.2),inset 0 -2px 0 rgba(0,0,0,.18),0 1px 0 #1d3a20}
+button:disabled{opacity:.45;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 2px 0 #1d3a20}
+button.on{background:linear-gradient(#fffbe8,#f4e9c8 60%,#e6d6a8);color:#3a2a14;border-color:#8a6a3a;text-shadow:none;box-shadow:inset 0 2px 0 #fff,inset 0 -3px 0 rgba(120,90,40,.2),0 4px 0 #8a6a3a,0 0 0 3px #ffd34a,0 0 14px rgba(255,211,74,.55)}
+.go{background:linear-gradient(#ffa060,#ff7b39 55%,#e5602a);border-color:#8a3410;box-shadow:inset 0 2px 0 rgba(255,240,210,.55),inset 0 -3px 0 rgba(0,0,0,.18),0 5px 0 #8a3410,0 8px 14px rgba(0,0,0,.3);text-shadow:0 2px 0 rgba(120,40,0,.45);letter-spacing:.03em}
+.go:active:not(:disabled){box-shadow:inset 0 2px 0 rgba(255,240,210,.4),0 2px 0 #8a3410}
+.mute{background:transparent;border:0;box-shadow:none}
+.mute:active:not(:disabled){transform:none;box-shadow:none}
+/* shop tiles = seed packets: paper card, colored band, icon in a round pot, price tag */
+.shop{background:linear-gradient(#f9f1d8,#efe2bb);color:#3a2a14;border:2px solid #8a6a3a;text-shadow:none;padding:0 4px 6px;overflow:hidden;justify-content:flex-start;box-shadow:inset 0 -3px 0 rgba(120,90,40,.15),0 4px 0 #6b4f26}
+.shop::before{content:"";display:block;align-self:stretch;height:16px;margin:0 -4px 2px;background:linear-gradient(#5fae5a,#3f8a43);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+[data-pe].shop::before{background:linear-gradient(#e2694a,#b94a32)}
+:is([data-tw=mouse],[data-tw=mud],[data-tw=salt]).shop::before{background:linear-gradient(#b9875a,#8a5f38)}
+:is([data-tw=mouse],[data-tw=mud],[data-tw=salt]).shop img{background:radial-gradient(circle at 40% 35%,#d9bf8e,#a8865a)}
+.shop img{width:40px;height:40px;margin-top:-12px;padding:3px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#e9dcb4);box-shadow:0 0 0 2px #8a6a3a,0 2px 0 #6b4f26}
+.shop .pr{background:#3a2a14;color:#ffe08a;border-radius:8px;padding:0 6px 0 2px;margin-top:2px;font-weight:600}
+.shop .pr img{width:16px;height:16px;margin:0;padding:0;background:none;box-shadow:none}
+.on.shop{background:linear-gradient(#fffbe8,#fff3c8)}
+.on .pr{color:#ffe08a}
+.chip{background:linear-gradient(#3b6b3f,#2f5733);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 0 #1d3a20}
+.st{background:linear-gradient(#335e37,#2a4f2e);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 0 #12281a;border-radius:10px}
+.res div,#roster span{background:linear-gradient(#3b6b3f,#2f5733);box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 3px 0 #12281a}
+#ov{justify-content:safe center;background:radial-gradient(ellipse at 50% 30%,rgba(46,88,50,.96),rgba(14,30,18,.97))}
+#ov h1{color:#fff3c8;text-shadow:0 3px 0 #8a3410,0 6px 0 #3a2414,0 10px 18px rgba(0,0,0,.5);letter-spacing:.02em}
+#ov input{border:2px solid #8a6a3a;box-shadow:inset 0 3px 0 rgba(120,90,40,.18),0 3px 0 #6b4f26}
+.pick button{min-width:60px}
+#bar{height:10px;border-radius:6px;box-shadow:inset 0 2px 3px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.1)}
+#bar i{background:linear-gradient(#c6ff9a,#6fcf5a);border-radius:6px}
+#bar.low i{background:linear-gradient(#ffb080,#ff7b39)}
+#thumbs canvas{box-shadow:0 3px 0 #0f2414}
 </style>
 </head>
 <body>
