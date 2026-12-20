@@ -118,7 +118,7 @@ const FORCE_LOCAL=QS.has('local'); // ?local = rooms between tabs of one browser
 
 const COL=['#e8473b','#2f7fe0','#f0b429','#a066e8','#ff6fb5','#20c0b0'];
 // BAL: balance knobs (garden-raid/sim/sim.js reads these)
-const BAL={wild:.25,sent:.1,coins:150,inc:40,steal:1,hp:25,cb:8,cap:0}; // cb: underdog coins per carrot behind the average; cap: most carrots one wave can take (0 = no cap) // tuned with sim 2026-12-20
+const BAL={wild:.25,sent:.1,coins:150,inc:40,steal:1,hp:25,cb:8,cap:0,rc:3}; // cb: underdog coins per carrot behind the average; cap: most carrots one wave can take (0 = no cap) // rc: coins per carrot a raid pest steals from the player you sent it at (not further down the chain). tuned with sim 2026-12-20
 const ROUNDS=15,GW=8,GH=12,BUILD_SECS=60,SUM_SECS=12,NET_SPEED=2,MAXP=6;
 const WP=[[1,-.6],[1,2],[6,2],[6,5],[1,5],[1,8],[6,8],[6,11.2]];
 
@@ -251,12 +251,12 @@ const SP={
  pepper:{a:{n:'Ghost Pepper',d:'Burns 2.5x as hot.',f:s=>{s.dot*=2.5}},b:{n:'Pepper Spray',d:'Sets 3 pests burning at once.',f:s=>{s.multi=3}}},
  salt:{a:{n:'Rock Salt',d:'Twice as deadly to snails.',f:s=>{s.salt*=2}},b:{n:'Sea Salt',d:'Burns every pest 3x harder.',f:s=>{s.salt2*=3}}}};
 const PE={
- ant:{cost:15,n:4,hp:7,spd:2.2,dmg:1,loot:4,inc:4,bty:1,draw:dAnt},
- bun:{cost:25,n:2,hp:15,spd:3.4,dmg:2,loot:10,inc:6,bty:2,draw:dBun},
- snail:{cost:30,n:1,hp:55,spd:1,dmg:4,loot:20,inc:8,bty:4,draw:dSnail},
- beetle:{cost:30,n:2,hp:22,spd:1.6,dmg:3,loot:7,inc:6,bty:3,armor:2,draw:dBeetle}, // each hit does 2 less (at least 15%)
+ ant:{cost:15,n:4,hp:7,spd:2.2,dmg:1,loot:3,inc:4,bty:1,draw:dAnt},
+ bun:{cost:25,n:2,hp:15,spd:3.4,dmg:2,loot:9,inc:6,bty:2,draw:dBun},
+ snail:{cost:30,n:1,hp:55,spd:1,dmg:4,loot:17,inc:8,bty:4,draw:dSnail},
+ beetle:{cost:30,n:2,hp:22,spd:1.6,dmg:3,loot:6,inc:6,bty:3,armor:2,draw:dBeetle}, // each hit does 2 less (at least 15%)
  mole:{cost:25,n:3,hp:10,spd:2,dmg:1,loot:3,inc:5,bty:2,dig:1,draw:dMole},
- crow:{cost:25,n:2,hp:12,spd:2.6,dmg:2,loot:6,inc:5,bty:2,fly:1,draw:dCrow}};        // flies over traps        // underground for the middle of the path: can't be hit or trapped
+ crow:{cost:25,n:2,hp:12,spd:2.6,dmg:2,loot:5,inc:5,bty:2,fly:1,draw:dCrow}};        // flies over traps        // underground for the middle of the path: can't be hit or trapped
 
 const icon=(f,sz=64)=>{const k=document.createElement('canvas');k.width=k.height=sz;f(k.getContext('2d'),sz/2,sz/2,sz);return k.toDataURL()};
 const IC={carrot:icon((c,x,y,s)=>dCarrot(c,x,y+4,s*.9)),coin:icon(dCoin),gnome:COL.map(col=>icon((c,x,y,s)=>dGnome(c,x,y+6,s*1.05,col))),tw:{},pe:{}};
@@ -348,7 +348,7 @@ function startWave(){
 }
 function leak(i,cr){
  const Pd=PE[cr.k],m=W.maps[i];
- if(cr.owner<0||cr.pay==='raid'){if(liveHp(i)>0&&!(BAL.cap&&W.d[i].bitten>=BAL.cap)){const bite=Math.min(Pd.dmg,liveHp(i),BAL.cap?BAL.cap-W.d[i].bitten:99);W.d[i].hp-=bite;W.d[i].bitten+=bite;if(BAL.steal&&cr.owner>=0&&liveHp(cr.owner)>0)W.d[cr.owner].hp+=bite;m.fx.push({ty:'bite',x:cr.x,y:11.5,t:.8,m:.8});onEv('bite',i,cr.owner,bite,cr)}}
+ if(cr.owner<0||cr.pay==='raid'){if(liveHp(i)>0&&!(BAL.cap&&W.d[i].bitten>=BAL.cap)){const bite=Math.min(Pd.dmg,liveHp(i),BAL.cap?BAL.cap-W.d[i].bitten:99);W.d[i].hp-=bite;W.d[i].bitten+=bite;if(BAL.steal&&cr.owner>=0&&liveHp(cr.owner)>0)W.d[cr.owner].hp+=bite;if(BAL.rc&&cr.owner>=0&&bite&&i===nxt(cr.owner)){W.d[cr.owner].coins+=BAL.rc*bite;W.d[cr.owner].stolen+=BAL.rc*bite}m.fx.push({ty:'bite',x:cr.x,y:11.5,t:.8,m:.8});onEv('bite',i,cr.owner,bite,cr)}}
  else{W.d[cr.owner].coins+=Pd.loot;W.d[cr.owner].stolen+=Pd.loot;m.fx.push({ty:'coin',x:cr.x,y:11.5,t:.8,m:.8});onEv('coin',i,cr.owner,Pd.loot,cr)}
  if(cr.owner>=0){const n=nxt(i);if(n!==cr.owner){const nm=W.maps[n],t=Math.max(W.t+.3,nm.nf);nm.nf=t+.4;
   nm.q.push({k:cr.k,owner:cr.owner,pay:cr.pay,hp:cr.hp,mx:cr.mx,t});nm.q.sort((a,b)=>a.t-b.t)}}
@@ -617,7 +617,7 @@ function infoHTML(ty,k,l,sp){
   const choice=l===2?'<div class="sm" style="margin-top:6px">Level 3: pick one</div><div class="sts">'+['a','b'].map(x=>ch(SP[k][x].n,SP[k][x].d)).join('')+'</div>':'';
   return '<div class="ih">'+img(IC.tw[k])+'<div><b>'+(spec?spec.n:NM[k][0])+'</b> <span class="sm">'+(l?'level '+l+' of 3':'')+(b?' (green = after upgrade)':'')+'</span><div class="sm">'+(spec?spec.d:NM[k][1])+'</div></div></div><div class="sts">'+st+ch(l?'Upgrade cost':'Cost',l?(l<3?D.cost*l:'maxed'):D.cost)+'</div>'+choice}
  if(ty==='pe'){const Pd=PE[k];
-  return head(IC.pe[k],'')+`<div class="sts">${ch('Health',Math.round(Pd.hp*(1+BAL.sent*(S.round-1))))}${ch('Speed',Pd.spd+' tiles/s')}${ch('Steals',Pd.dmg+(Pd.dmg>1?' carrots':' carrot')+' or '+Pd.loot+' coins each')}${Pd.armor?ch('Armor','−'+Pd.armor+' per hit'):''}${Pd.dig?ch('Underground','middle third of the path'):''}${ch('Your income','+'+Pd.inc+' every round')}${ch('Cost',Pd.cost+' for '+Pd.n)}</div>`}
+  return head(IC.pe[k],'')+`<div class="sts">${ch('Health',Math.round(Pd.hp*(1+BAL.sent*(S.round-1))))}${ch('Speed',Pd.spd+' tiles/s')}${ch('Carrot badge','steals '+Pd.dmg+(Pd.dmg>1?' carrots':' carrot')+' (+'+BAL.rc*Pd.dmg+' coins from your target)')}${ch('Coin badge','steals '+Pd.loot+' coins per garden')}${Pd.armor?ch('Armor','−'+Pd.armor+' per hit'):''}${Pd.dig?ch('Underground','middle third of the path'):''}${ch('Your income','+'+Pd.inc+' every round')}${ch('Cost',Pd.cost+' for '+Pd.n)}</div>`}
  if(ty==='pay')return head(k==='raid'?IC.carrot:IC.coin,'');
  return'';
 }

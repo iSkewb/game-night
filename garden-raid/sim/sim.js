@@ -61,17 +61,19 @@ function game(names){
  const win=[...Array(n).keys()].sort((a,b)=>score(b)-score(a))[0];
  return{win,rounds:S.round-1,hp:S.pl.map(p=>p.hp),out:S.pl.map(p=>p.out),hist};
 }
-const G=+process.argv[2]||200,NP=+process.argv[3]||4,mix=Object.keys(BOTS);
+Object.assign(BOTS,OV.BOTS||{});
+const G=+process.argv[2]||200,NP=+process.argv[3]||4,mix=OV.mix||Object.keys(BOTS);const seatW=Array(NP).fill(0);
 const wins={},seats={},len=[],outs=[],alive=[];mix.forEach(b=>{wins[b]=0;seats[b]=0});
 let firstOut=[];
 for(let g=0;g<G;g++){
  const names=[...Array(NP)].map(()=>mix[Math.floor(rnd()*mix.length)]);
- const r=game(names);names.forEach(b=>seats[b]++);wins[names[r.win]]++;len.push(r.rounds);
+ const r=game(names);names.forEach(b=>seats[b]++);wins[names[r.win]]++;seatW[r.win]++;len.push(r.rounds);
  outs.push(r.out.filter(Boolean).length);
  const fo=r.hist.findIndex((h,i)=>false);
 }
 const avg=a=>(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1);
 console.log(`players ${NP}, games ${G}, avg rounds ${avg(len)}, games ending early ${len.filter(x=>x<15).length}, avg eliminated ${avg(outs)}`);
+console.log('win rate by seat (% of fair share):',seatW.map(w=>(w/G*NP*100).toFixed(0)).join(' '));
 for(const b of mix)console.log(b.padEnd(9),'win rate',(wins[b]/seats[b]*NP*100).toFixed(0)+'% of fair share','(seats',seats[b]+')');
 // solo neutral-only check: how many carrots does a pure defender lose to wild pests alone?
 api.S={n:2,round:1,phase:'build',pl:['turtle','turtle'].map(nm=>({hp:BALv.hp,coins:BALv.coins,inc:BALv.inc,tw:[],sends:[],out:false}))};
