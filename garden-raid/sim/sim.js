@@ -4,11 +4,11 @@ const fs=require('fs'),path=require('path');
 const src=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const cut=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw Error('marker '+a);return src.slice(i,j)};
 const code=cut('const BAL=','/* ---------- sprites')+cut('const TW=','const icon=')+cut('/* ---------- path','/* ---------- network')+cut('/* ---------- wave sim','/* ---------- drawing');
-const stub='const onEv=()=>{};const dGnome=0,dSpr=0,dHive=0,dAnt=0,dSnail=0,dBun=0,dCarrot=0,dCoin=0,dComp=0,dFly=0,dMouse=0,dMud=0,dBeetle=0,dMole=0,dMound=0;let S,W,MODE="hot";const isHost=()=>true,now=()=>0,NET=null,rp=x=>x,render=()=>{};let sel;const nxt=i=>(i+1)%S.n;const liveHp=i=>Math.max(0,S.pl[i].hp+(W?W.d[i].hp:0));';
+const stub='const onEv=()=>{};const dGnome=0,dSpr=0,dHive=0,dAnt=0,dSnail=0,dBun=0,dCarrot=0,dCoin=0,dComp=0,dFly=0,dMouse=0,dMud=0,dBeetle=0,dMole=0,dMound=0,dScare=0,dHose=0,dPepper=0,dSalt=0,dCrow=0;let S,W,MODE="hot";const isHost=()=>true,now=()=>0,NET=null,rp=x=>x,render=()=>{};let sel;const nxt=i=>(i+1)%S.n;const liveHp=i=>Math.max(0,S.pl[i].hp+(W?W.d[i].hp:0));';
 const OV=JSON.parse(process.argv[4]||'{}');
 const api=new Function('OV',stub+code+`
  Object.assign(BAL,OV.BAL||{});for(const k in OV.TW||{})Object.assign(TW[k],OV.TW[k]);for(const k in OV.PE||{})Object.assign(PE[k],OV.PE[k]);
- return {BAL,TW,PE,buildable,startWave,step,endWave,ROUNDS,get S(){return S},set S(v){S=v},get W(){return W},set W(v){W=v}}`)(OV);
+ return {SP,BAL,TW,PE,buildable,startWave,step,endWave,ROUNDS,get S(){return S},set S(v){S=v},get W(){return W},set W(v){W=v}}`)(OV);
 
 const rnd=(()=>{let x=12345;return()=>((x=Math.imul(x^x>>>15,2246822507)^Math.imul(x^x>>>13,3266489909),(x^=x>>>16)>>>0)/4294967296)})();
 const CELLS=[];for(let r=0;r<=10;r++)for(let c=0;c<8;c++)if(api.buildable(c,r))CELLS.push([c,r]);
@@ -31,18 +31,18 @@ function botBuild(p,b,round){
  const TW=api.TW,PE=api.PE;
  let budget=p.coins,sendB=Math.floor(budget*b.send),defB=budget-sendB;
  // defend: upgrade or place, cheapest-useful first
- const kinds=NEW?['gnome','hive','spr','fly']:['gnome','hive','spr'];
+ const kinds=NEW?['gnome','hive','spr','fly','scare','hose','pepper']:['gnome','hive','spr'];
  if(NEW&&round<=5&&p.tw.filter(t=>t.t==='comp').length<b.comp&&defB>=60){const f=CELLS.slice().reverse().find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));p.tw.push({t:'comp',c:f[0],r:f[1],lvl:1,spent:60});defB-=60;p.coins-=60}
- if(NEW&&round%3===0){const k=rnd()<.5?'mouse':'mud',f=TRAPC.find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));if(f&&defB>=TW[k].cost){p.tw.push({t:k,c:f[0],r:f[1],lvl:1,spent:TW[k].cost});defB-=TW[k].cost;p.coins-=TW[k].cost}}
+ if(NEW&&round%3===0){const k=['mouse','mud','salt'][Math.floor(rnd()*3)],f=TRAPC.find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));if(f&&defB>=TW[k].cost){p.tw.push({t:k,c:f[0],r:f[1],lvl:1,spent:TW[k].cost});defB-=TW[k].cost;p.coins-=TW[k].cost}}
  for(let g=0;g<40&&defB>=40;g++){
   const up=p.tw.filter(t=>t.lvl<3&&!api.TW[t.t].trap).sort((a,c)=>a.lvl-c.lvl)[0];
   const free=CELLS.find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));
   const k=kinds[p.tw.length%3];
   if(free&&(p.tw.length<6||!up||rnd()<.4)&&defB>=TW[k].cost){p.tw.push({t:k,c:free[0],r:free[1],lvl:1,spent:TW[k].cost});defB-=TW[k].cost;p.coins-=TW[k].cost}
-  else if(up&&defB>=TW[up.t].cost*up.lvl){const c=TW[up.t].cost*up.lvl;defB-=c;p.coins-=c;up.spent+=c;up.lvl++}
+  else if(up&&defB>=TW[up.t].cost*up.lvl){const c=TW[up.t].cost*up.lvl;defB-=c;p.coins-=c;up.spent+=c;up.lvl++;if(up.lvl===3)up.sp=rnd()<.5?'a':'b'}
   else break;
  }
- const ks=NEW?['ant','bun','snail','beetle','mole']:['ant','bun','snail'];
+ const ks=NEW?['ant','bun','snail','beetle','mole','crow']:['ant','bun','snail'];
  for(let g=0;g<40;g++){const k=ks[Math.floor(rnd()*ks.length)];if(PE[k].cost>sendB||PE[k].cost>p.coins)break;
   sendB-=PE[k].cost;p.coins-=PE[k].cost;p.inc+=PE[k].inc;p.sends.push({k,pay:b.pay==='mix'?(rnd()<.5?'raid':'smug'):b.pay})}
 }

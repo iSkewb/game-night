@@ -203,6 +203,28 @@ function dMole(c,x,y,s){
  ell(c,x+.08*s,y+.2*s,.08*s,.04*s,'#f3c6c8');ell(c,x-.1*s,y+.2*s,.08*s,.04*s,'#f3c6c8');circ(c,x+.24*s,y-.05*s,.02*s,'#111');
 }
 function dMound(c,x,y,s){ell(c,x,y+.1*s,.3*s,.16*s,'#7a5232');ell(c,x,y+.04*s,.2*s,.1*s,'#8f6440')}
+function dScare(c,x,y,s){
+ ell(c,x,y+.38*s,.26*s,.07*s,'rgba(0,0,0,.25)');
+ c.fillStyle='#7a5232';c.fillRect(x-.03*s,y-.1*s,.06*s,.48*s);c.fillRect(x-.32*s,y-.02*s,.64*s,.06*s);
+ c.fillStyle='#c0392b';c.fillRect(x-.16*s,y-.06*s,.32*s,.26*s);c.fillStyle='#8e2a20';c.fillRect(x-.16*s,y+.04*s,.32*s,.04*s);c.fillRect(x-.02*s,y-.06*s,.04*s,.26*s);
+ circ(c,x,y-.18*s,.12*s,'#e8d3a0');poly(c,[[x-.24*s,y-.24*s],[x+.24*s,y-.24*s],[x,y-.46*s]],'#d9a826');
+ circ(c,x-.04*s,y-.18*s,.02*s,'#222');circ(c,x+.04*s,y-.18*s,.02*s,'#222');
+}
+function dHose(c,x,y,s){
+ ell(c,x,y+.3*s,.3*s,.08*s,'rgba(0,0,0,.25)');
+ c.strokeStyle='#2f9e44';c.lineWidth=.08*s;for(const r of[.26,.17,.08]){c.beginPath();c.arc(x,y,r*s,0,7);c.stroke()}
+ c.fillStyle='#d9a826';c.fillRect(x+.18*s,y-.32*s,.08*s,.2*s);circ(c,x+.22*s,y-.34*s,.05*s,'#b8860b');
+}
+function dPepper(c,x,y,s){
+ ell(c,x,y+.32*s,.28*s,.08*s,'rgba(0,0,0,.25)');
+ circ(c,x-.12*s,y+.06*s,.16*s,'#2f8a3a');circ(c,x+.12*s,y+.06*s,.16*s,'#2f8a3a');circ(c,x,y-.08*s,.18*s,'#3aa046');
+ for(const[dx,dy]of[[-.12,.04],[.1,-.06],[.02,.14]]){ell(c,x+dx*s,y+dy*s,.05*s,.11*s,'#e53935',.3);circ(c,x+dx*s,y+(dy-.1)*s,.025*s,'#2f8a3a')}
+}
+function dSalt(c,x,y,s){c.fillStyle='rgba(255,255,255,.85)';for(let k=-3;k<=3;k++)for(const d of[-.06,.06])c.fillRect(x+k*.1*s-.03*s,y+d*s-.03*s+((k*7)%3)*.01*s,.06*s,.06*s)}
+function dCrow(c,x,y,s){
+ poly(c,[[x-.05*s,y],[x-.38*s,y-.22*s],[x-.2*s,y+.05*s]],'#2a2a33');poly(c,[[x-.05*s,y],[x+.2*s,y-.3*s],[x+.1*s,y+.02*s]],'#2a2a33');
+ ell(c,x,y+.04*s,.2*s,.12*s,'#1d1d24');circ(c,x+.2*s,y-.02*s,.09*s,'#1d1d24');poly(c,[[x+.27*s,y-.04*s],[x+.4*s,y],[x+.27*s,y+.03*s]],'#f0a020');circ(c,x+.22*s,y-.04*s,.02*s,'#fff');
+}
 const TW={
  gnome:{cost:40,rng:2.6,rate:1,dmg:5,draw:dGnome},
  spr:{cost:55,rng:1.7,rate:.7,dmg:2.2,splash:1,draw:dSpr},
@@ -210,13 +232,31 @@ const TW={
  fly:{cost:70,rng:1.5,rate:.25,dmg:12,eat:30,draw:dFly},   // eats a pest whose health is at or below eat (x lvl), else bites for dmg
  comp:{cost:60,rng:0,rate:0,dmg:0,earn:15,draw:dComp},    // no attack: earns coins at the end of each round
  mouse:{cost:35,rng:.5,rate:1/3,dmg:25,trap:1,draw:dMouse}, // on the path: snaps the first pest on its tile, reloads in 3 s
- mud:{cost:30,rng:.5,rate:0,dmg:0,mud:.4,trap:1,draw:dMud}};// on the path: pests on it move at 40% speed
+ mud:{cost:30,rng:.5,rate:0,dmg:0,mud:.4,trap:1,draw:dMud},  // on the path: pests on it move at 40% speed
+ scare:{cost:65,rng:1.6,rate:.2,dmg:0,scare:1.2,draw:dScare},   // every 5 s, pests in range turn and walk backward for 1.2 s
+ hose:{cost:75,rng:3,rate:.8,dmg:3,pierce:1,draw:dHose},       // sprays a line: hits every pest along it
+ pepper:{cost:60,rng:2,rate:.8,dmg:1,dot:2,draw:dPepper},      // sets the target burning: 2 damage a second for 3 s, ignores armor
+ salt:{cost:25,rng:.5,rate:0,dmg:0,salt:30,salt2:6,trap:1,draw:dSalt}}; // on the path: burns snails 30/s, everything else 6/s
+// Level 3 is a choice between two specializations (t.sp = 'a' or 'b'); f changes the stats from tstat()
+const SP={
+ gnome:{a:{n:'Sharpshooter',d:'Much longer range, and pebbles ignore armor.',f:s=>{s.rng+=1.5;s.ap=1}},b:{n:'Rapid Slinger',d:'Throws twice as fast.',f:s=>{s.rate*=2}}},
+ spr:{a:{n:'Frost Sprinkler',d:'Slows pests to a crawl (25% speed) for longer.',f:s=>{s.slowF=.25;s.slowT=2.5}},b:{n:'Power Washer',d:'More than double the damage.',f:s=>{s.dmg*=2.2}}},
+ hive:{a:{n:'Killer Bees',d:'Stings ignore armor and hit harder.',f:s=>{s.ap=1;s.dmg*=1.3}},b:{n:'Swarm',d:'Stings 3 pests at once.',f:s=>{s.multi=3}}},
+ fly:{a:{n:'Giant Flytrap',d:'Swallows pests with twice as much health.',f:s=>{s.eat*=2}},b:{n:'Quick Digest',d:'Ready to eat again much sooner.',f:s=>{s.rate*=2.5}}},
+ comp:{a:{n:'Worm Farm',d:'Earns 60% more coins.',f:s=>{s.earn=Math.round(s.earn*1.6)}},b:{n:'Fertile Soil',d:'Defenders within 1.5 tiles do 30% more damage.',f:s=>{s.boost=1}}},
+ mouse:{a:{n:'Rat Trap',d:'Snaps for 2.5x damage.',f:s=>{s.dmg*=2.5}},b:{n:'Quick Reset',d:'Reloads 3x as fast.',f:s=>{s.rate*=3}}},
+ mud:{a:{n:'Quicksand',d:'Pests crawl at 15% speed.',f:s=>{s.mud=.15}},b:{n:'Thorny Mud',d:'Also hurts pests while they wade through.',f:s=>{s.dot=5}}},
+ scare:{a:{n:'Haunted Scarecrow',d:'Scares pests much more often.',f:s=>{s.rate*=1.7}},b:{n:'Giant Scarecrow',d:'Scares from a lot farther away.',f:s=>{s.rng+=1}}},
+ hose:{a:{n:'Fire Hose',d:'Double the spray damage.',f:s=>{s.dmg*=2}},b:{n:'Long Hose',d:'Sprays 2 tiles farther.',f:s=>{s.rng+=2}}},
+ pepper:{a:{n:'Ghost Pepper',d:'Burns 2.5x as hot.',f:s=>{s.dot*=2.5}},b:{n:'Pepper Spray',d:'Sets 3 pests burning at once.',f:s=>{s.multi=3}}},
+ salt:{a:{n:'Rock Salt',d:'Twice as deadly to snails.',f:s=>{s.salt*=2}},b:{n:'Sea Salt',d:'Burns every pest 3x harder.',f:s=>{s.salt2*=3}}}};
 const PE={
  ant:{cost:15,n:4,hp:7,spd:2.2,dmg:1,loot:4,inc:4,bty:1,draw:dAnt},
  bun:{cost:25,n:2,hp:15,spd:3.4,dmg:2,loot:10,inc:6,bty:2,draw:dBun},
  snail:{cost:30,n:1,hp:55,spd:1,dmg:4,loot:20,inc:8,bty:4,draw:dSnail},
  beetle:{cost:30,n:2,hp:22,spd:1.6,dmg:3,loot:7,inc:6,bty:3,armor:2,draw:dBeetle}, // each hit does 2 less (at least 15%)
- mole:{cost:25,n:3,hp:10,spd:2,dmg:1,loot:3,inc:5,bty:2,dig:1,draw:dMole}};        // underground for the middle of the path: can't be hit or trapped
+ mole:{cost:25,n:3,hp:10,spd:2,dmg:1,loot:3,inc:5,bty:2,dig:1,draw:dMole},
+ crow:{cost:25,n:2,hp:12,spd:2.6,dmg:2,loot:6,inc:5,bty:2,fly:1,draw:dCrow}};        // flies over traps        // underground for the middle of the path: can't be hit or trapped
 
 const icon=(f,sz=64)=>{const k=document.createElement('canvas');k.width=k.height=sz;f(k.getContext('2d'),sz/2,sz/2,sz);return k.toDataURL()};
 const IC={carrot:icon((c,x,y,s)=>dCarrot(c,x,y+4,s*.9)),coin:icon(dCoin),gnome:COL.map(col=>icon((c,x,y,s)=>dGnome(c,x,y+6,s*1.05,col))),tw:{},pe:{}};
@@ -282,10 +322,12 @@ const liveHp=i=>Math.max(0,S.pl[i].hp+(W?W.d[i].hp:0));
 const liveCoins=i=>S.pl[i].coins+(W?W.d[i].coins:0);
 
 /* ---------- wave sim (deterministic) ---------- */
-const wildOf=r=>({ant:3+r,bun:Math.floor(r/3),snail:Math.floor((r-1)/4),beetle:Math.max(0,Math.floor((r-4)/4)),mole:Math.max(0,Math.floor((r-3)/4))});
+const wildOf=r=>({ant:3+r,bun:Math.floor(r/3),snail:Math.floor((r-1)/4),beetle:Math.max(0,Math.floor((r-4)/4)),mole:Math.max(0,Math.floor((r-3)/4)),crow:Math.max(0,Math.floor((r-2)/4))});
 function startWave(){
  const r=S.round,nh=1+BAL.wild*(r-1),sh=1+BAL.sent*(r-1);
- W={round:r,t:0,fin:false,maps:S.pl.map(()=>({q:[],cr:[],fx:[],nf:0})),d:S.pl.map(()=>({hp:0,coins:0,bitten:0,stolen:0})),cd:S.pl.map(p=>p.tw.map(()=>0))};
+ W={round:r,t:0,fin:false,maps:S.pl.map(()=>({q:[],cr:[],fx:[],nf:0})),d:S.pl.map(()=>({hp:0,coins:0,bitten:0,stolen:0})),cd:S.pl.map(p=>p.tw.map(()=>0)),
+  st:S.pl.map(p=>p.tw.map(t=>{const s=tstat(t),b=p.tw.filter(o=>o!==t&&o.t==='comp'&&tstat(o).boost&&Math.hypot(o.c-t.c,o.r-t.r)<=1.5).length;s.dmg*=1+.3*b;s.dot*=1+.3*b;return s})),
+  trapAt:S.pl.map(p=>{const o={};p.tw.forEach((t,ti)=>{if(TW[t.t].trap)(o[t.c+','+t.r]=o[t.c+','+t.r]||[]).push(ti)});return o})};
  W.maps.forEach(m=>{
   const add=(k,t)=>m.q.push({k,owner:-1,pay:null,hp:PE[k].hp*nh,t});
   const w=wildOf(r);
@@ -294,6 +336,7 @@ function startWave(){
   for(let k=0;k<w.snail;k++)add('snail',2+k*1.6);
   for(let k=0;k<w.beetle;k++)add('beetle',3+k*1.4);
   for(let k=0;k<w.mole;k++)add('mole',2.5+k*1.1);
+  for(let k=0;k<w.crow;k++)add('crow',3.5+k*1.3);
  });
  S.pl.forEach((p,o)=>{const m=W.maps[nxt(o)];let t=2.5;
   p.sends.forEach(s=>{for(let k=0;k<PE[s.k].n;k++){m.q.push({k:s.k,owner:o,pay:s.pay,hp:PE[s.k].hp*sh,t});t+=.45}});m.nf=t});
@@ -307,29 +350,42 @@ function leak(i,cr){
  if(cr.owner>=0){const n=nxt(i);if(n!==cr.owner){const nm=W.maps[n],t=Math.max(W.t+.3,nm.nf);nm.nf=t+.4;
   nm.q.push({k:cr.k,owner:cr.owner,pay:cr.pay,hp:cr.hp,mx:cr.mx,t});nm.q.sort((a,b)=>a.t-b.t)}}
 }
-const hit=(c,dmg)=>{c.hp-=Math.max(dmg*.15,dmg-(PE[c.k].armor||0))};
+function tstat(t){const D=TW[t.t],L=t.lvl;
+ const s={dmg:D.dmg*(1+.7*(L-1)),rng:D.trap?D.rng:D.rng+.35*(L-1),rate:D.rate,eat:(D.eat||0)*L,earn:D.earn?Math.round(D.earn*(1+.8*(L-1))):0,
+  mud:D.mud?D.mud-.05*(L-1):0,slowF:.5,slowT:1.2,multi:1,ap:0,dot:(D.dot||0)*(1+.5*(L-1)),scare:D.scare||0,salt:(D.salt||0)*(1+.5*(L-1)),salt2:(D.salt2||0)*(1+.5*(L-1)),boost:0};
+ const sp=L>=3&&t.sp&&SP[t.t]&&SP[t.t][t.sp];if(sp)sp.f(s);return s}
+const hit=(c,dmg,ap)=>{c.hp-=ap?dmg:Math.max(dmg*.15,dmg-(PE[c.k].armor||0))};
 function step(dt){
  if(!W||W.fin)return;
  W.t+=dt;let busy=false;
  W.maps.forEach((m,i)=>{
-  while(m.q.length&&m.q[0].t<=W.t){const q=m.q.shift();m.cr.push({...q,mx:q.mx||q.hp,d:0,slow:0,x:1.5,y:0})}
-  const tws=S.pl[i].tw,on=liveHp(i)>0;
-  for(const cr of m.cr){const tile=Math.floor(cr.x-.5+.5)+','+Math.floor(cr.y);
-   const mud=on&&!cr.under&&tws.find(t=>TW[t.t].mud&&t.c+','+t.r===tile);
-   cr.d+=PE[cr.k].spd*(cr.slow>0?.5:1)*(mud?TW.mud.mud-.05*(mud.lvl-1):1)*dt;cr.slow-=dt;const p=posAt(cr.d);cr.x=p.x;cr.y=p.y;
-   cr.under=!!PE[cr.k].dig&&cr.d>PL*.3&&cr.d<PL*.65}
+  while(m.q.length&&m.q[0].t<=W.t){const q=m.q.shift();m.cr.push({...q,mx:q.mx||q.hp,d:0,slow:0,slowF:.5,scare:0,burn:0,bdps:0,x:1.5,y:0})}
+  const tws=S.pl[i].tw,on=liveHp(i)>0,ST=W.st[i];
+  for(const cr of m.cr){
+   const P=PE[cr.k];let f=cr.slow>0?cr.slowF:1,dps=0;
+   if(on&&!cr.under&&!P.fly)for(const ti of W.trapAt[i][Math.floor(cr.x)+','+Math.floor(cr.y)]||[]){const st=ST[ti];
+    if(st.mud){f*=st.mud;dps+=st.dot}if(st.salt)dps+=cr.k==='snail'?st.salt:st.salt2}
+   if(cr.burn>0){dps+=cr.bdps;cr.burn-=dt}
+   if(dps)cr.hp-=dps*dt;
+   cr.d=Math.max(0,cr.d+P.spd*f*(cr.scare>0?-.6:1)*dt);cr.slow-=dt;cr.scare-=dt;
+   const p=posAt(cr.d);cr.x=p.x;cr.y=p.y;cr.under=!!P.dig&&cr.d>PL*.3&&cr.d<PL*.65}
   for(const cr of m.cr.filter(c=>c.d>=PL))leak(i,cr);
   m.cr=m.cr.filter(c=>c.d<PL);
   if(on)tws.forEach((t,ti)=>{
-   const D=TW[t.t],lv=t.lvl;if(!D.rate)return;
-   const rng=D.trap?D.rng:D.rng+.35*(lv-1),dmg=D.dmg*(1+.7*(lv-1)),tx=t.c+.5,ty=t.r+.5;
+   const D=TW[t.t],st=ST[ti];if(!st.rate)return;
+   const tx=t.c+.5,ty=t.r+.5;
    if((W.cd[i][ti]-=dt)>0)return;
-   const inR=m.cr.filter(c=>!c.under&&(D.trap?Math.floor(c.x)===t.c&&Math.floor(c.y)===t.r:Math.hypot(c.x-tx,c.y-ty)<=rng));if(!inR.length)return;
-   W.cd[i][ti]=1/D.rate;
-   if(D.splash){inR.forEach(c=>{hit(c,dmg);c.slow=1.2});m.fx.push({ty:'ring',x:tx,y:ty,r:rng,t:.35,m:.35})}
-   else if(D.eat){const thr=D.eat*lv,g=inR.find(c=>c.hp<=thr)||inR.reduce((a,b)=>b.d>a.d?b:a);
-    if(g.hp<=thr)g.hp=0;else hit(g,dmg);m.fx.push({ty:'chomp',x:g.x,y:g.y,t:.4,m:.4})}
-   else{const g=inR.reduce((a,b)=>b.d>a.d?b:a);hit(g,dmg);m.fx.push({ty:D.trap?'snap':t.t,x:tx,y:ty,x2:g.x,y2:g.y,t:D.trap?.4:.18,m:D.trap?.4:.18})}
+   const inR=m.cr.filter(c=>!c.under&&c.hp>0&&(D.trap?!PE[c.k].fly&&Math.floor(c.x)===t.c&&Math.floor(c.y)===t.r:Math.hypot(c.x-tx,c.y-ty)<=st.rng));if(!inR.length)return;
+   W.cd[i][ti]=1/st.rate;
+   const first=inR.reduce((a,b)=>b.d>a.d?b:a);
+   if(D.scare){inR.forEach(c=>c.scare=st.scare);m.fx.push({ty:'scare',x:tx,y:ty,r:st.rng,t:.5,m:.5})}
+   else if(D.splash){inR.forEach(c=>{hit(c,st.dmg,st.ap);c.slow=st.slowT;c.slowF=st.slowF});m.fx.push({ty:'ring',x:tx,y:ty,r:st.rng,t:.35,m:.35})}
+   else if(D.eat){const g=inR.find(c=>c.hp<=st.eat)||first;if(g.hp<=st.eat)g.hp=0;else hit(g,st.dmg,st.ap);m.fx.push({ty:'chomp',x:g.x,y:g.y,t:.4,m:.4})}
+   else if(D.pierce){const dx=first.x-tx,dy=first.y-ty,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
+    m.cr.forEach(c=>{if(c.under||c.hp<=0)return;const px=c.x-tx,py=c.y-ty,a=px*ux+py*uy;if(a>=0&&a<=st.rng&&Math.abs(px*uy-py*ux)<.45)hit(c,st.dmg,st.ap)});
+    m.fx.push({ty:'hose',x:tx,y:ty,x2:tx+ux*st.rng,y2:ty+uy*st.rng,t:.25,m:.25})}
+   else inR.sort((a,b)=>b.d-a.d).slice(0,st.multi).forEach(g=>{hit(g,st.dmg,st.ap);if(st.dot){const was=g.burn>0;g.burn=3;g.bdps=was?Math.max(g.bdps,st.dot):st.dot}
+    m.fx.push({ty:D.trap?'snap':D.dot?'pepper':t.t,x:tx,y:ty,x2:g.x,y2:g.y,t:D.trap?.4:.18,m:D.trap?.4:.18})});
   });
   for(const cr of m.cr.filter(c=>c.hp<=0)){W.d[i].coins+=PE[cr.k].bty;m.fx.push({ty:'puff',x:cr.x,y:cr.y,t:.3,m:.3});onEv('kill',i)}
   m.cr=m.cr.filter(c=>c.hp>0);
@@ -343,7 +399,7 @@ function endWave(){
  if(MODE==='net'&&!isHost()){render();return} // wait for the host's result
  const N=JSON.parse(JSON.stringify(S));
  N.last=W.d.map(d=>({hp:d.hp,coins:d.coins}));
- N.pl.forEach((p,i)=>{const earn=p.out?0:p.tw.reduce((a,t)=>a+(TW[t.t].earn?Math.round(TW[t.t].earn*(1+.8*(t.lvl-1))):0),0);N.last[i].coins+=earn;
+ N.pl.forEach((p,i)=>{const earn=p.out?0:p.tw.reduce((a,t)=>a+tstat(t).earn,0);N.last[i].coins+=earn;
   p.hp=Math.max(0,p.hp+W.d[i].hp);p.coins+=W.d[i].coins+p.inc+earn;p.sends=[];if(p.hp<=0)p.out=true});
  // comeback: gardens behind the average carrot count get bonus coins
  const al=N.pl.filter(p=>!p.out),avgHp=al.reduce((a,p)=>a+p.hp,0)/Math.max(1,al.length);
@@ -365,7 +421,7 @@ function drawMap(c,i,T,p,showRange){
  const hp=W?liveHp(i):p.hp;
  for(let k=0;k<hp;k++)dCarrot(c,(k+.5)*(GW*T/Math.max(20,hp)),11.55*T,T*.55);
  for(const t of [...p.tw].sort((a,b)=>(TW[b.t].trap||0)-(TW[a.t].trap||0))){TW[t.t].draw(c,(t.c+.5)*T,(t.r+.5)*T,T,COL[i]);
-  for(let l=0;l<t.lvl;l++)circ(c,(t.c+.5)*T+(l-(t.lvl-1)/2)*.18*T,(t.r+.92)*T,.06*T,'#fff')}
+  for(let l=0;l<t.lvl;l++)circ(c,(t.c+.5)*T+(l-(t.lvl-1)/2)*.18*T,(t.r+.92)*T,l===2?.09*T:.06*T,l===2?(t.sp==='b'?'#c58cff':'#ffd34a'):'#fff')}
  const ht=showRange&&!sel&&hover?p.tw.findIndex(t=>t.c===hover.c&&t.r===hover.r):-1;
  if(showRange&&(sel&&sel.ty==='tw'||ht>=0)){const t=p.tw[ht>=0?ht:sel.i];if(t){c.beginPath();c.arc((t.c+.5)*T,(t.r+.5)*T,(TW[t.t].rng+.35*(t.lvl-1))*T,0,7);c.fillStyle='rgba(255,255,255,.18)';c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke()}}
  if(showRange&&hover&&sel&&sel.ty==='place'&&buildable(hover.c,hover.r,TW[sel.k].trap)&&!p.tw.some(t=>t.c===hover.c&&t.r===hover.r)){
@@ -375,6 +431,7 @@ function drawMap(c,i,T,p,showRange){
   for(const cr of m.cr){const x=cr.x*T,y=cr.y*T;
    ell(c,x,y+.25*T,.3*T,.09*T,cr.owner<0?'rgba(0,0,0,.25)':COL[cr.owner]);
    if(cr.under){dMound(c,x,y,T*.8);continue}
+   if(cr.burn>0)circ(c,x,y,T*.32,'rgba(255,90,31,.35)');if(cr.scare>0)circ(c,x,y,T*.32,'rgba(217,168,38,.35)');
    PE[cr.k].draw(c,x,y,T*(cr.k==='ant'?.8:1));
    if(cr.pay)(cr.pay==='raid'?dCarrot:dCoin)(c,x+.3*T,y-.32*T,T*.32);
    if(cr.hp<cr.mx){c.fillStyle='#0008';c.fillRect(x-.3*T,y-.5*T,.6*T,.08*T);c.fillStyle='#7dff6a';c.fillRect(x-.3*T,y-.5*T,.6*T*cr.hp/cr.mx,.08*T)}}
@@ -384,6 +441,9 @@ function drawMap(c,i,T,p,showRange){
    else if(f.ty==='txt'){const y=(f.y-(1-k)*1.4)*T;c.globalAlpha=Math.min(1,k*2);(f.ic==='coin'?dCoin:dCarrot)(c,f.x*T-.35*T,y,T*.6);
     c.font=`700 ${Math.round(T*.55)}px Fredoka,sans-serif`;c.textAlign='left';c.textBaseline='middle';c.lineWidth=T*.12;c.strokeStyle='#3a2a14';c.strokeText(f.txt,f.x*T,y);c.fillStyle=f.col;c.fillText(f.txt,f.x*T,y);c.globalAlpha=1}
    else if(f.ty==='chomp'){c.globalAlpha=k;dFly(c,f.x*T,f.y*T,T*(1.3-k*.3));c.globalAlpha=1}
+   else if(f.ty==='hose'){c.strokeStyle=`rgba(124,199,255,${k})`;c.lineWidth=T*.16;c.beginPath();c.moveTo(f.x*T,f.y*T);c.lineTo(f.x2*T,f.y2*T);c.stroke()}
+   else if(f.ty==='scare'){c.strokeStyle=`rgba(217,168,38,${k})`;c.lineWidth=T*.08;c.setLineDash([T*.15,T*.12]);c.beginPath();c.arc(f.x*T,f.y*T,f.r*T*(1.1-k*.3),0,7);c.stroke();c.setLineDash([])}
+   else if(f.ty==='pepper')circ(c,(f.x2+(f.x-f.x2)*k)*T,(f.y2+(f.y-f.y2)*k)*T,T*.07,'#ff5a1f');
    else if(f.ty==='snap'){c.strokeStyle=`rgba(255,255,255,${k})`;c.lineWidth=T*.1;c.beginPath();c.arc(f.x*T,f.y*T,T*.5*(1.2-k),0,7);c.stroke()}
    else if(f.ty==='puff')circ(c,f.x*T,f.y*T,T*.35*(1.4-k),`rgba(255,255,255,${k*.7})`);
    else{c.globalAlpha=k;(f.ty==='coin'?dCoin:dCarrot)(c,f.x*T,(f.y-(1-k)*1.2)*T,T*.7);c.globalAlpha=1}}}
@@ -448,22 +508,32 @@ function roster(){
 const NM={gnome:['Gnome','Slingshot gnome. Long range, hits one pest at a time.'],spr:['Sprinkler','Soaks every pest in range and slows them for a moment.'],hive:['Beehive','Fast stings at close range. Good against swarms.'],
  fly:['Flytrap','Swallows a weakened pest whole, then needs 4 s to digest. Bites harder pests instead.'],comp:['Compost Heap','Doesn\'t fight. Earns you coins at the end of every round.'],
  mouse:['Mousetrap','Trap: goes on the path. Snaps hard on the first pest that steps on it, then reloads.'],mud:['Mud Puddle','Trap: goes on the path. Every pest crossing it slows way down.'],
+ scare:['Scarecrow','Every 5 s, pests near it panic and walk backward for a moment.'],hose:['Garden Hose','Sprays a long line that hits every pest along it.'],
+ pepper:['Pepper Plant','Sets pests on fire. Burning ignores armor.'],salt:['Salt Line','Trap: goes on the path. Burns snails badly, everything else a little.'],
+ crow:['Crows','A pair of fliers. They fly right over traps.'],
  beetle:['Beetles','A pair with hard shells. Every hit does 2 less damage, so stings barely scratch them.'],mole:['Moles','A group of 3. They tunnel under the middle of the path, where nothing can hit them.'],
  ant:['Ants','A swarm of 4. Cheap and weak, but they add up.'],bun:['Bunnies','A pair of fast runners.'],snail:['Snail','Slow, with lots of health.'],
  raid:['Steal carrots','Pests with this badge take carrots from every garden they get through and give them to you.'],smug:['Steal coins','Pests with this badge earn you coins for every garden they get through.']};
 const twStats=(k,l)=>{const D=TW[k];return{dmg:+(D.dmg*(1+.7*(l-1))).toFixed(1),rng:+(D.rng+.35*(l-1)).toFixed(2),rate:D.rate}};
 const ch=(lab,v,n)=>`<span class="st"><span class="sm">${lab}</span><b>${v}${n!=null&&n!==v?` <span class="up">→ ${n}</span>`:''}</b></span>`;
-function infoHTML(ty,k,l){
+function infoHTML(ty,k,l,sp){
  const head=(ic,sub)=>`<div class="ih">${img(ic)}<div><b>${NM[k][0]}</b>${sub?` <span class="sm">${sub}</span>`:''}<div class="sm">${NM[k][1]}</div></div></div>`;
- if(ty==='tw'){const D=TW[k],a=twStats(k,l||1),b=l&&l<3?twStats(k,l+1):null;
-  const L=l||1,nx=l&&l<3?L+1:null,cost=ch(l?'Upgrade cost':'Cost',l?(l<3?D.cost*l:'maxed'):D.cost);
-  let st;
-  if(D.earn){const e=v=>Math.round(D.earn*(1+.8*(v-1)));st=ch('Earns',e(L)+' coins a round',nx&&e(nx)+' coins a round')}
-  else if(D.mud){const m=v=>Math.round((D.mud-.05*(v-1))*100)+'% speed';st=ch('Where','on the path')+ch('Pests move at',m(L),nx&&m(nx))}
-  else if(D.trap)st=ch('Where','on the path')+ch('Snap damage',a.dmg,b&&b.dmg)+ch('Reloads','every 3 s');
-  else if(D.eat)st=ch('Swallows pests with health up to',D.eat*L,nx&&D.eat*nx)+ch('Bite damage',a.dmg,b&&b.dmg)+ch('Range',a.rng+' tiles',b&&b.rng+' tiles')+ch('Digest time','4 s');
-  else st=ch('Damage',a.dmg,b&&b.dmg)+ch('Range',a.rng+' tiles',b&&b.rng+' tiles')+ch('Shots / sec',a.rate)+ch('Hits',D.splash?'all in range':'1 pest')+(D.splash?ch('Slows','50% for 1.2 s'):'');
-  return head(IC.tw[k],l?`level ${l} of 3${b||nx?' (green = after upgrade)':''}`:'')+`<div class="sts">${st}${cost}</div>`}
+ if(ty==='tw'){const D=TW[k],L=l||1,nx=l&&l<2?l+1:null,cur={t:k,lvl:L,sp:sp},a=tstat(cur),b=nx?tstat({t:k,lvl:nx}):null;
+  const g=(lab,f,fmt=v=>v)=>{const v=f(a),n=b?f(b):null;return ch(lab,fmt(v),n!=null&&n!==v?fmt(n):null)};
+  const r1=v=>+v.toFixed(1),pct=v=>Math.round(v*100)+'% speed';
+  let st='';
+  if(D.trap)st+=ch('Where','on the path');
+  if(D.earn)st+=g('Earns',x=>x.earn,v=>v+' coins a round')+(a.boost?ch('Boost','+30% damage within 1.5 tiles'):'');
+  else if(D.mud)st+=g('Pests move at',x=>x.mud,pct)+(a.dot?ch('Thorns',a.dot+' damage/s'):'');
+  else if(D.salt)st+=g('Burns snails',x=>Math.round(x.salt),v=>v+'/s')+g('Burns others',x=>Math.round(x.salt2),v=>v+'/s');
+  else if(D.scare)st+=g('Scares for',x=>x.scare,v=>v+' s')+g('Every',x=>r1(1/x.rate),v=>v+' s')+g('Range',x=>r1(x.rng),v=>v+' tiles');
+  else if(D.eat)st+=g('Swallows pests with health up to',x=>x.eat)+g('Bite damage',x=>r1(x.dmg))+g('Digest time',x=>r1(1/x.rate),v=>v+' s')+g('Range',x=>r1(x.rng),v=>v+' tiles');
+  else if(D.trap)st+=g('Snap damage',x=>r1(x.dmg))+g('Reloads every',x=>r1(1/x.rate),v=>v+' s');
+  else{st+=g('Damage',x=>r1(x.dmg))+g('Range',x=>r1(x.rng),v=>v+' tiles')+g('Shots / sec',x=>r1(x.rate))+g('Hits',x=>D.splash?'all in range':D.pierce?'everything in a line':x.multi>1?x.multi+' pests':'1 pest');
+   if(D.splash)st+=g('Slows to',x=>x.slowF,pct);if(D.dot)st+=g('Burn',x=>r1(x.dot),v=>v+'/s for 3 s');if(a.ap)st+=ch('Armor','ignored')}
+  const spec=L>=3&&sp?SP[k][sp]:null;
+  const choice=l===2?'<div class="sm" style="margin-top:6px">Level 3: pick one</div><div class="sts">'+['a','b'].map(x=>ch(SP[k][x].n,SP[k][x].d)).join('')+'</div>':'';
+  return '<div class="ih">'+img(IC.tw[k])+'<div><b>'+(spec?spec.n:NM[k][0])+'</b> <span class="sm">'+(l?'level '+l+' of 3':'')+(b?' (green = after upgrade)':'')+'</span><div class="sm">'+(spec?spec.d:NM[k][1])+'</div></div></div><div class="sts">'+st+ch(l?'Upgrade cost':'Cost',l?(l<3?D.cost*l:'maxed'):D.cost)+'</div>'+choice}
  if(ty==='pe'){const Pd=PE[k];
   return head(IC.pe[k],'')+`<div class="sts">${ch('Health',Math.round(Pd.hp*(1+BAL.sent*(S.round-1))))}${ch('Speed',Pd.spd+' tiles/s')}${ch('Steals',Pd.dmg+(Pd.dmg>1?' carrots':' carrot')+' or '+Pd.loot+' coins each')}${Pd.armor?ch('Armor','−'+Pd.armor+' per hit'):''}${Pd.dig?ch('Underground','middle third of the path'):''}${ch('Your income','+'+Pd.inc+' every round')}${ch('Cost',Pd.cost+' for '+Pd.n)}</div>`}
  if(ty==='pay')return head(k==='raid'?IC.carrot:IC.coin,'');
@@ -473,7 +543,7 @@ let hov=null;
 function info(){
  const el=$('info');if(!el||!S||S.phase!=='build')return;const p=P();
  const t=sel&&sel.ty==='tw'?p.tw[sel.i]:null;
- el.innerHTML=hov?infoHTML(hov.ty,hov.k,hov.l):t?infoHTML('tw',t.t,t.lvl):sel&&sel.ty==='place'?infoHTML('tw',sel.k):'<span class="sm">Point at anything to see what it does. Click a planted defender to upgrade or sell it.</span>';
+ el.innerHTML=hov?infoHTML(hov.ty,hov.k,hov.l,hov.sp):t?infoHTML('tw',t.t,t.lvl,t.sp):sel&&sel.ty==='place'?infoHTML('tw',sel.k):'<span class="sm">Point at anything to see what it does. Click a planted defender to upgrade or sell it.</span>';
 }
 function trayBuild(){
  const i=meIdx(),p=P();
@@ -482,7 +552,7 @@ function trayBuild(){
  const t=sel&&sel.ty==='tw'?p.tw[sel.i]:null;
  let h=`<div class="box"><h3>Defenders <span class="sm">(click one, then the grass. Traps go on the path)</span></h3><div class="${t?'row':'grid'}">`;
  if(t){const up=TW[t.t].cost*t.lvl,ref=Math.floor(t.spent*.6);
-  h+=`<button id="bUp" ${t.lvl>=3||p.coins<up?'disabled':''}>${img(IC.tw[t.t])}${t.lvl>=3?'Max level':`Upgrade ${img(IC.coin)}${up}`}</button><button id="bSell">Sell +${ref}</button><button id="bX">Done</button>`}
+  h+=(t.lvl===2?['a','b'].map(x=>`<button class="shop" data-sp="${x}" ${p.coins<up?'disabled':''}><span>${SP[t.t][x].n}</span><span class="pr">level 3 ${img(IC.coin)}${up}</span></button>`).join('')+'</div><div class="row">':`<button id="bUp" ${t.lvl>=3||p.coins<up?'disabled':''}>${img(IC.tw[t.t])}${t.lvl>=3?'Max level':`Upgrade ${img(IC.coin)}${up}`}</button>`)+`<button id="bSell">Sell +${ref}</button><button id="bX">Done</button>`}
  else h+=Object.keys(TW).map(k=>`<button class="shop ${sel&&sel.ty==='place'&&sel.k===k?'on':''}" data-tw="${k}" ${p.coins<TW[k].cost?'disabled':''}>${img(IC.tw[k])}<span>${NM[k][0]}</span><span class="pr">${img(IC.coin)}${TW[k].cost}</span></button>`).join('');
  h+=`</div></div><div class="box"><h3>Send pests to ${img(IC.gnome[nxt(i)])}${esc(pname(nxt(i)))}</h3><div class="row">`+
   ['raid','smug'].map(k=>`<button data-pay="${k}" class="${pay===k?'on':''}">${img(k==='raid'?IC.carrot:IC.coin)}${NM[k][0]}</button>`).join('')+
@@ -642,8 +712,8 @@ setInterval(()=>{
 },400);
 
 /* ---------- input ---------- */
-$('tray').addEventListener('pointerover',e=>{const b=e.target.closest('[data-tw],[data-pe],[data-pay],[data-q]');
- const n=b?(b.dataset.tw?{ty:'tw',k:b.dataset.tw}:b.dataset.pe?{ty:'pe',k:b.dataset.pe}:b.dataset.pay?{ty:'pay',k:b.dataset.pay}:{ty:'pe',k:P()?.sends[+b.dataset.q]?.k}):null;
+$('tray').addEventListener('pointerover',e=>{const b=e.target.closest('[data-tw],[data-pe],[data-pay],[data-q],[data-sp]');const tt=sel&&sel.ty==='tw'&&P()?P().tw[sel.i]:null;
+ const n=b?(b.dataset.tw?{ty:'tw',k:b.dataset.tw}:b.dataset.pe?{ty:'pe',k:b.dataset.pe}:b.dataset.pay?{ty:'pay',k:b.dataset.pay}:b.dataset.sp?(tt&&{ty:'tw',k:tt.t,l:3,sp:b.dataset.sp}):{ty:'pe',k:P()?.sends[+b.dataset.q]?.k}):null;
  if(JSON.stringify(n)!==JSON.stringify(hov)){hov=n&&n.k?n:null;info()}});
 $('tray').addEventListener('pointerleave',()=>{hov=null;info()});
 $('hud').addEventListener('click',e=>{if(e.target.closest('#mute')){muted=!muted;try{localStorage.setItem('gr_mute',muted?'1':'0')}catch(x){}hudS='';hud(S.phase==='wave'?S.view:Math.max(0,meIdx()));if(!muted)snd('ding')}});
@@ -656,7 +726,7 @@ $('tray').addEventListener('click',e=>{
  else if(b.dataset.pay)pay=b.dataset.pay;
  else if(b.dataset.pe){const Pd=PE[b.dataset.pe];if(p.coins>=Pd.cost){p.coins-=Pd.cost;p.inc+=Pd.inc;p.sends.push({k:b.dataset.pe,pay});snd('plant',.6)}}
  else if(b.dataset.q){const s=p.sends.splice(+b.dataset.q,1)[0];p.coins+=PE[s.k].cost;p.inc-=PE[s.k].inc}
- else if(b.id==='bUp'){const t=p.tw[sel.i],c=TW[t.t].cost*t.lvl;if(t.lvl<3&&p.coins>=c){p.coins-=c;t.spent+=c;t.lvl++;snd('up')}}
+ else if(b.id==='bUp'||b.dataset.sp){const t=p.tw[sel.i],c=TW[t.t].cost*t.lvl;if(t.lvl<3&&p.coins>=c){p.coins-=c;t.spent+=c;t.lvl++;if(b.dataset.sp)t.sp=b.dataset.sp;snd('up')}}
  else if(b.id==='bSell'){const t=p.tw.splice(sel.i,1)[0];p.coins+=Math.floor(t.spent*.6);sel=null;snd('sell')}
  else if(b.id==='bX')sel=null;
  else if(b.id==='done'){sel=null;if(MODE==='net'){submit();return}
@@ -664,7 +734,7 @@ $('tray').addEventListener('click',e=>{
  hud(meIdx());trayBuild();
 });
 const cell=e=>{const r=cv.getBoundingClientRect();return{c:Math.floor((e.clientX-r.left)/T),r:Math.floor((e.clientY-r.top)/T)}};
-cv.addEventListener('pointermove',e=>{hover=cell(e);if(S&&S.phase==='build'&&P()){const t=P().tw.find(t=>t.c===hover.c&&t.r===hover.r),n=t?{ty:'tw',k:t.t,l:t.lvl}:null;if(JSON.stringify(n)!==JSON.stringify(hov)){hov=n;info()}}});
+cv.addEventListener('pointermove',e=>{hover=cell(e);if(S&&S.phase==='build'&&P()){const t=P().tw.find(t=>t.c===hover.c&&t.r===hover.r),n=t?{ty:'tw',k:t.t,l:t.lvl,sp:t.sp}:null;if(JSON.stringify(n)!==JSON.stringify(hov)){hov=n;info()}}});
 cv.addEventListener('pointerleave',()=>{hover=null;if(hov){hov=null;info()}});
 cv.addEventListener('pointerdown',e=>{
  if(!S||S.phase!=='build'||(MODE==='net'&&(ready||SEAT<0)))return;
