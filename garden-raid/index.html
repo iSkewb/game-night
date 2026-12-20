@@ -504,6 +504,7 @@ function step(dt){
    const inR=m.cr.filter(c=>!c.under&&c.hp>0&&(D.trap?!PE[c.k].fly&&Math.floor(c.x)===t.c&&Math.floor(c.y)===t.r:Math.hypot(c.x-tx,c.y-ty)<=st.rng));if(!inR.length)return;
    W.cd[i][ti]=1/st.rate;
    const first=inR.reduce((a,b)=>b.d>a.d?b:a);
+   (W.atk=W.atk||W.maps.map(()=>({})))[i][ti]={t:W.t,a:Math.atan2(first.y-ty,first.x-tx)}; // for attack animations
    if(D.scare){inR.forEach(c=>{if(!c.sc||c.scare<-2.5){c.scare=st.scare;c.sc=1}});m.fx.push({ty:'scare',x:tx,y:ty,r:st.rng,t:.5,m:.5})}
    else if(D.splash){inR.forEach(c=>{hit(c,st.dmg,st.ap);c.slow=st.slowT;c.slowF=st.slowF});m.fx.push({ty:'ring',x:tx,y:ty,r:st.rng,t:.35,m:.35})}
    else if(D.eat){const g=inR.find(c=>c.hp<=st.eat)||first;if(g.hp<=st.eat)g.hp=0;else hit(g,st.dmg,st.ap);m.fx.push({ty:'chomp',x:g.x,y:g.y,t:.4,m:.4})}
@@ -703,16 +704,28 @@ function baked(key,T,fn){
 }
 const blit=(c,b)=>c.drawImage(b.c,-b.E,-b.E,2*b.E,2*b.E);
 const PCOL={ant:'#3a2418',bun:'#ece6dc',snail:'#c0702a',beetle:'#2f6f6a',mole:'#6e5a4e',crow:'#1d1d24'};
+// attack animations: a short squash, lean, lunge or recoil right after a defender fires (age = seconds since the shot, a = angle to target)
+function atkAnim(c,k,age,a,T){
+ const P=(d)=>age<d?1-age/d:0,cs=Math.cos(a),sn=Math.sin(a),side=cs<0?-1:1;let q;
+ if(k==='gnome'&&(q=P(.32))){const sw=Math.sin((1-q)*Math.PI);c.translate(0,-.07*T*sw);c.rotate(side*.32*q*Math.sin(q*Math.PI));c.scale(1+.1*q,1-.1*q)}
+ else if(k==='spr'&&(q=P(.35))){c.rotate(q*.8);c.scale(1+.14*q,1+.14*q)}
+ else if(k==='hive'&&(q=P(.3))){c.scale(1+.12*q,1-.06*q);c.rotate(Math.sin(age*50)*.08*q)}
+ else if(k==='fly'&&(q=P(.4))){c.translate(cs*.16*T*q,sn*.16*T*q);c.scale(1+.25*q,1+.25*q)}
+ else if(k==='hose'&&(q=P(.28))){c.translate(-cs*.1*T*q,-sn*.1*T*q);c.scale(1+.06*q,1-.06*q)}
+ else if(k==='pepper'&&(q=P(.32))){c.rotate(Math.sin(age*60)*.16*q);c.scale(1+.08*q,1+.08*q)}
+ else if(k==='scare'&&(q=P(.5))){const sw=Math.sin((1-q)*Math.PI);c.translate(0,-.14*T*sw);c.scale(1+.15*q,1-.05*q)}
+}
 function drawMap(c,i,T,p,showRange){
  c.drawImage(bgFor(T),0,0,GW*T,GH*T);c.lineCap=c.lineJoin='round';
  const hp=W?liveHp(i):p.hp;
  const cb=baked('carrot',T,(g,s)=>dCarrot(g,0,0,s*.55));for(let k=0;k<hp;k++){const sw=Math.sin(ANIM*2+k)*.02*T;c.save();c.translate((k+.5)*(GW*T/Math.max(20,hp))+sw,11.58*T);blit(c,cb);c.restore()}
  for(const t of [...p.tw].sort((a,b)=>(TW[b.t].trap||0)-(TW[a.t].trap||0))){const tx=(t.c+.5)*T,ty=(t.r+.5)*T,ph=t.c*1.7+t.r;
   const tk=t.t+t.lvl+(t.lvl>2?t.sp:'')+(t.t==='gnome'?i:''),tb=baked(tk,T,(g,s)=>{TW[t.t].draw(g,0,0,s,COL[i]);dSkin(g,t.t,t.lvl,t.sp,s,COL[i])});
-  if(TW[t.t].trap){c.save();c.translate(tx,ty);blit(c,tb);c.restore()}
+  const ak=W&&W.atk&&W.atk[i][p.tw.indexOf(t)],age=ak?W.t-ak.t:9;
+  if(TW[t.t].trap){c.save();c.translate(tx,ty);if(age<.35&&t.t==='mouse'){const k=1-age/.35;c.scale(1+.18*k,1-.32*k)}blit(c,tb);c.restore()}
   else{c.save();c.translate(tx,ty);if(t.lvl>1)blit(c,baked('pl'+t.lvl+t.sp,T,(g,s)=>dPlinth(g,t.lvl,t.sp,s)));const sc=t.t==='scare'&&t.lvl>2&&t.sp==='b'?1.18:t.t==='fly'&&t.lvl>2&&t.sp==='a'?1.25:1;c.scale(sc,sc);
    if(t.t==='fly'||t.t==='pepper'||t.t==='scare')c.rotate(Math.sin(ANIM*1.5+ph)*.06);
-   c.translate(0,t.t==='gnome'?Math.sin(ANIM*2.5+ph)*.025*T:0);blit(c,tb);c.restore()}
+   c.translate(0,t.t==='gnome'?Math.sin(ANIM*2.5+ph)*.025*T:0);if(age<.5)atkAnim(c,t.t,age,ak.a,T);blit(c,tb);c.restore()}
   if(t.t==='hive')for(let b=0;b<2;b++){const a=ANIM*4+b*Math.PI+ph;circ(c,tx+Math.cos(a)*.32*T,ty-.12*T+Math.sin(a)*.14*T,.045*T,'#ffd21f');circ(c,tx+Math.cos(a)*.32*T,ty-.12*T+Math.sin(a)*.14*T,.02*T,'#222')}
   if(t.t==='spr')for(let b=0;b<3;b++){const a=ANIM*2+b*2.09;circ(c,tx+Math.cos(a)*.42*T,ty+Math.sin(a)*.36*T,.035*T,'rgba(200,235,255,.9)')}
   if(t.t==='comp'&&Math.sin(ANIM*3+ph)>.6)circ(c,tx+.1*T,ty-.35*T-((ANIM*20+ph*10)%10)*.01*T,.03*T,'rgba(255,255,255,.5)');
