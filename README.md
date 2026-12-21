@@ -6,7 +6,9 @@ Filter by how many people are playing and how much time you have, or press **Pic
 
 ## Merchant Tides online rooms
 
-Merchant Tides (`merchant-tides/`) saves online rooms to the Herd Mind Firebase project under `merchant-tides/games/`. The `merchant-tides` block in `merchant-tides/database.rules.json` must be added to that project's Realtime Database rules, alongside the existing `rooms`, `overclock` and `starjack` blocks. Add `?emu=localhost` to the page address to test against the Firebase emulator.
+The main game (`merchant-tides/index.html`) uses the party kit and the shared `rooms/CODE` rooms, so it needs no rules change. The captain whose turn it is writes the whole game state to `pub/s`; there is no host. Test with `?local` in several tabs (`&fast` shortens the away timer); `window.MT` exposes the state.
+
+Merchant Tides: Classic (`merchant-tides/classic.html`) saves online rooms to the Herd Mind Firebase project under `merchant-tides/games/`. The `merchant-tides` block in `merchant-tides/database.rules.json` must be added to that project's Realtime Database rules, alongside the existing `rooms`, `overclock` and `starjack` blocks. Add `?emu=localhost` to the page address to test against the Firebase emulator.
 
 ## Tongue Tied and the party kit
 
