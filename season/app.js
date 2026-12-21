@@ -148,7 +148,7 @@ function renderLog() {
   const g = L.g && GAME[L.g], mult = C.finaleTonight ? FINALE_X : 1;
   const ids = Object.keys(data.players || {}).filter(p => !data.players[p].out || L.played.has(p));
   const gain = g && logValid() ? basePoints(logResult()) : {};
-  const tiles = GAMES.map(x => `<button class="tile ${L.g === x.g ? 'on' : ''}" data-g="${x.g}"><span class="e">${x.icon}</span>${esc(x.name)}${x.w ? `<small>×${x.w} points</small>` : x.mode === 'team' ? '<small>teams</small>' : x.mode === 'coop' ? '<small>co-op</small>' : ''}</button>`).join('');
+  const tiles = GAMES.filter(x => !x.hidden || L.g === x.g).map(x => `<button class="tile ${L.g === x.g ? 'on' : ''}" data-g="${x.g}"><span class="e">${x.icon}</span>${esc(x.name)}${x.w ? `<small>×${x.w} points</small>` : x.mode === 'team' ? '<small>teams</small>' : x.mode === 'coop' ? '<small>co-op</small>' : ''}</button>`).join('');
   let res = '';
   if (g) {
     const played = ids.filter(p => L.played.has(p));

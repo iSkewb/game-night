@@ -8,6 +8,7 @@
 
 // mode: rank = tap in finishing order, team = tap the winners, coop = the group won or lost together
 // w: point multiplier (long strategy games count double)
+// hidden: not offered when logging a game (on hold), but old results still show
 export const GAMES = [
   { g: 'star-jack', name: 'Star Jack', icon: '🃏', mode: 'rank' },
   { g: 'ironclad', name: 'Ironclad', icon: '⚔️', mode: 'rank', w: 2 },
@@ -15,7 +16,7 @@ export const GAMES = [
   { g: 'voyage', name: 'Voyage', icon: '🎲', mode: 'rank' },
   { g: 'overclock', name: 'Overclock', icon: '🚀', mode: 'rank' },
   { g: 'garden-raid', name: 'Garden Raid', icon: '🥕', mode: 'rank' },
-  { g: 'smash-grab', name: 'Smash & Grab', icon: '💰', mode: 'rank' },
+  { g: 'smash-grab', name: 'Smash & Grab', icon: '💰', mode: 'rank', hidden: 1 }, // on hold: kept so old results still render
   { g: 'undercroft', name: 'Undercroft', icon: '🗝️', mode: 'coop' },
   { g: 'herd-mind', name: 'Herd Mind', icon: '🐑', mode: 'rank' },
   { g: 'tongue-tied', name: 'Tongue Tied', icon: '🤐', mode: 'team' },
