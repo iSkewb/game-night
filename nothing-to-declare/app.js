@@ -1,3 +1,4 @@
+import { BAL, VAL, COUNTS, isBad as ruleBad, openCrate, scoreStalls } from './rules.js';
 import { makeStore, newRoomCode, esc, shuffle, ls, Q, sfx, unlockAudio, isMuted, toggleMute } from '../kit/party.js';
 
 // ---------- settings ----------
@@ -26,11 +27,10 @@ const SVG = {
 const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${SVG[n]}</svg>`;
 // 0-2 are legal goods, 3-5 are contraband
 export const GOODS = [
-  { n: 'Tea', i: ico('tea'), v: 2 }, { n: 'Tools', i: ico('tools'), v: 3 }, { n: 'Silk', i: ico('silk'), v: 4 },
-  { n: 'Fireworks', i: ico('fireworks'), v: 6 }, { n: 'Parrots', i: ico('parrot'), v: 7 }, { n: 'Fake crowns', i: ico('crown'), v: 9 },
-];
-const COUNTS = [36, 30, 24, 14, 10, 6];
-const HAND = 6, MAXPACK = 5, START = 20, FINE = 2, TIP = 2, BONUS = [6, 3];
+  { n: 'Tea', i: ico('tea') }, { n: 'Tools', i: ico('tools') }, { n: 'Silk', i: ico('silk') },
+  { n: 'Fireworks', i: ico('fireworks') }, { n: 'Parrots', i: ico('parrot') }, { n: 'Fake crowns', i: ico('crown') },
+].map((g, t) => ({ ...g, v: VAL[t] }));
+const HAND = BAL.hand, MAXPACK = BAL.maxPack, START = BAL.start, TIP = BAL.tip, BONUS = BAL.bonus; // numbers live in rules.js
 // Order of the day: one per round, round 1 is always the quiet shift
 const LAWS = [
   { id: 'calm', n: 'Quiet shift', i: ico('sun'), t: 'Nothing unusual today.' },
@@ -60,9 +60,8 @@ const orderOf = g => arr(g?.order);
 const inspOf = g => { const o = orderOf(g); return o.length ? o[(g.r || 0) % o.length] : null; };
 const shipOf = g => orderOf(g).filter(id => id !== inspOf(g));
 const lawOf = g => LAWS.find(l => l.id === arr(g?.laws)[g.r || 0]) || LAWS[0];
-const fineOf = l => l.id === 'double' ? FINE * 2 : FINE;
-const capOf = l => l.id === 'cap' ? 3 : 99;
-const isBad = (c, d, l) => c !== d || c === l.ban;
+const capOf = l => l.id === 'cap' ? BAL.cap : 99;
+const isBad = (c, d, l) => ruleBad(c, d, l.id);
 const role = () => !G || !orderOf(G).includes(me()) ? 'watch' : inspOf(G) === me() ? 'insp' : 'ship';
 const hand = id => arr(G?.hands?.[id]);
 const coins = id => G?.coins?.[id] || 0;
@@ -73,20 +72,8 @@ const chip = (id, extra = '') => `<span class="pchip ${id === me() ? 'me' : ''} 
 const offer = (g, id) => Math.max(0, Math.min(pub?.bribe?.[id] || 0, capOf(lawOf(g)), g.coins?.[id] || 0));
 
 export function finalScores(g) {
-  const ids = orderOf(g), out = {};
-  ids.forEach(id => { const st = stallOf(g, id); out[id] = { coins: g.coins?.[id] || 0, goods: st.reduce((s, n, t) => s + n * GOODS[t].v, 0), bonus: 0, tags: [] }; });
-  [0, 1, 2].forEach(t => {
-    const cs = ids.map(id => stallOf(g, id)[t]), top = Math.max(...cs);
-    if (top <= 0) return;
-    const firsts = ids.filter((_, i) => cs[i] === top);
-    firsts.forEach(id => { out[id].bonus += BONUS[0]; out[id].tags.push({ t, pts: BONUS[0] }); });
-    if (firsts.length === 1) {
-      const sec = Math.max(...cs.filter(c => c < top), 0);
-      if (sec > 0) ids.filter((_, i) => cs[i] === sec).forEach(id => { out[id].bonus += BONUS[1]; out[id].tags.push({ t, pts: BONUS[1] }); });
-    }
-  });
-  ids.forEach(id => { out[id].total = out[id].coins + out[id].goods + out[id].bonus; });
-  return out;
+  const ids = orderOf(g);
+  return scoreStalls(ids, Object.fromEntries(ids.map(id => [id, stallOf(g, id)])), g.coins || {});
 }
 
 // ---------- actions ----------
@@ -135,13 +122,11 @@ function resolve(g, id, v) {
   if (v !== 'open' && l.id === 'quota' && !opened && pending === 1) v = 'open';
   let b = 0;
   if (v === 'bribe') { b = offer(g, id); if (b <= 0) v = 'pass'; }
-  const bad = cards.filter(c => isBad(c, d, l));
-  let pay = 0, keep = cards;
+  let pay = 0, keep = cards, bad = [];
   if (v === 'bribe') { cn[id] -= b; cn[I] += b; }
   if (v === 'open') {
-    const f = fineOf(l);
-    if (!bad.length) { pay = Math.min(f * cards.length, cn[I]); cn[I] -= pay; cn[id] += pay; }
-    else { pay = -Math.min(f * bad.length, cn[id]); cn[id] += pay; cn[I] -= pay; keep = cards.filter(c => !isBad(c, d, l)); disc.push(...bad); }
+    const o = openCrate(cards, d, l.id, cn[id], cn[I]);
+    bad = o.bad; keep = o.keep; pay = o.pay; cn[id] += pay; cn[I] -= pay; disc.push(...bad);
   }
   const st = stallOf(g, id); keep.forEach(c => st[c]++);
   res[id] = { v, b, pay, n: cards.length, bad: v === 'open' ? bad.length : 0, ...(v === 'open' ? { cards } : {}) };
@@ -397,12 +382,12 @@ function crateHTML(id) {
     <div class="who">${chip(id)}</div><div class="box">${body}</div><div class="foot">${foot}</div></div>`;
 }
 function promptHTML() {
-  const ph = G.phase, rl = role(), I = inspOf(G), nm = esc(nameOf(I));
+  const ph = G.phase, rl = role(), I = inspOf(G), nm = esc(nameOf(I)), l = lawOf(G);
   if (ph === 'pack') return rl === 'ship' ? (pub?.packs?.[me()] ? ['Crate sealed', 'Waiting for the others.'] : ['Pack your crate', 'Pick 1 to 5 cards, then choose what you will claim is inside.'])
     : rl === 'insp' ? ['You are the inspector', 'The shippers are packing. Get suspicious.'] : ['Packing…', ''];
   if (ph === 'tip') return rl === 'ship' ? (pub?.tips?.[me()] != null ? ['Tip sent', 'Waiting for the others.'] : ['Tip off the inspector?', 'Point at one crate you think is dirty. If it gets opened and busted, you earn coins.'])
     : ['Tips are coming in', 'Shippers are quietly pointing at each other.'];
-  if (ph === 'inspect') return rl === 'insp' ? ['Inspect the crates', 'Grill them out loud. Wave through, take a bribe, or open it.']
+  if (ph === 'inspect') return rl === 'insp' ? ['Inspect the crates', `Open an honest crate and you pay ${coin(BAL.honest * (l.id === 'double' ? 2 : 1))} a card. Catch contraband and they pay you ${coin(BAL.fineC * (l.id === 'double' ? 2 : 1))} a card.`]
     : rl === 'ship' ? (G.res?.[me()] ? ['You are through', `Watch ${nm} deal with the rest.`] : [`Talk your way past ${nm}`, 'Swear it is all legal. Add a bribe if you are nervous.']) : [`${nm} is inspecting`, ''];
   return ['Shift over', G.r + 1 >= G.total ? 'That was the last round.' : `Next inspector: ${esc(nameOf(orderOf(G)[(G.r + 1) % orderOf(G).length]))}`];
 }

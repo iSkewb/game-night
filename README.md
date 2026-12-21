@@ -18,7 +18,7 @@ Name Drop (`name-drop/`) is a three-round fishbowl-style game (talk, one word, t
 
 ## Nothing to Declare
 
-Nothing to Declare (`nothing-to-declare/`) is a bluffing card game for 3 to 6 on the party kit and the same Firebase rooms as Tongue Tied (no rules change needed). Pack a crate, claim one legal good, and get it past the inspector by talking, bribing or luck. Goods, laws and timers are constants at the top of `nothing-to-declare/app.js`. Hands and crates are stored in the room's shared data and hidden only by the page, so it relies on friends not peeking with browser tools. Test with `?local` in several tabs (`&fast` shortens the timers); `window.NTD` exposes the game state.
+Nothing to Declare (`nothing-to-declare/`) is a bluffing card game for 3 to 6 on the party kit and the same Firebase rooms as Tongue Tied (no rules change needed). Pack a crate, claim one legal good, and get it past the inspector by talking, bribing or luck. The balance numbers (card values, deck, fines, payouts, bonuses) live in `nothing-to-declare/rules.js`, which the page and the bot sim share. `node nothing-to-declare/sim/sim.js 3000 4 '{"BAL":{"fineC":5}}'` plays bot games and prints how honest, sneaky and smuggler styles score against lazy to strict inspectors (100% = table average) and what an inspector earns per crate opened; `sim/grid.sh` sweeps several numbers. Hands and crates are stored in the room's shared data and hidden only by the page, so it relies on friends not peeking with browser tools. Test with `?local` in several tabs (`&fast` shortens the timers); `window.NTD` exposes the game state.
 
 ## Crooked Crown
 
