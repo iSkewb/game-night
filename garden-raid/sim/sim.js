@@ -43,7 +43,7 @@ function botBuild(p,b,round){
   else break;
  }
  const ks=NEW?['ant','bun','snail','beetle','mole','crow']:['ant','bun','snail'];
- for(let g=0;g<40;g++){const k=ks[Math.floor(rnd()*ks.length)];if(PE[k].cost>sendB||PE[k].cost>p.coins)break;
+ for(let g=0;g<40;g++){const k=ks[Math.floor(rnd()*ks.length)];if(PE[k].from&&round<PE[k].from)continue;if(PE[k].cost>sendB||PE[k].cost>p.coins)break;
   sendB-=PE[k].cost;p.coins-=PE[k].cost;p.inc+=PE[k].inc;p.sends.push({k,pay:b.pay==='mix'?(rnd()<.5?'raid':'smug'):b.pay})}
 }
 const BALv=api.BAL;
