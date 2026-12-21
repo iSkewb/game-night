@@ -1,32 +1,35 @@
-:root{--a:#ff8a3d;--b:#7b6cff;--bg:#14112e}
-body{background:radial-gradient(1200px 600px at 50% -10%,#2f2870,var(--bg))}
-.ncard{background:var(--card);color:var(--cardink);border-radius:22px;padding:18px 20px 20px;width:min(380px,100%);box-shadow:0 10px 0 #0c0920,0 24px 50px #0007;text-align:center;position:relative;margin:0 auto}
-.ncard .nm{font:700 clamp(30px,3.6vw,44px)/1.05 Fredoka,sans-serif;margin-top:6px}
-.ncard .hint{font:700 17px/1.35 Nunito,sans-serif;color:#5b4f80;margin-top:10px}
-.ncard .own{font:800 12px Nunito,sans-serif;color:var(--a);text-transform:uppercase;letter-spacing:.08em;margin-top:8px}
-.ncard .pts{color:var(--a);font-size:18px;letter-spacing:3px}
-.ncard.small{width:min(260px,100%);padding:12px}.ncard.small .nm{font-size:28px}.ncard.small .hint{font-size:14px}
+/* Name Drop: midnight-blue table on top of the shared card-table look */
+:root{--bg:#1a2340;--bg2:#243058;--panel:#141b33;--line:#36436f;--mute:#aab3d1;--a:#f08a4b;--b:#a99bf5}
+.tcard.tb .word{color:#fff}
+.ncard{background:var(--card);color:var(--cardink);border-radius:12px;padding:22px 22px 24px;width:min(380px,100%);box-shadow:0 2px 0 #cfc4a8,0 14px 30px #0007;text-align:center;position:relative;margin:0 auto}
+.ncard::before{content:'';position:absolute;inset:7px;border:1px solid #1f1b1630;border-radius:7px;pointer-events:none}
+.ncard .nm{font:700 clamp(30px,3.6vw,44px)/1.05 var(--serif);margin-top:8px}
+.ncard .hint{font:600 17px/1.35 var(--sans);color:#5d5648;margin-top:12px}
+.ncard .own{font:700 12px var(--sans);color:#b4541f;text-transform:uppercase;letter-spacing:.1em;margin-top:8px}
+.ncard .pts{color:#b4541f;font-size:15px;letter-spacing:4px}
+.ncard.small{width:min(260px,100%);padding:16px 14px}.ncard.small .nm{font-size:28px}.ncard.small .hint{font-size:14px}
 .hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
-.hand .ncard{width:100%;cursor:pointer;box-shadow:0 6px 0 #0c0920;transition:transform .1s;padding:14px}
-.hand .ncard .nm{font-size:26px}.hand .ncard .hint{font-size:14px}
+.hand .ncard{width:100%;cursor:pointer;box-shadow:0 2px 0 #cfc4a8,0 6px 14px #0006;transition:transform .1s;padding:18px 14px}
+.hand .ncard .nm{font-size:25px}.hand .ncard .hint{font-size:14px}
 .hand .ncard:hover{transform:translateY(-3px)}
-.hand .ncard.sel{outline:5px solid var(--gold);transform:rotate(-2deg)}
-.hand .ncard.sel::after{content:'✓';position:absolute;top:-12px;right:-12px;width:34px;height:34px;border-radius:50%;background:var(--gold);color:#2a1d00;font:900 20px/34px Nunito,sans-serif}
-.pchip.done{outline:2px solid var(--green)}.pchip.wait{opacity:.5}
+.hand .ncard.sel{outline:3px solid var(--gold);outline-offset:2px;transform:rotate(-1.5deg)}
+.hand .ncard.sel::after{content:'✓';position:absolute;top:-11px;right:-11px;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#241a05;font:700 18px/32px var(--sans)}
+.pchip.done{border-color:var(--green)}.pchip.wait{opacity:.5}
 .rounds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.rd{background:var(--bg);border-radius:14px;padding:8px;text-align:center;font-weight:800;font-size:13px;color:var(--mute)}
-.rd b{display:block;font:700 26px Fredoka,sans-serif}
-.rd.now{background:var(--gold);color:#2a1d00}.rd.past{opacity:.45}
-.rulechip{display:inline-block;margin:8px 0 4px;background:var(--gold);color:#2a1d00;border-radius:999px;padding:2px 12px;font-weight:900;font-size:14px}
-#pad{width:100%;max-width:760px;aspect-ratio:1000/625;border-radius:18px;background:var(--card);display:block;margin:16px auto 0;box-shadow:0 8px 0 #0c0920;touch-action:none}
-#pad.draw{cursor:crosshair;outline:4px dashed var(--gold);outline-offset:4px}
+.rd{background:#0004;border:1px solid var(--line);border-radius:6px;padding:9px 6px 6px;text-align:center;font-weight:700;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.rd b{display:block;font:700 26px/1.1 var(--sans)}
+.rd.now{background:var(--gold);border-color:var(--gold);color:#241a05}.rd.past{opacity:.45}
+.rulechip{display:inline-block;margin:8px 0 4px;background:var(--gold);color:#241a05;border-radius:4px;padding:5px 10px 2px;font-weight:700;font-size:13px;letter-spacing:.07em;text-transform:uppercase}
+#pad{width:100%;max-width:760px;aspect-ratio:1000/625;border-radius:8px;background:var(--card);display:block;margin:16px auto 0;box-shadow:0 2px 0 #cfc4a8,0 12px 26px #0007;touch-action:none}
+#pad.draw{cursor:crosshair;outline:2px dashed var(--gold);outline-offset:5px}
 .skrow{display:grid;gap:16px;align-items:start}
 @media(min-width:1150px){.skrow{grid-template-columns:260px 1fr}.skrow .ncard{width:100%}.skrow #pad{margin-top:0}}
-button.buzzer.foul{width:150px;height:150px;font-size:34px;margin-top:0;background:radial-gradient(circle at 35% 30%,#ffb38a,#ff6a2b 60%,#8a3010)}
+button.buzzer.foul{width:150px;height:150px;font-size:30px;margin-top:0;background:#d9702b;border-color:#8f4313;box-shadow:0 8px 0 #5c2a0c,0 18px 34px #0008,inset 0 6px 0 #fff3}
 .writes{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px}
-.wcard{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:0 6px 0 #0c0920}
-.wcard .wn{font:700 24px Fredoka,sans-serif;color:var(--a);width:28px;text-align:center}
-.wcard input{background:transparent;border:0;border-bottom:2px dashed #c9bfe6;border-radius:0;color:var(--cardink);font:700 22px Fredoka,sans-serif;min-height:44px;padding:4px 2px;flex:1}
-.wcard input:focus-visible{outline:none;border-bottom-color:var(--a)}
-.wcard button.ghost{color:var(--cardink);border-color:#c9bfe6;min-height:36px}
+.wcard{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:8px;padding:10px 14px;box-shadow:0 2px 0 #cfc4a8,0 6px 14px #0006}
+.wcard .wn{font:700 22px/1 var(--sans);color:#b4541f;width:26px;text-align:center;padding-top:4px}
+.wcard input{background:transparent;border:0;border-bottom:1px dashed #1f1b1660;border-radius:0;color:var(--cardink);font:700 22px var(--serif);min-height:44px;padding:4px 2px;flex:1}
+.wcard input::placeholder{color:#1f1b1670}
+.wcard input:focus-visible{outline:none;border-bottom:2px solid #b4541f}
+.wcard button.ghost{color:var(--cardink);border-color:#1f1b1650;min-height:34px}
 @media(max-width:560px){.writes{grid-template-columns:1fr}}

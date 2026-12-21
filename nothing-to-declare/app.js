@@ -3,24 +3,45 @@ import { makeStore, newRoomCode, esc, shuffle, ls, Q, sfx, unlockAudio, isMuted,
 // ---------- settings ----------
 const FAST = Q.has('fast');
 const T = FAST ? { pack: 8, tip: 5, crate: 4, end: 6 } : { pack: 45, tip: 20, crate: 20, end: 30 };
+// Drawn icons (no emoji, so they look the same on every computer)
+const SVG = {
+  tea: `<path fill="#2f7d57" d="M4 10h13v3.5a6.5 6.5 0 0 1-13 0z"/><path fill="none" stroke="#2f7d57" stroke-width="2" d="M17 11h1.2a2.4 2.4 0 0 1 0 4.8h-1.6"/><path fill="none" stroke="#2f7d57" stroke-width="1.6" stroke-linecap="round" d="M8 3.5c-1 1.3 1 2.2 0 3.6M12.5 3.5c-1 1.3 1 2.2 0 3.6"/><rect fill="#2f7d57" x="3" y="20.2" width="15" height="1.8" rx=".9"/>`,
+  tools: `<g transform="rotate(-35 12 12)" fill="#3d6a94"><rect x="10.6" y="7" width="2.8" height="15" rx="1.3"/><path d="M6 3.5h9.5c2 0 3.5 1.6 3.5 3.5v1H6z"/></g>`,
+  silk: `<path fill="#8a4fb0" d="M3 7.5C3 6 4.2 5 5.5 5H16a3 3 0 0 1 3 3v8.5c0 1.4-1.1 2.5-2.5 2.5h-11A2.5 2.5 0 0 1 3 16.5z"/><circle cx="18" cy="8" r="3" fill="#b78ad6"/><circle cx="18" cy="8" r="1" fill="#5d2f7d"/><path fill="none" stroke="#c9a6e0" stroke-width="1.3" d="M6 10h8M6 13h8M6 16h8"/>`,
+  fireworks: `<g stroke="#ff6b5b" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.3 5.3l2.8 2.8M15.9 15.9l2.8 2.8M18.7 5.3l-2.8 2.8M8.1 15.9l-2.8 2.8"/></g><circle cx="12" cy="12" r="2.6" fill="#ffd166"/>`,
+  parrot: `<path fill="#3fb37a" d="M13 3a6.5 6.5 0 0 0-6.5 6.5V14c0 2.6 1.6 4.8 4 5.7V22H15v-2.600c2-1.100 3.500-3.100 3.500-5.400V8.500A5.500 5.500 0 0 0 13 3z"/><path fill="#f2c14e" d="M7 8.200C4.600 8.400 3.600 10.300 4.300 12.600L7 11.400z"/><circle cx="10.6" cy="8.6" r="1.3" fill="#1c1a17"/><path fill="#e8604a" d="M14 12c2.200.6 3.600 2.600 3.600 5-1.600-.2-3-1.200-3.600-2.600z"/>`,
+  crown: `<path fill="#f2c14e" d="M3 18L2 8l5.500 4L12 5l4.500 7L22 8l-1 10z"/><rect x="3" y="19" width="18" height="2.4" rx="1" fill="#d9a528"/><circle cx="12" cy="14.500" r="1.400" fill="#e8604a"/>`,
+  eye: `<path fill="none" stroke="currentColor" stroke-width="2" d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>`,
+  lens: `<circle cx="10.500" cy="10.500" r="6" fill="none" stroke="currentColor" stroke-width="2.400"/><path stroke="currentColor" stroke-width="2.800" stroke-linecap="round" d="M15.200 15.200L21 21"/>`,
+  hidden: `<rect x="5" y="2.500" width="14" height="19" rx="2.500" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9.500 9.500a2.500 2.500 0 1 1 3.600 2.200c-.8.5-1.100 1-1.100 1.900"/><circle cx="12" cy="16.800" r="1.100" fill="currentColor"/>`,
+  crate: `<rect x="3" y="5" width="18" height="15" rx="1.500" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M3 10h18M9 5v15M15 5v15"/>`,
+  star: `<path fill="currentColor" d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500L12 17.400l-5.900 3.100 1.200-6.500-4.800-4.600 6.600-.9z"/>`,
+  talk: `<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 5h16v11h-9l-5 4v-4H4z"/>`,
+  scales: `<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v16M7 20h10M5 7h14M5 7l-3 6h6zM19 7l-3 6h6z"/>`,
+  purse: `<path fill="none" stroke="currentColor" stroke-width="2" d="M6 9h12l2 9a2 2 0 0 1-2 2.500H6A2 2 0 0 1 4 18z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M8 9c0-3 1.500-5 4-5s4 2 4 5"/>`,
+  clip: `<rect x="5" y="4.500" width="14" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 3h6v3H9zM8.500 11h7M8.500 15h7"/>`,
+  moon: `<path fill="currentColor" d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>`,
+  sun: `<circle cx="12" cy="12" r="4.500" fill="currentColor"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M19 5l-1.700 1.700M6.700 17.300L5 19"/>`,
+};
+const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${SVG[n]}</svg>`;
 // 0-2 are legal goods, 3-5 are contraband
 export const GOODS = [
-  { n: 'Tea', i: '🍵', v: 2 }, { n: 'Tools', i: '🔧', v: 3 }, { n: 'Silk', i: '🧣', v: 4 },
-  { n: 'Fireworks', i: '🎆', v: 6 }, { n: 'Parrots', i: '🦜', v: 7 }, { n: 'Fake crowns', i: '👑', v: 9 },
+  { n: 'Tea', i: ico('tea'), v: 2 }, { n: 'Tools', i: ico('tools'), v: 3 }, { n: 'Silk', i: ico('silk'), v: 4 },
+  { n: 'Fireworks', i: ico('fireworks'), v: 6 }, { n: 'Parrots', i: ico('parrot'), v: 7 }, { n: 'Fake crowns', i: ico('crown'), v: 9 },
 ];
 const COUNTS = [36, 30, 24, 14, 10, 6];
 const HAND = 6, MAXPACK = 5, START = 20, FINE = 2, TIP = 2, BONUS = [6, 3];
 // Order of the day: one per round, round 1 is always the quiet shift
 const LAWS = [
-  { id: 'calm', n: 'Quiet shift', i: '☕', t: 'Nothing unusual today.' },
-  { id: 'ban0', n: 'Tea ban', i: '🍵', ban: 0, t: 'Tea is contraband this round.' },
-  { id: 'ban1', n: 'Tools ban', i: '🔧', ban: 1, t: 'Tools are contraband this round.' },
-  { id: 'ban2', n: 'Silk ban', i: '🧣', ban: 2, t: 'Silk is contraband this round.' },
-  { id: 'double', n: 'Crackdown', i: '⚖️', t: 'All fines are doubled.' },
-  { id: 'cap', n: 'Tight purses', i: '👛', t: 'Bribes are capped at 3 coins.' },
-  { id: 'quota', n: 'Quota day', i: '📋', t: 'The inspector must open at least one crate.' },
-  { id: 'lazy', n: 'Short-staffed', i: '😴', t: 'The inspector can open 2 crates at most.' },
-  { id: 'hazard', n: 'Reward posted', i: '👀', t: 'Correct tips pay double.' },
+  { id: 'calm', n: 'Quiet shift', i: ico('sun'), t: 'Nothing unusual today.' },
+  { id: 'ban0', n: 'Tea ban', i: ico('tea'), ban: 0, t: 'Tea is contraband this round.' },
+  { id: 'ban1', n: 'Tools ban', i: ico('tools'), ban: 1, t: 'Tools are contraband this round.' },
+  { id: 'ban2', n: 'Silk ban', i: ico('silk'), ban: 2, t: 'Silk is contraband this round.' },
+  { id: 'double', n: 'Crackdown', i: ico('scales'), t: 'All fines are doubled.' },
+  { id: 'cap', n: 'Tight purses', i: ico('purse'), t: 'Bribes are capped at 3 coins.' },
+  { id: 'quota', n: 'Quota day', i: ico('clip'), t: 'The inspector must open at least one crate.' },
+  { id: 'lazy', n: 'Short-staffed', i: ico('moon'), t: 'The inspector can open 2 crates at most.' },
+  { id: 'hazard', n: 'Reward posted', i: ico('eye'), t: 'Correct tips pay double.' },
 ];
 const AV_COLORS = ['#ffd23f', '#ff8fa3', '#9bf6ff', '#caffbf', '#ffc6ff', '#fdffb6', '#bdb2ff', '#ffadad'];
 
@@ -324,9 +345,9 @@ function lobbyView() {
     <div class="panel"><div class="row">${players.map(p => chip(p.id)).join('')}</div>
       ${n > 6 ? `<p class="mute" style="margin:10px 0 0">Only 6 can play. The rest watch.</p>` : ''}</div>
     <div class="steps">
-      <div class="panel"><div class="big">📦</div><b>Pack</b><span>Put 1 to 5 cards in your crate and say it's all one legal good.</span></div>
-      <div class="panel"><div class="big">🗣️</div><b>Talk</b><span>Convince the inspector. Slide over a bribe if you have to.</span></div>
-      <div class="panel"><div class="big">🔍</div><b>Open?</b><span>Caught lying, you pay. Opened while honest, the inspector pays you.</span></div>
+      <div class="panel"><div class="big">${ico('crate')}</div><b>Pack</b><span>Put 1 to 5 cards in your crate and say it's all one legal good.</span></div>
+      <div class="panel"><div class="big">${ico('talk')}</div><b>Talk</b><span>Convince the inspector. Slide over a bribe if you have to.</span></div>
+      <div class="panel"><div class="big">${ico('lens')}</div><b>Open?</b><span>Caught lying, you pay. Opened while honest, the inspector pays you.</span></div>
     </div>
     <div class="panel row" style="justify-content:space-between">
       <div class="row"><span class="mute">Turns as inspector, each:</span><div class="seg">${[1, 2].map(v => `<button data-cfg="laps" data-v="${v}" class="${laps === v ? 'on' : ''}" ${isHost() ? '' : 'disabled'}>${v}</button>`).join('')}</div>
@@ -339,8 +360,8 @@ function sideHTML() {
   return orderOf(G).map(id => {
     const st = stallOf(G, id), hid = st[3] + st[4] + st[5], d = end ? coins(id) - (G.c0?.[id] ?? coins(id)) : 0;
     return `<div class="stall ${id === I ? 'insp' : ''}">
-      <div class="row top">${chip(id)}${id === I ? '<span class="badge">🔍 Inspector</span>' : ''}<span class="sp"></span>${d ? `<span class="delta ${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</span>` : ''}${coin(coins(id))}</div>
-      <div class="goods">${[0, 1, 2].map(t => `<span class="${st[t] ? '' : 'zero'}">${GOODS[t].i}<b>${st[t]}</b></span>`).join('')}<span class="hid ${hid ? '' : 'zero'}" title="Hidden goods that got through">❓<b>${hid}</b></span></div></div>`;
+      <div class="row top">${chip(id)}${id === I ? `<span class="badge">${ico('lens')} Inspector</span>` : ''}<span class="sp"></span>${d ? `<span class="delta ${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</span>` : ''}${coin(coins(id))}</div>
+      <div class="goods">${[0, 1, 2].map(t => `<span class="${st[t] ? '' : 'zero'}">${GOODS[t].i}<b>${st[t]}</b></span>`).join('')}<span class="hid ${hid ? '' : 'zero'}" title="Hidden goods that got through">${ico('hidden')}<b>${hid}</b></span></div></div>`;
   }).join('');
 }
 function crateHTML(id) {
@@ -350,11 +371,11 @@ function crateHTML(id) {
   let body = '', foot = '';
   if (ph === 'pack') body = `<div class="lid wait">${pub?.packs?.[id] ? 'Sealed' : 'Packing…'}</div>`;
   else body = `<div class="lid"><b>${c.n} ×</b> ${GOODS[c.d].i}<small>${GOODS[c.d].n}</small></div>`;
-  if (ph === 'tip' && rl === 'ship' && !mine && myTip == null) foot = `<button class="tipbtn" data-tip="${id}">👀 Tip off</button>`;
-  if (ph === 'tip' && myTip === id) foot = `<div class="tok">👀 Your tip</div>`;
+  if (ph === 'tip' && rl === 'ship' && !mine && myTip == null) foot = `<button class="tipbtn" data-tip="${id}">${ico('eye')} Tip off</button>`;
+  if (ph === 'tip' && myTip === id) foot = `<div class="tok">${ico('eye')} Your tip</div>`;
   if (ph === 'inspect' || ph === 'roundEnd') {
     const b = r ? r.b : offer(G, id);
-    const toks = `${tipN ? `<span class="tok" title="Tips against this crate">${'👀'.repeat(tipN)}</span>` : ''}${b ? `<span class="tok bribe" title="Bribe">${coin(b)}</span>` : ''}`;
+    const toks = `${tipN ? `<span class="tok" title="Tips against this crate">${ico('eye').repeat(tipN)}</span>` : ''}${b ? `<span class="tok bribe" title="Bribe">${coin(b)}</span>` : ''}`;
     if (r) {
       const stamp = r.v === 'open' ? (r.bad ? `<div class="stamp bad">BUSTED</div>` : `<div class="stamp ok">HONEST</div>`) : `<div class="stamp ${r.v === 'bribe' ? 'paid' : 'ok'}">${r.v === 'bribe' ? 'BRIBED' : 'CLEARED'}</div>`;
       const cards = r.v === 'open' ? `<div class="mini">${arr(r.cards).map(t => goodCard(t, { small: true, banned: isBad(t, c.d, l) })).join('')}</div>` : '';
@@ -403,7 +424,7 @@ function mineHTML() {
 function gameView() {
   const l = lawOf(G), [h, sub] = promptHTML(), sh = shipOf(G), ph = G.phase;
   const canNext = ph === 'roundEnd' && (isHost() || role() === 'insp');
-  const tips = ph === 'roundEnd' ? Object.entries(G.tipBy || {}).map(([by, to]) => `<span class="tipres ${G.tipWin?.[by] ? 'hit' : ''}">${chip(by)} 👀 ${chip(to)} ${G.tipWin?.[by] ? '+' + G.tipWin[by] : '✗'}</span>`).join('') : '';
+  const tips = ph === 'roundEnd' ? Object.entries(G.tipBy || {}).map(([by, to]) => `<span class="tipres ${G.tipWin?.[by] ? 'hit' : ''}">${chip(by)} ${ico('eye')} ${chip(to)} ${G.tipWin?.[by] ? '+' + G.tipWin[by] : 'miss'}</span>`).join('') : '';
   return `<div class="ntd"><section class="main">
     <div class="topbar"><div class="round"><small>Round</small><b>${G.r + 1}<i>/${G.total}</i></b></div>
       <div class="law" title="Order of the day"><span class="li">${l.i}</span><div><b>${l.n}</b><span>${l.t}</span></div></div>
@@ -423,7 +444,7 @@ function overView() {
     <div class="finals">${ids.map((id, i) => { const st = stallOf(G, id), s = sc[id]; return `<div class="final ${s.total === top ? 'win' : ''}" style="animation-delay:${i * 120}ms">
       <div class="rank">${i + 1}</div><div class="fwho">${chip(id)}<div class="fgoods">${st.map((n, t) => n ? `<span class="${t > 2 ? 'contra' : ''}">${GOODS[t].i}<b>${n}</b></span>` : '').join('')}</div>
         <div class="ftags">${s.tags.map(x => `<span>Most ${GOODS[x.t].n}${x.pts === BONUS[1] ? ' (2nd)' : ''} +${x.pts}</span>`).join('')}</div></div>
-      <div class="fnum"><span>${coin(s.coins)}</span><span>📦 ${s.goods}</span><span>⭐ ${s.bonus}</span></div><div class="ftotal">${s.total}</div></div>`; }).join('')}</div>
+      <div class="fnum"><span>${coin(s.coins)}</span><span>${ico('crate')} ${s.goods}</span><span>${ico('star')} ${s.bonus}</span></div><div class="ftotal">${s.total}</div></div>`; }).join('')}</div>
     ${isHost() ? `<div class="actions"><button class="go" id="again">Play again</button><button id="tolobby">Back to lobby</button></div>` : ''}</div>`;
 }
 function updateTimer() {
