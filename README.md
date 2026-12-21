@@ -14,7 +14,7 @@ Tongue Tied (`tongue-tied/`) is a Taboo-style team word game for Discord nights.
 
 ## Name Drop
 
-Name Drop (`name-drop/`) is a three-round fishbowl-style game (talk, one word, then draw) on the same party kit and Firebase rooms as Tongue Tied. Cards live in `name-drop/deck.js`, one per line: `NAME | hint | points`. Players can also write in their own cards during the draft. Round 3 defaults to a shared sketch pad, so no cameras are needed. Test with `?local&fast` in four tabs.
+Name Drop (`name-drop/`) is a three-round fishbowl-style game (talk, one word, then draw) on the same party kit and Firebase rooms as Tongue Tied. Players write their own cards (any word or phrase) at the start; `name-drop/deck.js` (`NAME | hint | points`) supplies the Idea button and fills slots for anyone who doesn't lock in. Every card is worth 1 point. Round 3 defaults to a shared sketch pad, so no cameras are needed. Test with `?local&fast` in four tabs.
 
 ## Season Mode
 

@@ -23,3 +23,10 @@ body{background:radial-gradient(1200px 600px at 50% -10%,#2f2870,var(--bg))}
 .skrow{display:grid;gap:16px;align-items:start}
 @media(min-width:1150px){.skrow{grid-template-columns:260px 1fr}.skrow .ncard{width:100%}.skrow #pad{margin-top:0}}
 button.buzzer.foul{width:150px;height:150px;font-size:34px;margin-top:0;background:radial-gradient(circle at 35% 30%,#ffb38a,#ff6a2b 60%,#8a3010)}
+.writes{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px}
+.wcard{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:0 6px 0 #0c0920}
+.wcard .wn{font:700 24px Fredoka,sans-serif;color:var(--a);width:28px;text-align:center}
+.wcard input{background:transparent;border:0;border-bottom:2px dashed #c9bfe6;border-radius:0;color:var(--cardink);font:700 22px Fredoka,sans-serif;min-height:44px;padding:4px 2px;flex:1}
+.wcard input:focus-visible{outline:none;border-bottom-color:var(--a)}
+.wcard button.ghost{color:var(--cardink);border-color:#c9bfe6;min-height:36px}
+@media(max-width:560px){.writes{grid-template-columns:1fr}}

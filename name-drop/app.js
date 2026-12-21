@@ -3,7 +3,7 @@ import { DECK } from './deck.js';
 
 // ---------- settings ----------
 const FAST = Q.has('fast');
-const DEAL = 8, MAX_OWN = 2;
+const DEAL = 8; // idea cards each player can pull from while writing
 const TEAM_NAMES = ['Hotshots', 'Big Shots'];
 const TC = ['a', 'b'];
 const AV_COLORS = ['#ffd23f', '#ff8fa3', '#9bf6ff', '#caffbf', '#ffc6ff', '#fdffb6', '#bdb2ff', '#ffadad'];
@@ -17,7 +17,7 @@ const RULE = (r, mode) => r === 1 ? ['Say anything', 'Any words except the name 
 const $ = s => document.querySelector(s);
 let S, code = null, pub = null, G = null, players = [], unsub = [], errMsg = '', loaded = false, lastCore = '';
 const lastK = {};
-let myK = 0, pendingPos = null, lastSeen = {}, myPick = { ids: [], own: [] };
+let myK = 0, pendingPos = null, lastSeen = {}, myPick = { words: [] };
 
 // ---------- derived ----------
 const me = () => S.uid;
@@ -47,7 +47,7 @@ function scores(round) {
 }
 const av = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0; return AV_COLORS[Math.abs(h) % AV_COLORS.length]; };
 const chip = (id, extra = '') => `<span class="pchip ${id === me() ? 'me' : ''} ${extra}"><span class="av" style="background:${av(id)}">${esc((nameOf(id)[0] || '?').toUpperCase())}</span>${esc(nameOf(id))}</span>`;
-const dotsPts = n => `<span class="pts" title="${n} point${n > 1 ? 's' : ''}">${'●'.repeat(n)}</span>`;
+const dotsPts = n => n <= 1 ? '' : `<span class="pts" title="${n} point${n > 1 ? 's' : ''}">${'●'.repeat(n)}</span>`;
 const cardKey = () => `${G.round}_${G.turn}_${G.cur}_${G.ckey || 0}`;
 
 // ---------- actions ----------
@@ -71,15 +71,22 @@ function markSeen(list) {
   let seen = []; try { seen = JSON.parse(ls.get('nd_seen') || '[]'); } catch (e) {}
   seen = seen.filter(x => !list.includes(x)).concat(list); ls.set('nd_seen', JSON.stringify(seen.slice(-(DECK.length - 60))));
 }
+// Everyone writes their own cards (any word or phrase). Blank slots, and anyone who never locked in, get idea cards from their hand.
 function buildPool(g) {
-  const keep = g.cfg?.keep || 5, cards = [], used = [];
+  const keep = g.cfg?.keep || 5, cards = [], seen = new Set(), used = [];
+  const byName = new Map(DECK.map((c, i) => [c.name.toLowerCase(), i]));
+  const add = (name, uid) => {
+    name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40); const k = name.toLowerCase();
+    if (!name || seen.has(k)) return false;
+    seen.add(k); const di = byName.get(k);
+    if (di != null) used.push(di);
+    cards.push({ name, hint: di != null ? DECK[di].hint : '', pts: 1, by: uid });
+    return true;
+  };
   Object.entries(g.hands || {}).forEach(([uid, hand]) => {
-    const pk = pub?.picks?.[uid] || {};
-    const own = arr(pk.own).filter(o => o && o.name).slice(0, MAX_OWN);
-    let ids = arr(pk.ids).filter(i => arr(hand).includes(i)).slice(0, keep - own.length);
-    if (ids.length + own.length < keep) ids = ids.concat(shuffle(arr(hand).filter(i => !ids.includes(i))).slice(0, keep - own.length - ids.length));
-    ids.forEach(i => { cards.push({ name: DECK[i].name, hint: DECK[i].hint, pts: DECK[i].pts, by: uid }); used.push(i); });
-    own.forEach(o => cards.push({ name: String(o.name).slice(0, 40), hint: String(o.hint || '').slice(0, 90), pts: 3, by: uid, own: 1 }));
+    let n = 0;
+    arr(pub?.picks?.[uid]?.words).forEach(w => { if (n < keep && add(w, uid)) n++; });
+    for (const i of shuffle(arr(hand))) { if (n >= keep) break; if (add(DECK[i].name, uid)) n++; }
   });
   markSeen(used);
   return cards;
@@ -213,7 +220,7 @@ function react() {
   if (G.phase === 'roundIntro' && lastSeen.phase === 'turn') { sfx.ding(); sfx.gong(); }
   if (G.phase === 'over' && lastSeen.phase && lastSeen.phase !== 'over') { sfx.fanfare(); confetti(); }
   if (G.ckey !== lastSeen.ckey) { pendingPos = null; strokes = []; curStroke = null; }
-  if (G.phase === 'draft' && lastSeen.phase !== 'draft') myPick = { ids: [], own: [] };
+  if (G.phase === 'draft' && lastSeen.phase !== 'draft') myPick = { words: [] };
   lastSeen = { ckey: G.ckey, logLen: L.length, phase: G.phase };
 }
 function flash(c) { const d = document.createElement('div'); d.className = 'flash'; d.style.background = c; document.body.appendChild(d); setTimeout(() => d.remove(), 600); }
@@ -278,13 +285,18 @@ function render() {
   else if (!loaded) app.innerHTML = `<p class="mute">Joining ${esc(code)}…</p>`;
   else if (!G) app.innerHTML = `<div class="panel"><h2>That room is gone.</h2><p><button id="leave2">Back</button></p></div>`;
   else if (!P(me()) && G.phase === 'lobby') app.innerHTML = joinHereView();
-  else app.innerHTML = G.phase === 'lobby' ? lobbyView() : G.phase === 'draft' ? draftView() : gameView();
+  else {
+    const f = document.activeElement, fid = f?.tagName === 'INPUT' ? f.id : null, sel = fid ? [f.selectionStart, f.selectionEnd] : null;
+    app.innerHTML = G.phase === 'lobby' ? lobbyView() : G.phase === 'draft' ? draftView() : gameView();
+    if (G.phase === 'draft') updateDraftUI();
+    if (fid) { const n = document.getElementById(fid); if (n) { n.focus(); try { n.setSelectionRange(...sel); } catch (e) {} } }
+  }
   drawPad(); updateTimer();
 }
 function homeView() {
   return `<div class="home"><div>
     <h1>One pile.<br>Three rounds.<br><span style="color:var(--a)">Fewer words.</span></h1>
-    <p class="lead">Draft a pile of famous names, then clue the same pile three times: talk, one word, then draw.</p>
+    <p class="lead">Everyone writes secret cards into one pile, then you clue the same pile three times: talk, one word, then draw.</p>
     ${errMsg ? `<p class="err">${esc(errMsg)}</p>` : ''}
     <div class="stack" style="max-width:460px">
       <input id="nm" maxlength="16" placeholder="Your name" value="${esc(ls.get('tt_name') || '')}" autocomplete="off">
@@ -323,29 +335,37 @@ function lobbyView() {
         <div class="row">${seg('secs', [45, 60, 90], v => v + 's')}<span class="mute">per turn</span></div>
         <div class="row"><span class="mute">Round 3:</span>${seg('r3', ['sketch', 'sounds', 'charades'], v => R3[v])}</div>
       </div>
-      <div class="row" style="justify-content:flex-end">${isHost() ? `<button class="go" id="begin" ${ok ? '' : 'disabled'}>Deal the cards</button>` : `<span class="mute">Waiting for ${esc(nameOf(G.hostId))} to start</span>`}</div>
+      <div class="row" style="justify-content:flex-end">${isHost() ? `<button class="go" id="begin" ${ok ? '' : 'disabled'}>Write cards</button>` : `<span class="mute">Waiting for ${esc(nameOf(G.hostId))} to start</span>`}</div>
     </div></div>`;
 }
 function draftView() {
   const keep = G.cfg?.keep || 5, hand = arr(G.hands?.[me()]);
   const locked = pub?.picks?.[me()];
   const done = Object.keys(G.hands || {}).filter(id => pub?.picks?.[id]);
+  const all = Object.keys(G.hands || {}).length;
   const waiting = `<div class="row" style="justify-content:center;margin-top:16px">${Object.keys(G.hands || {}).map(id => chip(id, done.includes(id) ? 'done' : 'wait')).join('')}</div>
-    ${isHost() ? `<div class="actions"><button class="go" id="deal" ${done.length ? '' : 'disabled'}>${done.length < Object.keys(G.hands || {}).length ? 'Start without the rest' : 'Start round 1'}</button></div>
-      ${done.length < Object.keys(G.hands || {}).length ? '<p class="mute" style="text-align:center;font-size:14px">Anyone not locked in gets random picks.</p>' : ''}` : ''}`;
-  if (!hand.length) return `<div class="panel" style="text-align:center"><div class="biglabel">Drafting…</div>${waiting}</div>`;
-  if (locked) return `<div class="panel" style="text-align:center"><div class="biglabel">Locked in!</div><p class="mute">Your cards go into the shared pile. Waiting for everyone.</p>${waiting}</div>`;
-  const n = myPick.ids.length + myPick.own.length;
-  return `<div class="stack" style="gap:18px"><div class="row" style="justify-content:space-between">
-      <div><h2 style="font-size:38px">Keep ${keep} for the pile</h2><p class="mute" style="margin:4px 0 0">Pick names you think your friends will know. Dots are points.</p></div>
-      <div class="row"><span class="disp" style="font-size:30px">${n}/${keep}</span><button class="go" id="lock" ${n === keep ? '' : 'disabled'}>Lock in</button></div></div>
-    <div class="hand">${hand.map(i => nameCard(DECK[i], { sel: myPick.ids.includes(i), data: `data-pick="${i}"` })).join('')}
-      ${myPick.own.map((o, j) => nameCard({ ...o, pts: 3, own: 1 }, { sel: true, data: `data-unown="${j}"` })).join('')}</div>
-    ${myPick.own.length < MAX_OWN ? `<div class="panel row" style="gap:10px"><span class="disp" style="font-size:20px">Write your own</span>
-      <input id="ownN" maxlength="40" placeholder="A friend, an inside joke, anyone" style="flex:1 1 220px"><input id="ownH" maxlength="90" placeholder="Hint (optional)" style="flex:2 1 260px">
-      <button id="addown" ${n < keep ? '' : 'disabled'}>Add</button></div>` : ''}
+    ${isHost() ? `<div class="actions"><button class="go" id="deal" ${done.length ? '' : 'disabled'}>${done.length < all ? 'Start without the rest' : 'Start round 1'}</button></div>
+      ${done.length < all ? '<p class="mute" style="text-align:center;font-size:14px">Anyone not locked in gets random cards.</p>' : ''}` : ''}`;
+  if (!hand.length) return `<div class="panel" style="text-align:center"><div class="biglabel">Writing cards…</div>${waiting}</div>`;
+  if (locked) return `<div class="panel" style="text-align:center"><div class="biglabel">Locked in!</div><p class="mute">Your cards are in the shared pile. Nobody sees them until they come up.</p>${waiting}</div>`;
+  return `<div class="stack" style="gap:18px;max-width:900px;margin:0 auto"><div class="row" style="justify-content:space-between">
+      <div><h2 style="font-size:38px">Write ${keep} cards</h2><p class="mute" style="margin:4px 0 0">Any word or phrase: people, places, things, inside jokes. Keep them secret.</p></div>
+      <div class="row"><span class="disp" id="wcount" style="font-size:30px"></span><button class="go" id="lock">Lock in</button></div></div>
+    <div class="writes">${Array.from({ length: keep }, (_, i) => `<div class="wcard"><span class="wn">${i + 1}</span>
+      <input data-w="${i}" id="w${i}" maxlength="40" placeholder="Type a card" value="${esc(myPick.words[i] || '')}" autocomplete="off">
+      <button class="ghost" data-idea="${i}" title="Fill with an idea">Idea</button></div>`).join('')}</div>
+    <p class="mute" id="wdup" style="margin:0;min-height:1.4em"></p>
     ${waiting}</div>`;
 }
+const cleanW = w => String(w || '').trim().replace(/\s+/g, ' ');
+function updateDraftUI() {
+  const keep = G?.cfg?.keep || 5, ws = Array.from({ length: keep }, (_, i) => cleanW(myPick.words[i])).filter(Boolean);
+  const dup = new Set(ws.map(w => w.toLowerCase())).size !== ws.length;
+  const c = document.getElementById('wcount'); if (c) c.textContent = `${ws.length}/${keep}`;
+  const l = document.getElementById('lock'); if (l) l.disabled = ws.length !== keep || dup;
+  const d = document.getElementById('wdup'); if (d) d.textContent = dup ? 'Two of your cards are the same.' : '';
+}
+document.addEventListener('input', e => { if (e.target.dataset?.w != null) { myPick.words[+e.target.dataset.w] = e.target.value; updateDraftUI(); } });
 function dotsHTML() {
   return `<div class="rounds">${[1, 2, 3].map(r => `<div class="rd ${r === G.round ? 'now' : r < G.round || G.phase === 'over' ? 'past' : ''}"><b>${r}</b>${RULE(r, G.cfg?.r3)[0]}</div>`).join('')}</div>
     ${G.pool && G.phase !== 'over' ? `<p class="mute" style="text-align:center;margin:10px 0 0">${G.phase === 'roundIntro' ? pool().length : pile().length + (G.phase === 'turn' ? 1 : 0)} of ${pool().length} left in the pile</p>` : ''}`;
@@ -429,18 +449,17 @@ function updateTimer() {
 
 // ---------- input ----------
 document.addEventListener('click', e => {
-  const b = e.target.closest('button, .ncard[data-pick], .ncard[data-unown]'); if (!b) return;
+  const b = e.target.closest('button'); if (!b) return;
   unlockAudio();
   const id = b.id;
   const nameIn = () => { const n = ($('#nm')?.value || '').trim().slice(0, 16); if (!n) { errMsg = 'Type your name first.'; render(); return null; } ls.set('tt_name', n); return n; };
   const keep = G?.cfg?.keep || 5;
-  if (b.dataset.pick) {
-    const i = +b.dataset.pick;
-    if (myPick.ids.includes(i)) myPick.ids = myPick.ids.filter(x => x !== i);
-    else if (myPick.ids.length + myPick.own.length < keep) myPick.ids.push(i);
-    render(); return;
+  if (b.dataset.idea != null) {
+    const hand = arr(G?.hands?.[me()]), have = new Set(myPick.words.map(w => cleanW(w).toLowerCase()));
+    const opts = hand.map(i => DECK[i].name).filter(n => !have.has(n.toLowerCase()));
+    if (opts.length) { myPick.words[+b.dataset.idea] = opts[Math.floor(Math.random() * opts.length)]; render(); }
+    return;
   }
-  if (b.dataset.unown) { myPick.own.splice(+b.dataset.unown, 1); render(); return; }
   if (id === 'mute') { toggleMute(); render(); }
   else if (id === 'leave' || id === 'leave2') leave();
   else if (id === 'create') { const n = nameIn(); if (n) createRoom(n); }
@@ -451,11 +470,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.cfg) act('cfg', { cfg: { [b.dataset.cfg]: isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v } });
   else if (id === 'begin' || id === 'again') act('begin');
   else if (id === 'tolobby') act('lobby');
-  else if (id === 'addown') {
-    const n = ($('#ownN').value || '').trim(), h = ($('#ownH').value || '').trim();
-    if (n && myPick.own.length < MAX_OWN && myPick.ids.length + myPick.own.length < keep) { myPick.own.push({ name: n, hint: h }); render(); }
-  }
-  else if (id === 'lock') S.set(`rooms/${code}/pub/picks/${me()}`, { ids: myPick.ids, own: myPick.own });
+  else if (id === 'lock') { const keep = G?.cfg?.keep || 5; S.set(`rooms/${code}/pub/picks/${me()}`, { words: Array.from({ length: keep }, (_, i) => cleanW(myPick.words[i]).slice(0, 40)) }); }
   else if (id === 'deal') act('deal');
   else if (id === 'clear') { strokes = []; curStroke = null; S.set(`rooms/${code}/pub/sketch/${cardKey()}`, null); drawPad(); }
   else doGameKey(id, b);
@@ -473,7 +488,7 @@ function doGameKey(id, b) {
 }
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') {
-    if (e.key === 'Enter') { if (e.target.id === 'cd') $('#join')?.click(); else if (e.target.id === 'nm') ($('#joinhere') || $('#create'))?.click(); else if (e.target.id.startsWith('own')) $('#addown')?.click(); }
+    if (e.key === 'Enter') { if (e.target.id === 'cd') $('#join')?.click(); else if (e.target.id === 'nm') ($('#joinhere') || $('#create'))?.click(); else if (e.target.dataset.w != null) { const nx = document.getElementById('w' + (+e.target.dataset.w + 1)); if (nx) nx.focus(); else $('#lock')?.click(); } }
     return;
   }
   if (!G || e.repeat) return;
