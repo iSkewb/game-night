@@ -142,6 +142,10 @@ button.on{background:linear-gradient(#fffbe8,#f4e9c8 60%,#e6d6a8);color:#3a2a14;
 #ov .big{filter:drop-shadow(0 6px 0 rgba(0,0,0,.25))}
 .incoming{border-color:#8a3410;background:linear-gradient(#3a2a1a,#2a1f14)}
 .incoming .pests{gap:6px}
+.cols{display:flex;flex-wrap:wrap;gap:28px;align-items:center;justify-content:center;max-width:1100px}.cols .card:last-child{max-width:none;width:min(580px,92vw)}.lcol{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:300px}
+.incoming .sm img{width:20px;height:20px;vertical-align:-4px}
+.pips{display:flex;gap:2px}.pips img{width:28px;height:28px}.pips .off{filter:grayscale(1) brightness(.5);opacity:.6}
+.pick .mapb{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;min-width:0;padding:6px 8px}.mapb svg{width:44px;height:60px;border-radius:5px;background:#7cc25a;display:block}
 .ich{background:#f4e9c8;color:#3a2a14;border-radius:10px;padding:1px 6px 1px 2px;font-weight:600;box-shadow:0 2px 0 #6b4f26}
 .ich img{width:26px;height:26px}.ich img+img{width:18px;height:18px}
 .from{min-width:84px;font-weight:600}
@@ -202,9 +206,17 @@ const FORCE_LOCAL=QS.has('local'); // ?local = rooms between tabs of one browser
 
 const COL=['#e8473b','#2f7fe0','#f0b429','#a066e8','#ff6fb5','#20c0b0'];
 // BAL: balance knobs (garden-raid/sim/sim.js reads these)
-const BAL={wild:.17,sent:.13,coins:150,inc:40,steal:1,hp:30,cb:8,cap:0,rc:4}; // cb: underdog coins per carrot behind the average; cap: most carrots one wave can take (0 = no cap) // rc: coins per carrot a raid pest steals from the player you sent it at (not further down the chain). tuned with sim 2026-12-20
+const BAL={wild:.16,sent:.13,coins:150,inc:40,steal:1,hp:30,cb:8,cap:0,rc:4,grow:8}; // grow: carrots a knocked-out player must steal to regrow their garden (once a game)
+// cb: underdog coins per carrot behind the average; cap: most carrots one wave can take (0 = no cap) // rc: coins per carrot a raid pest steals from the player you sent it at (not further down the chain). tuned with sim 2026-12-20
 const GW=8,GH=12,BUILD_SECS=60,SUM_SECS=12,NET_SPEED=2,MAXP=6;
-const WP=[[1,-.6],[1,2],[6,2],[6,5],[1,5],[1,8],[6,8],[6,11.2]];
+// Paths, as corner tiles from the burrow (above row 0) to the carrot bed (row 11). Everyone plays the same one.
+// Where a path crosses itself, a trap on the crossing works twice.
+const MAPS={
+ zig:{n:'Zigzag',wp:[[1,-.6],[1,2],[6,2],[6,5],[1,5],[1,8],[6,8],[6,11.2]]},
+ cross:{n:'Crossroads',wp:[[3,-.6],[3,8],[6,8],[6,4],[1,4],[1,11.2]]},
+ loop:{n:'Big loop',wp:[[1,-.6],[1,7],[6,7],[6,2],[3,2],[3,11.2]]},
+ pins:{n:'Hairpins',wp:[[0,-.6],[0,8],[2,8],[2,1],[5,1],[5,11.2]]},
+ bend:{n:'Short cut',wp:[[6,-.6],[6,3],[1,3],[1,6],[4,6],[4,9],[6,9],[6,11.2]]}};
 
 /* ---------- sprites (x,y = centre, s = tile size) ---------- */
 const circ=(c,x,y,r,f)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=f;c.fill()};
@@ -349,7 +361,7 @@ const TW={
  spr:{cost:55,rng:1.7,rate:.7,dmg:1.65,splash:1,draw:dSpr},
  hive:{cost:45,rng:2,rate:3,dmg:1.4,draw:dHive},
  fly:{cost:50,rng:1.5,rate:.25,dmg:12,eat:30,draw:dFly},   // eats a pest whose health is at or below eat (x lvl), else bites for dmg
- comp:{cost:60,rng:0,rate:0,dmg:0,earn:15,draw:dComp},    // no attack: earns coins at the end of each round
+ comp:{cost:60,rng:0,rate:0,dmg:0,earn:12,draw:dComp},    // no attack: earns coins at the end of each round
  mouse:{cost:30,rng:.5,rate:1/3,dmg:25,snaps:15,trap:1,draw:dMouse}, // on the path: snaps the first pest on its tile, reloads in 3 s; breaks after its snaps run out (like a consumable)
  mud:{cost:30,rng:.5,rate:0,dmg:0,mud:.5,trap:1,draw:dMud},  // on the path: pests on it move at 50% speed
  scare:{cost:45,rng:1.6,rate:0.33,dmg:0,scare:1.5,draw:dScare},   // every 3 s, pests in range turn and walk backward for 1.2 s
@@ -386,12 +398,17 @@ const img=src=>`<img src="${src}" alt="">`;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ---------- path ---------- */
-const SEG=[];let PL=0;const PATH=new Set();
-for(let i=1;i<WP.length;i++){const[a,b]=WP[i-1],[c,d]=WP[i],len=Math.hypot(c-a,d-b);SEG.push({a,b,c,d,len,st:PL});PL+=len;
- if(a===c){for(let r=Math.max(0,Math.round(Math.min(b,d)));r<=Math.min(11,Math.round(Math.max(b,d)));r++)PATH.add(a+','+r)}
- else for(let x=Math.min(a,c);x<=Math.max(a,c);x++)PATH.add(x+','+b)}
-function posAt(dd){for(const g of SEG)if(dd<=g.st+g.len){const f=(dd-g.st)/g.len;return{x:g.a+(g.c-g.a)*f+.5,y:g.b+(g.d-g.b)*f+.5}}const g=SEG.at(-1);return{x:g.c+.5,y:g.d+.5}}
-const buildable=(c,r,trap)=>c>=0&&c<GW&&r>=0&&r<=10&&(trap?PATH.has(c+','+r):!PATH.has(c+','+r));
+let MAPK='',WP=[],SEG=[],PL=0,PATH=new Set();
+// load the current game's path (cheap when it is already loaded)
+function useMap(){
+ const k=S&&MAPS[S.map]?S.map:'zig';if(k===MAPK)return;
+ MAPK=k;WP=MAPS[k].wp;SEG=[];PL=0;PATH=new Set();
+ for(let i=1;i<WP.length;i++){const[a,b]=WP[i-1],[c,d]=WP[i],len=Math.hypot(c-a,d-b);SEG.push({a,b,c,d,len,st:PL});PL+=len;
+  if(a===c){for(let r=Math.max(0,Math.round(Math.min(b,d)));r<=Math.min(11,Math.round(Math.max(b,d)));r++)PATH.add(a+','+r)}
+  else for(let x=Math.min(a,c);x<=Math.max(a,c);x++)PATH.add(x+','+b)}
+}
+function posAt(dd){useMap();for(const g of SEG)if(dd<=g.st+g.len){const f=(dd-g.st)/g.len;return{x:g.a+(g.c-g.a)*f+.5,y:g.b+(g.d-g.b)*f+.5}}const g=SEG.at(-1);return{x:g.c+.5,y:g.d+.5}}
+const buildable=(c,r,trap)=>{useMap();return c>=0&&c<GW&&r>=0&&r<=10&&PATH.has(c+','+r)===!!trap};
 
 /* ---------- network backends (same shape as Overclock's) ---------- */
 function LocalNet(){
@@ -460,8 +477,9 @@ const finalRaid=()=>S.round>=nR(),
 // mousetraps wear out: snaps left = max for its level - snaps used in earlier waves - snaps this wave
 function snapsLeft(i,ti,t){t=t||S.pl[i].tw[ti];const st=tstat(t);return Math.max(0,st.snaps-(t.used||0)-(W&&W.used&&W.used[i][ti]||0))}
 function startWave(){
+ useMap();
  const r=S.round,nh=1+BAL.wild*(r-1),sh=1+BAL.sent*(r-1);
- W={round:r,t:0,fin:false,maps:S.pl.map(()=>({q:[],cr:[],fx:[],nf:0})),d:S.pl.map(()=>({hp:0,coins:0,bitten:0,stolen:0})),cd:S.pl.map(p=>p.tw.map(()=>0)),
+ W={round:r,t:0,fin:false,maps:S.pl.map(()=>({q:[],cr:[],fx:[],nf:0})),d:S.pl.map(()=>({gh:0,hp:0,coins:0,bitten:0,stolen:0})),cd:S.pl.map(p=>p.tw.map(()=>0)),
   st:S.pl.map(p=>p.tw.map(t=>{const s=tstat(t),b=p.tw.filter(o=>o!==t&&o.t==='comp'&&tstat(o).boost&&Math.hypot(o.c-t.c,o.r-t.r)<=1.5).length;s.dmg*=1+.3*b;s.dot*=1+.3*b;return s})),
   trapAt:S.pl.map(p=>{const o={};p.tw.forEach((t,ti)=>{if(TW[t.t].trap)(o[t.c+','+t.r]=o[t.c+','+t.r]||[]).push(ti)});return o})};
  W.maps.forEach(m=>{
@@ -479,9 +497,11 @@ function startWave(){
  W.maps.forEach(m=>m.q.sort((a,b)=>a.t-b.t));
  W.log=[];W.inc=W.maps.map(()=>({}));S.pl.forEach((p,o)=>atk(p).forEach(s=>{const g=W.inc[(o+s.dir+S.n)%S.n],key=o+s.k+s.pay;g[key]=g[key]||{o,k:s.k,pay:s.pay,n:0};g[key].n+=PE[s.k].n}));
 }
+// Knocked out: your garden is off but you can still send. Steal BAL.grow carrots and it grows back with them, once a game.
+const canGrow=p=>p.out&&!p.back;
 function leak(i,cr){
  const Pd=PE[cr.k],m=W.maps[i];
- if(cr.owner<0||cr.pay==='raid'){if(liveHp(i)>0&&!(BAL.cap&&W.d[i].bitten>=BAL.cap)){const bite=Math.min(Pd.dmg,liveHp(i),BAL.cap?BAL.cap-W.d[i].bitten:99);W.d[i].hp-=bite;W.d[i].bitten+=bite;if(BAL.steal&&cr.owner>=0&&liveHp(cr.owner)>0)W.d[cr.owner].hp+=bite;if(BAL.rc&&cr.owner>=0&&bite&&i===(cr.owner+(cr.dir||1)+S.n)%S.n){W.d[cr.owner].coins+=BAL.rc*bite;W.d[cr.owner].stolen+=BAL.rc*bite}m.fx.push({ty:'bite',x:cr.x,y:11.5,t:.8,m:.8});onEv('bite',i,cr.owner,bite,cr)}}
+ if(cr.owner<0||cr.pay==='raid'){if(liveHp(i)>0&&!(BAL.cap&&W.d[i].bitten>=BAL.cap)){const bite=Math.min(Pd.dmg,liveHp(i),BAL.cap?BAL.cap-W.d[i].bitten:99);W.d[i].hp-=bite;W.d[i].bitten+=bite;if(BAL.steal&&cr.owner>=0&&liveHp(cr.owner)>0)W.d[cr.owner].hp+=bite;if(cr.owner>=0&&canGrow(S.pl[cr.owner]))W.d[cr.owner].gh+=bite;if(BAL.rc&&cr.owner>=0&&bite&&i===(cr.owner+(cr.dir||1)+S.n)%S.n){W.d[cr.owner].coins+=BAL.rc*bite;W.d[cr.owner].stolen+=BAL.rc*bite}m.fx.push({ty:'bite',x:cr.x,y:11.5,t:.8,m:.8});onEv('bite',i,cr.owner,bite,cr)}}
  else{W.d[cr.owner].coins+=Pd.loot;W.d[cr.owner].stolen+=Pd.loot;m.fx.push({ty:'coin',x:cr.x,y:11.5,t:.8,m:.8});onEv('coin',i,cr.owner,Pd.loot,cr)}
  if(cr.owner>=0){const n=(i+(cr.dir||1)+S.n)%S.n;if(n!==cr.owner){const nm=W.maps[n],t=Math.max(W.t+.3,nm.nf);nm.nf=t+.4;
   nm.q.push({k:cr.k,owner:cr.owner,pay:cr.pay,dir:cr.dir,hp:cr.hp,mx:cr.mx,t});nm.q.sort((a,b)=>a.t-b.t)}}
@@ -495,7 +515,7 @@ function step(dt){
  if(!W||W.fin)return;
  W.t+=dt;let busy=false;
  W.maps.forEach((m,i)=>{
-  while(m.q.length&&m.q[0].t<=W.t){const q=m.q.shift();m.cr.push({...q,mx:q.mx||q.hp,d:0,slow:0,slowF:.5,scare:0,burn:0,bdps:0,x:1.5,y:0})}
+  while(m.q.length&&m.q[0].t<=W.t){const q=m.q.shift();m.cr.push({...q,mx:q.mx||q.hp,d:0,slow:0,slowF:.5,scare:0,burn:0,bdps:0,x:WP[0][0]+.5,y:0})}
   const tws=S.pl[i].tw,on=liveHp(i)>0,ST=W.st[i];
   for(const cr of m.cr){
    const P=PE[cr.k];let f=cr.slow>0?cr.slowF:1,dps=0;
@@ -539,7 +559,9 @@ function endWave(){
  N.last=W.d.map(d=>({hp:d.hp,coins:d.coins}));
  N.pl.forEach((p,i)=>{p.tw.forEach((t,ti)=>{const u=W.used&&W.used[i][ti];if(u)t.used=(t.used||0)+u});p.tw=p.tw.filter(t=>!tstat(t).snaps||(t.used||0)<tstat(t).snaps);
   const earn=p.out?0:p.tw.reduce((a,t)=>a+tstat(t).earn,0);N.last[i].coins+=earn;
-  p.hp=Math.max(0,p.hp+W.d[i].hp);p.coins+=W.d[i].coins+p.inc+earn;p.next=S.round>=nR()?[]:p.sends;p.sends=[];if(p.hp<=0)p.out=true});
+  p.hp=Math.max(0,p.hp+W.d[i].hp);p.coins+=W.d[i].coins+p.inc+earn;p.next=S.round>=nR()?[]:p.sends;p.sends=[];
+  if(canGrow(p)){p.gh=(p.gh||0)+W.d[i].gh;if(p.gh>=BAL.grow&&S.round<nR()){p.out=false;p.back=true;p.hp=p.gh;N.last[i].grew=1}}
+  else if(p.hp<=0)p.out=true});
  // comeback: gardens behind the average carrot count get bonus coins
  const al=N.pl.filter(p=>!p.out),avgHp=al.reduce((a,p)=>a+p.hp,0)/Math.max(1,al.length);
  N.pl.forEach((p,i)=>{const b=p.out?0:Math.round(BAL.cb*Math.max(0,avgHp-p.hp));p.coins+=b;N.last[i].coins+=b;N.last[i].cb=b});
@@ -596,7 +618,7 @@ const musicMode=()=>!S?null:S.phase==='wave'||S.phase==='wave_'?'wave':S.phase==
 
 const BG={};let ANIM=0;
 function bgFor(T){
- const TH=theme(),key=T+(S&&S.theme||'spring');if(BG[key])return BG[key];
+ useMap();const TH=theme(),key=T+(S&&S.theme||'spring')+MAPK;if(BG[key])return BG[key];
  const dp=devicePixelRatio||1,k=document.createElement('canvas');k.width=GW*T*dp;k.height=GH*T*dp;
  const c=k.getContext('2d');c.scale(dp,dp);
  let sd=7;const rn=()=>((sd=Math.imul(sd^sd>>>15,2246822507)^Math.imul(sd^sd>>>13,3266489909),(sd^=sd>>>16)>>>0)/4294967296);
@@ -612,8 +634,10 @@ function bgFor(T){
  c.lineCap=c.lineJoin='round';
  for(const[w,col]of[[.9,TH.path[0]],[.78,TH.path[1]],[.5,TH.path[2]]]){c.strokeStyle=col;c.lineWidth=T*w;c.beginPath();WP.forEach(([x,y],q)=>c[q?'lineTo':'moveTo']((x+.5)*T,(y+.5)*T));c.stroke()}
  for(let n=0;n<70;n++){const p=posAt(rn()*PL);ell(c,(p.x+(rn()-.5)*.6)*T,(p.y+(rn()-.5)*.6)*T,.04*T,.03*T,rn()<.5?TH.peb[0]:TH.peb[1])}
+ // small arrows show which way the path runs where it crosses itself
+ for(let d=2.6;d<PL-1;d+=3.1){const a=posAt(d),b=posAt(d+.1),an=Math.atan2(b.y-a.y,b.x-a.x);c.save();c.translate(a.x*T,a.y*T);c.rotate(an);c.strokeStyle=TH.path[0];c.globalAlpha=.55;c.lineWidth=T*.07;c.beginPath();c.moveTo(-.09*T,-.14*T);c.lineTo(.07*T,0);c.lineTo(-.09*T,.14*T);c.stroke();c.restore()}
  // burrow the pests come out of
- ell(c,1.5*T,.22*T,.5*T,.24*T,'#8a6238');ell(c,1.5*T,.18*T,.36*T,.17*T,'#2a1a10');
+ const bx=(WP[0][0]+.5)*T;ell(c,bx,.22*T,.5*T,.24*T,'#8a6238');ell(c,bx,.18*T,.36*T,.17*T,'#2a1a10');
  // veggie bed with a plank border and furrows
  c.fillStyle=TH.bed;c.fillRect(0,11*T,GW*T,T);
  c.strokeStyle='#4a2f1b';c.lineWidth=Math.max(1,T*.04);for(const f of[.35,.65,.9]){c.beginPath();c.moveTo(0,(11+f)*T);c.lineTo(GW*T,(11+f)*T);c.stroke()}
@@ -772,8 +796,14 @@ function drawMap(c,i,T,p,showRange){
    else if(f.ty==='puff'){circ(c,f.x*T,f.y*T,T*.3*(1.4-k),`rgba(255,255,255,${k*.5})`);c.globalAlpha=k;for(let q=0;q<7;q++){const a=q*.9+f.x,r=(1-k)*.55*T;circ(c,f.x*T+Math.cos(a)*r,f.y*T+Math.sin(a)*r-(1-k)*.1*T,.06*T*k+.02*T,q%2?PCOL[f.k]||'#fff':'#fff')}c.globalAlpha=1}
    else{c.globalAlpha=k;(f.ty==='coin'?dCoin:dCarrot)(c,f.x*T,(f.y-(1-k)*1.2)*T,T*.7);c.globalAlpha=1}}}
  weather(c,T);
- if(W?liveHp(i)<=0:p.out){c.fillStyle='rgba(40,30,20,.45)';c.fillRect(0,0,GW*T,GH*T)}
+ if(W?liveHp(i)<=0:p.out){c.fillStyle='rgba(40,30,20,.45)';c.fillRect(0,0,GW*T,GH*T);
+  // knocked out: a sprout that grows as this player steals carrots
+  if(canGrow(p0(i))){const g=Math.min(1,((S.pl[i].gh||0)+(W?W.d[i].gh:0))/BAL.grow),x=GW*T/2,y=GH*T*.52,h=T*(.5+1.5*g);
+   ell(c,x,y+T*.1,T*1.1,T*.4,'#5b3a22');c.strokeStyle='#5cb83c';c.lineWidth=T*.16;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+T*.15,y-h/2,x,y-h);c.stroke();
+   ell(c,x-T*.3,y-h,T*.32,T*.16,'#7ed957',.4);ell(c,x+T*.3,y-h,T*.32,T*.16,'#7ed957',-.4);
+   c.fillStyle='rgba(0,0,0,.5)';c.fillRect(x-T*1.5,y+T*.7,T*3,T*.36);c.fillStyle='#ff8a1f';c.fillRect(x-T*1.5,y+T*.7,T*3*g,T*.36)}}
 }
+const p0=i=>S.pl[i];
 
 /* ---------- sound + events ---------- */
 let AC=null,muted=false,lastPop=0,NOISE=null;try{muted=localStorage.getItem('gr_mute')==='1'}catch(e){}
@@ -888,7 +918,9 @@ function trayBuild(){
   $('tray').innerHTML=(SEAT<0?'<div class="box hint">You are watching this game.</div>':`<div class="box"><h3>Waiting for the others…</h3><button id="edit">Change my build</button></div>`)+roster();return}
  const t=sel&&sel.ty==='tw'?p.tw[sel.i]:null;
  const inc={};(S.pl[prv(i)].next||[]).forEach(s=>{const key=s.k+s.pay;inc[key]=inc[key]||{k:s.k,pay:s.pay,n:0};inc[key].n+=PE[s.k].n});const iv=Object.values(inc),w=wildOf(S.round);
- let h=`<div class="box incoming"><h3>Coming at you this wave</h3>`+(prv(i)!==i?`<div class="pests"><span class="from">${img(IC.gnome[prv(i)])}${esc(pname(prv(i)))}</span>${iv.length?iv.map(g=>`<span class="ich">${img(IC.pe[g.k])}×${g.n}${img(g.pay==='raid'?IC.carrot:IC.coin)}</span>`).join(''):'<span class="sm">nothing</span>'}${finalRaid()?'<span class="sm">+ a hidden final raid</span>':''}</div>`:'')+`<div class="pests"><span class="from sm">Wild</span>${Object.keys(w).filter(k=>w[k]).map(k=>`<span class="ich">${img(IC.pe[k])}×${w[k]}</span>`).join('')}</div></div>`;
+ const gh=Math.min(BAL.grow,p.gh||0);
+ let h=p.out?`<div class="box incoming"><h3>💀 Knocked out${p.back?'':', but not done'}</h3>`+(p.back?'<div class="sm">You already regrew once. Your pests can still decide who wins.</div>':
+  `<div class="pips">${[...Array(BAL.grow)].map((_,q)=>`<img src="${IC.carrot}" alt="" class="${q<gh?'':'off'}">`).join('')}</div><div class="sm">Steal ${BAL.grow-gh} more with ${img(IC.carrot)} pests and your garden grows back with them.</div>`)+'</div>':`<div class="box incoming"><h3>Coming at you this wave</h3>`+(prv(i)!==i?`<div class="pests"><span class="from">${img(IC.gnome[prv(i)])}${esc(pname(prv(i)))}</span>${iv.length?iv.map(g=>`<span class="ich">${img(IC.pe[g.k])}×${g.n}${img(g.pay==='raid'?IC.carrot:IC.coin)}</span>`).join(''):'<span class="sm">nothing</span>'}${finalRaid()?'<span class="sm">+ a hidden final raid</span>':''}</div>`:'')+`<div class="pests"><span class="from sm">Wild</span>${Object.keys(w).filter(k=>w[k]).map(k=>`<span class="ich">${img(IC.pe[k])}×${w[k]}</span>`).join('')}</div></div>`;
  h+=`<!--D--><div class="box"><h3>Defenders <span class="sm">(click one, then the grass. Traps go on the path)</span></h3><div class="${t?'row':'grid'}">`;
  if(t){const up=TW[t.t].cost*t.lvl,ref=Math.floor(t.spent*.6);
   h+=(t.lvl===2?['a','b'].map(x=>`<button class="shop" data-sp="${x}" ${p.coins<up?'disabled':''}><span>${SP[t.t][x].n}</span><span class="pr">level 3 ${img(IC.coin)}${up}</span></button>`).join('')+'</div><div class="row">':`<button id="bUp" ${t.lvl>=3||p.coins<up?'disabled':''}>${img(IC.tw[t.t])}${t.lvl>=3?'Max level':`Upgrade ${img(IC.coin)}${up}`}</button>`)+`<button id="bSell">Sell +${ref}</button><button id="bX">Done</button>`}
@@ -917,7 +949,7 @@ function trayWave(){
 function resRows(){
  return S.pl.map((p,i)=>{const l=S.last?.[i]||{hp:0,coins:0};
   const sum=S.phase==='sum',dc=l.coins+p.inc;
-  return`<div class="rr">${img(IC.gnome[i])}<span class="nm" title="${esc(pname(i))}">${esc(pname(i))}${p.out?' 💀':''}</span><span class="cell">${img(IC.carrot)}<b>${p.hp}</b><span class="d ${l.hp<0?'dn':'up'}">${l.hp?(l.hp>0?'+':'')+l.hp:''}</span></span><span class="cell">${img(IC.coin)}<b>${p.coins}</b><span class="d up">${sum&&dc?'+'+dc:''}</span></span>${sum&&l.cb?`<span class="cbk">incl. catch-up +${l.cb}</span>`:''}</div>`});
+  return`<div class="rr">${img(IC.gnome[i])}<span class="nm" title="${esc(pname(i))}">${esc(pname(i))}${p.out?` 💀${canGrow(p)&&S.phase==='sum'?` <span class="sm">🌱${p.gh||0}/${BAL.grow}</span>`:''}`:l.grew?' 🌱 grew back!':''}</span><span class="cell">${img(IC.carrot)}<b>${p.hp}</b><span class="d ${l.hp<0?'dn':'up'}">${l.hp?(l.hp>0?'+':'')+l.hp:''}</span></span><span class="cell">${img(IC.coin)}<b>${p.coins}</b><span class="d up">${sum&&dc?'+'+dc:''}</span></span>${sum&&l.cb?`<span class="cbk">incl. catch-up +${l.cb}</span>`:''}</div>`});
 }
 function overlay(h){const o=$('ov');o.className='show';o.innerHTML=h}
 function render(){
@@ -945,18 +977,20 @@ function nextRound(){
 }
 
 /* ---------- title + lobby ---------- */
-let setPick='starter',themePick='random',lenPick=15;
+let setPick='starter',themePick='random',lenPick=15,mapPick='random';
 const lenBtns=(cur,host)=>LENS.map(([k,l])=>host?`<button data-len="${k}" class="${cur===k?'on':''}" style="font-size:15px;min-width:0">${l} ${k}</button>`:(cur===k?`<b>${l}: ${k} rounds</b>`:'')).join('');
+const mapSvg=k=>`<svg viewBox="0 0 8 11">${k==='random'?'<text x="4" y="7.4" font-size="6" text-anchor="middle" fill="#fff" font-weight="700">?</text>':`<polyline points="${MAPS[k].wp.map(([x,y])=>(x+.5)+','+(y+.5)).join(' ')}" fill="none" stroke="#c99a5c" stroke-width=".85" stroke-linejoin="round"/>`}</svg>`;
+const mapBtns=(cur,on)=>[['random','Random'],...Object.entries(MAPS).map(([k,v])=>[k,v.n])].filter(([k])=>on||k===cur).map(([k,l])=>on?`<button data-map="${k}" class="mapb ${k===cur?'on':''}">${mapSvg(k)}${l}</button>`:`<span class="mapb">${mapSvg(k)}<b>${l}</b></span>`).join('');
+const pickMap=m=>MAPS[m]?m:Object.keys(MAPS)[Math.floor(Math.random()*Object.keys(MAPS).length)];
 const themeBtns=(cur,on)=>[['random','Random'],...Object.entries(THEMES).map(([k,v])=>[k,v.n])].map(([k,l])=>on?`<button data-theme="${k}" class="${k===cur?'on':''}" style="font-size:15px;min-width:0">${l}</button>`:(k===cur?`<b>${l}</b>`:'')).join('');
 function title(){
  let n=4;
- const draw=()=>overlay(`<img class="big" src="${IC.gnome[0]}" alt=""><h1>Garden Raid</h1>
+ const draw=()=>overlay(`<img class="big" src="${IC.gnome[0]}" alt=""><h1>Garden Raid</h1><div class="cols">
   <div class="card"><input id="nm" maxlength="12" placeholder="Your name" value="${esc(NAME)}">
   <button id="mk" class="go">Create room</button>
   <div class="row" style="width:100%"><input id="cd" maxlength="4" placeholder="CODE" style="width:auto;flex:1;text-transform:uppercase"><button id="jn">Join</button></div>
   <div class="err" id="er"></div></div>
-  <div class="card"><div class="sm">Or pass one screen around</div><div class="pick">${[2,3,4,5,6].map(k=>`<button data-n="${k}" class="${k===n?'on':''}">${k}</button>`).join('')}</div><button id="hs">Play on this screen</button></div>
-  <div class="card"><div class="sm">Shop</div><div class="pick">${[['starter','Starter: 6 pieces'],['full','Full: 17 pieces']].map(([k,l])=>`<button data-set="${k}" class="${k===setPick?'on':''}" style="font-size:16px">${l}</button>`).join('')}</div><div class="sm">Starter is best for a first game.</div><div class="sm">Rounds</div><div class="pick">${lenBtns(lenPick,1)}</div><div class="sm">Garden</div><div class="pick">${themeBtns(themePick,1)}</div></div>
+  <div class="card"><div class="sm">Or pass one screen around</div><div class="pick">${[2,3,4,5,6].map(k=>`<button data-n="${k}" class="${k===n?'on':''}">${k}</button>`).join('')}</div><div class="sm">Shop</div><div class="pick">${[['starter','Starter: 6 pieces'],['full','Full: 17 pieces']].map(([k,l])=>`<button data-set="${k}" class="${k===setPick?'on':''}" style="font-size:16px">${l}</button>`).join('')}</div><div class="sm">Starter is best for a first game.</div><div class="sm">Rounds</div><div class="pick">${lenBtns(lenPick,1)}</div><div class="sm">Path</div><div class="pick">${mapBtns(mapPick,1)}</div><div class="sm">Season</div><div class="pick">${themeBtns(themePick,1)}</div><button id="hs">Play on this screen</button></div></div>
   <a href="../guides/garden-raid.html" target="_blank" rel="noopener">How to play</a>`);
  draw();
  const wire=()=>{
@@ -964,7 +998,8 @@ function title(){
   $('ov').querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{setPick=b.dataset.set;draw();wire()});
   $('ov').querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{themePick=b.dataset.theme;draw();wire()});
   $('ov').querySelectorAll('[data-len]').forEach(b=>b.onclick=()=>{lenPick=+b.dataset.len;draw();wire()});
-  $('hs').onclick=()=>{MODE='hot';S={n,set:setPick,len:lenPick,theme:pickTheme(themePick),round:1,phase:'pass',cur:0,pl:[...Array(n)].map((_,i)=>newPl('Player '+(i+1),null))};render()};
+  $('ov').querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{mapPick=b.dataset.map;draw();wire()});
+  $('hs').onclick=()=>{MODE='hot';S={n,set:setPick,len:lenPick,theme:pickTheme(themePick),map:pickMap(mapPick),round:1,phase:'pass',cur:0,pl:[...Array(n)].map((_,i)=>newPl('Player '+(i+1),null))};render()};
   $('mk').onclick=()=>go(null);$('jn').onclick=()=>go($('cd').value.trim().toUpperCase());
  };wire();
 }
@@ -997,18 +1032,19 @@ function refreshRoster(){const r=$('roster');if(r&&S){const b=builds[S.round]||{
 function lobby(){
  const list=Object.entries(players).sort((a,b)=>a[1].t-b[1].t).slice(0,MAXP);
  const host=isHost();
- overlay(`<div class="sm">Room code</div><div class="code">${esc(ROOM)}</div>
+ overlay(`<div class="cols"><div class="lcol"><div class="sm">Room code</div><div class="code">${esc(ROOM)}</div>
   <div class="res">${list.map(([u,p],i)=>`<div>${img(IC.gnome[i])}<span class="nm">${esc(p.name)}${u===ME?' (you)':''}</span>${meta&&meta.host===u?'<span class="sm">host</span>':''}</div>`).join('')}</div>
-  <div class="sm">Shop</div><div class="pick">${[['starter','Starter: 6 pieces'],['full','Full: 17 pieces']].map(([k,l])=>host?`<button data-set="${k}" class="${(meta&&meta.set||'starter')===k?'on':''}" style="font-size:16px">${l}</button>`:((meta&&meta.set||'starter')===k?`<b>${l}</b>`:'')).join('')}</div>
-  <div class="sm">Rounds</div><div class="pick">${lenBtns(meta&&meta.len||15,host)}</div>
-  <div class="sm">Garden</div><div class="pick">${themeBtns(meta&&meta.theme||'random',host)}</div>
   ${host?`<button id="go" class="go" ${list.length<2?'disabled':''}>Start</button>`:'<div class="sm">Waiting for the host to start…</div>'}
-  <button id="quit">Leave</button>`);
+  <button id="quit">Leave</button></div><div class="card"><div class="sm">Shop</div><div class="pick">${[['starter','Starter: 6 pieces'],['full','Full: 17 pieces']].map(([k,l])=>host?`<button data-set="${k}" class="${(meta&&meta.set||'starter')===k?'on':''}" style="font-size:16px">${l}</button>`:((meta&&meta.set||'starter')===k?`<b>${l}</b>`:'')).join('')}</div>
+  <div class="sm">Rounds</div><div class="pick">${lenBtns(meta&&meta.len||15,host)}</div>
+  <div class="sm">Path</div><div class="pick">${mapBtns(meta&&meta.map||'random',host)}</div>
+  <div class="sm">Season</div><div class="pick">${themeBtns(meta&&meta.theme||'random',host)}</div></div></div>`);
  if(host)$('go').onclick=()=>{const pl=Object.entries(players).filter(e=>e[1].name).sort((a,b)=>a[1].t-b[1].t).slice(0,MAXP).map(([u,p])=>newPl(p.name,u));
-  NET.set(rp('builds'),null);NET.set(rp('state'),JSON.stringify({n:pl.length,set:meta.set||'starter',len:meta.len||15,theme:pickTheme(meta.theme),round:1,phase:'build',cur:0,deadline:now()+BUILD_SECS*1000,pl}))};
+  NET.set(rp('builds'),null);NET.set(rp('state'),JSON.stringify({n:pl.length,set:meta.set||'starter',len:meta.len||15,theme:pickTheme(meta.theme),map:pickMap(meta.map),round:1,phase:'build',cur:0,deadline:now()+BUILD_SECS*1000,pl}))};
  $('quit').onclick=leave;
  if(host)$('ov').querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>NET.set(rp('meta/set'),b.dataset.set));
  if(host)$('ov').querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>NET.set(rp('meta/theme'),b.dataset.theme));
+ if(host)$('ov').querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>NET.set(rp('meta/map'),b.dataset.map));
  if(host)$('ov').querySelectorAll('[data-len]').forEach(b=>b.onclick=()=>NET.set(rp('meta/len'),+b.dataset.len));
 }
 function leave(){
