@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Crooked Crown</title>
+<meta name="description" content="A trick-taking card game for Discord nights: bid exactly how many tricks you'll win, while the player in last place bends the rules every hand.">
+<link rel="stylesheet" href="../tongue-tied/style.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- suit marks, drawn on a 24x24 grid -->
+    <symbol id="su0" viewBox="0 0 24 24"><path d="M12 1.5l2.2 3V15h-4.4V4.5z"/><path d="M6.5 15h11v2.2h-11z"/><path d="M10.9 17.2h2.2v3.6h-2.2z"/><circle cx="12" cy="22" r="1.6"/></symbol>
+    <symbol id="su1" viewBox="0 0 24 24"><path d="M4.5 3.5h15c0 6.2-3.3 9.6-7.5 9.6S4.5 9.7 4.5 3.5z"/><path d="M10.9 13h2.2v5h-2.2z"/><path d="M6.5 21.5c0-2.6 11-2.6 11 0z"/></symbol>
+    <symbol id="su2" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 3a9 9 0 110 18 9 9 0 010-18zm0 2.4a6.6 6.6 0 100 13.2 6.6 6.6 0 000-13.2z"/><path d="M12 7.6l4.4 4.4-4.4 4.4-4.4-4.4z"/></symbol>
+    <symbol id="su3" viewBox="0 0 24 24"><path d="M17.6 2.6l1.8 1.8L6.4 21.4l-1.8-1.8z"/><ellipse cx="16.2" cy="9.2" rx="3.6" ry="1.7" transform="rotate(-20 16.2 9.2)"/><ellipse cx="8.2" cy="12.4" rx="3.6" ry="1.7" transform="rotate(-70 8.2 12.4)"/><circle cx="19.6" cy="3.4" r="1.8"/></symbol>
+    <symbol id="su4" viewBox="0 0 24 24"><circle cx="12" cy="6.6" r="4"/><circle cx="17.3" cy="10.4" r="4"/><circle cx="15.2" cy="16.6" r="4"/><circle cx="8.8" cy="16.6" r="4"/><circle cx="6.7" cy="10.4" r="4"/><circle cx="12" cy="12.2" r="2.6" fill="#f4ecd8"/></symbol>
+    <symbol id="crown" viewBox="0 0 32 24"><path d="M3 7l6.5 5L16 3l6.5 9L29 7l-2.6 13H5.6z"/><circle cx="3" cy="6" r="2.2"/><circle cx="16" cy="2.4" r="2.2"/><circle cx="29" cy="6" r="2.2"/></symbol>
+    <symbol id="jester" viewBox="0 0 32 32"><path d="M16 15C12 9 7 6 2.5 7.5 6.5 9 8.4 13 8.5 19zM16 15c4-6 9-9 13.5-7.5C25.5 9 23.6 13 23.5 19zM16 15c-1.4-5-1-9.6 0-12.6 1 3 1.4 7.6 0 12.6z"/><path d="M7.5 19h17l-1.3 4.4H8.8z"/><circle cx="2.5" cy="7.5" r="2"/><circle cx="29.5" cy="7.5" r="2"/><circle cx="16" cy="2.2" r="2"/></symbol>
+  </defs>
+</svg>
+<header class="bar">
+  <a class="logo" href="./"><svg viewBox="0 0 32 24" aria-hidden="true"><use href="#crown"/></svg><span>Crooked Crown</span></a>
+  <div class="right" id="hdr"></div>
+</header>
+<main id="app"><p class="mute">Loading…</p></main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

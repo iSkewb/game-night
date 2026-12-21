@@ -20,6 +20,10 @@ Name Drop (`name-drop/`) is a three-round fishbowl-style game (talk, one word, t
 
 Nothing to Declare (`nothing-to-declare/`) is a bluffing card game for 3 to 6 on the party kit and the same Firebase rooms as Tongue Tied (no rules change needed). Pack a crate, claim one legal good, and get it past the inspector by talking, bribing or luck. Goods, laws and timers are constants at the top of `nothing-to-declare/app.js`. Hands and crates are stored in the room's shared data and hidden only by the page, so it relies on friends not peeking with browser tools. Test with `?local` in several tabs (`&fast` shortens the timers); `window.NTD` exposes the game state.
 
+## Crooked Crown
+
+Crooked Crown (`crooked-crown/`) is a trick-taking card game for 3 to 6 on the party kit and the same Firebase rooms as Tongue Tied (no rules change needed). Bid exactly how many tricks you will take (10 + 2 per trick for a hit, minus 2 per trick off), and before every hand after the first, the player in last place picks one of two twist cards. Twists, timers and scoring are constants at the top of `crooked-crown/app.js`; the host's tab runs the game. It links `tongue-tied/style.css` for the shared look. Hands and bids sit in the room's shared data and are hidden only by the page. Test with `?local` in several tabs (`&fast` shortens the timers); `window.CC` exposes the game state.
+
 ## Season Mode
 
 `season/` keeps score across game nights. Log each finished game (or use the 🏆 Log link on a card), and a season of 4, 6 or 8 nights builds a standings race, badges, rivalries and a hall of fame. The last night is the finale (points ×2). Anyone who misses a night gets that night's lowest score as catch-up points. Scoring and badges live in `season/core.js`; game ids there match the cards by `icon`.
