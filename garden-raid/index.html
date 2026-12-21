@@ -350,12 +350,12 @@ const TW={
  hive:{cost:45,rng:2,rate:3,dmg:1.4,draw:dHive},
  fly:{cost:50,rng:1.5,rate:.25,dmg:12,eat:30,draw:dFly},   // eats a pest whose health is at or below eat (x lvl), else bites for dmg
  comp:{cost:60,rng:0,rate:0,dmg:0,earn:15,draw:dComp},    // no attack: earns coins at the end of each round
- mouse:{cost:30,rng:.5,rate:1/3,dmg:25,snaps:10,trap:1,draw:dMouse}, // on the path: snaps the first pest on its tile, reloads in 3 s; breaks after its snaps run out (like a consumable)
- mud:{cost:30,rng:.5,rate:0,dmg:0,mud:.4,trap:1,draw:dMud},  // on the path: pests on it move at 40% speed
+ mouse:{cost:30,rng:.5,rate:1/3,dmg:25,snaps:15,trap:1,draw:dMouse}, // on the path: snaps the first pest on its tile, reloads in 3 s; breaks after its snaps run out (like a consumable)
+ mud:{cost:30,rng:.5,rate:0,dmg:0,mud:.5,trap:1,draw:dMud},  // on the path: pests on it move at 50% speed
  scare:{cost:45,rng:1.6,rate:0.33,dmg:0,scare:1.5,draw:dScare},   // every 3 s, pests in range turn and walk backward for 1.2 s
  hose:{cost:60,rng:3,rate:.8,dmg:3.6,pierce:1,draw:dHose},       // sprays a line: hits every pest along it
  pepper:{cost:45,rng:2,rate:.8,dmg:1,dot:3.2,draw:dPepper},      // sets the target burning: 3.2 damage a second for 3 s, ignores armor
- salt:{cost:25,rng:.5,rate:0,dmg:0,salt:30,salt2:6,trap:1,draw:dSalt}}; // on the path: burns snails 30/s, everything else 6/s
+ salt:{cost:25,rng:.5,rate:0,dmg:0,salt:30,salt2:3,trap:1,draw:dSalt}}; // on the path: burns snails 30/s, everything else 3/s
 // Level 3 is a choice between two specializations (t.sp = 'a' or 'b'); f changes the stats from tstat()
 const SP={
  gnome:{a:{n:'Sharpshooter',d:'Much longer range, and pebbles ignore armor.',f:s=>{s.rng+=1.5;s.ap=1}},b:{n:'Rapid Slinger',d:'Throws twice as fast.',f:s=>{s.rate*=2}}},
@@ -375,7 +375,7 @@ const PE={
  snail:{cost:30,n:1,hp:55,spd:1,dmg:4,loot:17,inc:8,bty:4,draw:dSnail},
  beetle:{cost:30,n:2,hp:22,spd:1.6,dmg:3,loot:6,inc:6,bty:3,armor:2,from:3,draw:dBeetle}, // each hit does 2 less (at least 15%)
  mole:{cost:25,n:3,hp:7,spd:2,dmg:1,loot:3,inc:5,bty:2,dig:1,from:3,draw:dMole},
- crow:{cost:25,n:2,hp:12,spd:2.6,dmg:2,loot:5,inc:5,bty:2,fly:1,from:3,draw:dCrow}};        // flies over traps        // underground for the middle of the path: can't be hit or trapped
+ crow:{cost:20,n:2,hp:12,spd:2.6,dmg:2,loot:5,inc:5,bty:2,fly:1,from:3,draw:dCrow}};        // flies over traps        // underground for the middle of the path: can't be hit or trapped
 
 const icLv=(k,l,sp)=>{if(!l||l<2)return IC.tw[k];const key=k+l+(sp||'');return IC.lv[key]=IC.lv[key]||icon((c,x,y,s)=>{c.lineCap=c.lineJoin='round';c.save();c.translate(x,y);c.scale(.8,.8);if(!TW[k].trap)dPlinth(c,l,sp,s);TW[k].draw(c,0,0,s,COL[0]);dSkin(c,k,l,sp,s,COL[0]);c.restore()})};
 const icon=(f,sz=64)=>{const k=document.createElement('canvas');k.width=k.height=sz;f(k.getContext('2d'),sz/2,sz/2,sz);return k.toDataURL()};
@@ -842,7 +842,7 @@ function roster(){
 }
 const NM={gnome:['Gnome','Slingshot gnome. Long range, hits one pest at a time.'],spr:['Sprinkler','Soaks every pest in range and slows them for a moment.'],hive:['Beehive','Fast stings at close range. Good against swarms.'],
  fly:['Flytrap','Swallows a weakened pest whole, then needs 4 s to digest. Bites harder pests instead.'],comp:['Compost Heap','Doesn\'t fight. Earns you coins at the end of every round.'],
- mouse:['Mousetrap','Trap: goes on the path. Snaps hard on the first pest that steps on it, then reloads. Breaks after 10 snaps (upgrading repairs it).'],mud:['Mud Puddle','Trap: goes on the path. Every pest crossing it slows way down.'],
+ mouse:['Mousetrap','Trap: goes on the path. Snaps hard on the first pest that steps on it, then reloads. Breaks after 15 snaps (upgrading repairs it).'],mud:['Mud Puddle','Trap: goes on the path. Every pest crossing it slows way down.'],
  scare:['Scarecrow','Every 3 s, pests near it panic and walk backward for a moment (each pest at most once every 4 s).'],hose:['Garden Hose','Sprays a long line that hits every pest along it.'],
  pepper:['Pepper Plant','Sets pests on fire. Burning ignores armor.'],salt:['Salt Line','Trap: goes on the path. Burns snails badly, everything else a little.'],
  crow:['Crows','A pair of fliers. They fly right over traps.'],

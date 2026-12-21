@@ -8,7 +8,7 @@ const stub='const onEv=()=>{};const dGnome=0,dSpr=0,dHive=0,dAnt=0,dSnail=0,dBun
 const OV=JSON.parse(process.argv[4]||'{}');
 const api=new Function('OV',stub+code+`
  Object.assign(BAL,OV.BAL||{});for(const k in OV.TW||{})Object.assign(TW[k],OV.TW[k]);for(const k in OV.PE||{})Object.assign(PE[k],OV.PE[k]);
- return {SP,BAL,TW,PE,buildable,startWave,step,endWave,ROUNDS,get S(){return S},set S(v){S=v},get W(){return W},set W(v){W=v}}`)(OV);
+ return {SP,BAL,TW,PE,tstat,buildable,startWave,step,endWave,ROUNDS,get S(){return S},set S(v){S=v},get W(){return W},set W(v){W=v}}`)(OV);
 
 const rnd=(()=>{let x=OV.seed||12345;return()=>((x=Math.imul(x^x>>>15,2246822507)^Math.imul(x^x>>>13,3266489909),(x^=x>>>16)>>>0)/4294967296)})();
 const CELLS=[];for(let r=0;r<=10;r++)for(let c=0;c<8;c++)if(api.buildable(c,r))CELLS.push([c,r]);
@@ -33,7 +33,12 @@ function botBuild(p,b,round){
  // defend: upgrade or place, cheapest-useful first
  const kinds=b.kinds||['gnome','hive','spr']; // default bots only ever placed these 3 (old %3 indexing); set b.kinds to test others
  if(NEW&&round<=5&&p.tw.filter(t=>t.t==='comp').length<b.comp&&defB>=60){const f=CELLS.slice().reverse().find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));p.tw.push({t:'comp',c:f[0],r:f[1],lvl:1,spent:60});defB-=60;p.coins-=60}
- if(NEW&&round%(b.trapEvery||3)===0){const tk=b.traps||['mouse','mud','salt'],k=tk[Math.floor(rnd()*tk.length)],f=TRAPC.find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));if(f&&defB>=TW[k].cost){p.tw.push({t:k,c:f[0],r:f[1],lvl:1,spent:TW[k].cost});defB-=TW[k].cost;p.coins-=TW[k].cost}}
+ // traps: repair (upgrade) worn ones first, then place new ones on path tiles covered by the most of our defenders
+ if(NEW&&b.repair!==0)for(const t of p.tw){const st=api.tstat(t);if(st.snaps&&st.snaps-(t.used||0)<=3&&t.lvl<3&&defB>=TW[t.t].cost*t.lvl){const c=TW[t.t].cost*t.lvl;defB-=c;p.coins-=c;t.spent+=c;t.lvl++;t.used=0;if(t.lvl===3)t.sp=rnd()<.5?'a':'b'}}
+ if(NEW&&round%(b.trapEvery||3)===0){const tk=b.traps||['mouse','mud','salt'],k=tk[Math.floor(rnd()*tk.length)];
+  const def=p.tw.filter(t=>!TW[t.t].trap),sc=([c,r])=>def.filter(t=>Math.hypot(t.c-c,t.r-r)<=2.5).length+rnd()*.5;
+  const f=TRAPC.filter(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r)).sort((a,z)=>sc(z)-sc(a))[0];
+  if(f&&defB>=TW[k].cost){p.tw.push({t:k,c:f[0],r:f[1],lvl:1,spent:TW[k].cost});defB-=TW[k].cost;p.coins-=TW[k].cost}}
  for(let g=0;g<40&&defB>=40;g++){
   const up=p.tw.filter(t=>t.lvl<3&&!api.TW[t.t].trap).sort((a,c)=>a.lvl-c.lvl)[0];
   const free=(TW[kinds[p.tw.length%kinds.length]].trap?TRAPC:CELLS).find(([c,r])=>!p.tw.some(t=>t.c===c&&t.r===r));
@@ -42,7 +47,7 @@ function botBuild(p,b,round){
   else if(up&&defB>=TW[up.t].cost*up.lvl){const c=TW[up.t].cost*up.lvl;defB-=c;p.coins-=c;up.spent+=c;up.lvl++;if(up.lvl===3)up.sp=rnd()<.5?'a':'b'}
   else break;
  }
- const ks=NEW?['ant','bun','snail','beetle','mole','crow']:['ant','bun','snail'];
+ const ks=b.pests||(NEW?['ant','bun','snail','beetle','mole','crow']:['ant','bun','snail']);
  for(let g=0;g<40;g++){const k=ks[Math.floor(rnd()*ks.length)];if(PE[k].from&&round<PE[k].from)continue;if(PE[k].cost>sendB||PE[k].cost>p.coins)break;
   sendB-=PE[k].cost;p.coins-=PE[k].cost;p.inc+=PE[k].inc;p.sends.push({k,pay:b.pay==='mix'?(rnd()<.5?'raid':'smug'):b.pay})}
 }
@@ -54,6 +59,7 @@ function game(names){
  while(api.S.phase!=='end'){
   const S=api.S;S.pl.forEach((p,i)=>botBuild(p,BOTS[names[i]],S.round));
   api.startWave();const W=api.W;let k=0;while(api.W&&k<1e5){api.step(1/30);k++}
+  if(OV.debug)console.log('r'+S.round,S.pl.map((p,i)=>p.hp+'hp '+p.coins+'c tw'+p.tw.length+' snd'+p.sends.length+' bit'+W.d[i].bitten).join(' | '));
   hist.push({leak:W.d.map(d=>d.bitten),stolen:W.d.map(d=>d.stolen),coins:api.S.pl.map(p=>p.coins)});
   api.S.phase=api.S.phase==='sum'?'build':api.S.phase;
  }
@@ -62,6 +68,11 @@ function game(names){
  return{win,rounds:S.round-1,hp:S.pl.map(p=>p.hp),out:S.pl.map(p=>p.out),hist};
 }
 Object.assign(BOTS,OV.BOTS||{});
+if(OV.vs){ // challenger league: each test bot plays G games in one random seat against NP-1 copies of the field bot
+ const G=+process.argv[2]||200,NP=+process.argv[3]||4,out=[];
+ for(const tb of OV.vs.test){let w=0,rs=0,hp=0,ohp=0;for(let g=0;g<G;g++){const seat=g%NP,names=[...Array(NP)].map((_,i)=>i===seat?tb:OV.vs.field);const r=game(names);if(r.win===seat)w++;rs+=r.rounds;hp+=r.hp[seat];ohp+=(r.hp.reduce((x,y)=>x+y,0)-r.hp[seat])/(NP-1)}
+  out.push(tb.padEnd(12)+' '+(w/G*NP*100).toFixed(0)+'%  avg rounds '+(rs/G).toFixed(1)+'  end carrots '+(hp/G).toFixed(1)+' vs field '+(ohp/G).toFixed(1))}
+ console.log(out.join('\n'));process.exit(0)}
 const G=+process.argv[2]||200,NP=+process.argv[3]||4,mix=OV.mix||Object.keys(BOTS);const seatW=Array(NP).fill(0);
 const wins={},seats={},len=[],outs=[],alive=[];mix.forEach(b=>{wins[b]=0;seats[b]=0});
 let firstOut=[];
