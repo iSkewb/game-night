@@ -24,6 +24,10 @@ Nothing to Declare (`nothing-to-declare/`) is a bluffing card game for 3 to 6 on
 
 Crooked Crown (`crooked-crown/`) is a trick-taking card game for 3 to 6 on the party kit and the same Firebase rooms as Tongue Tied (no rules change needed). Bid exactly how many tricks you will take (10 + 2 per trick for a hit, minus 2 per trick off), and before every hand after the first, the player in last place picks one of two twist cards. Twists, timers and scoring are constants at the top of `crooked-crown/app.js`; the host's tab runs the game. It links `tongue-tied/style.css` for the shared look. Hands and bids sit in the room's shared data and are hidden only by the page. Test with `?local` in several tabs (`&fast` shortens the timers); `window.CC` exposes the game state.
 
+
+## Crosstown
+
+Crosstown (`crosstown/`) is a route-building board game for 2 to 6 on the party kit and the same Firebase rooms as Tongue Tied (no rules change needed). Everyone builds tram and metro track on their own copy of one seeded 7x7 city (stations, a river, four landmarks) from the same four dice, at the same time, for 7 rounds. After each build, every player closes one empty square on a neighbour's map (roadworks). Rules, pieces, cities and scoring live in `crosstown/logic.js` with no DOM, so sims can import it; the host's tab rolls dice, checks goals and runs the clock in `crosstown/app.js`. Each player writes their own map to `pub/b/<uid>`. Test with `?local` in several tabs (`&fast` shortens the timers); `window.CT` exposes the game state, plus `autoBuild()` and `rwAny()` for scripted players.
 ## Season Mode
 
 `season/` keeps score across game nights. Log each finished game (or use the 🏆 Log link on a card), and a season of 4, 6 or 8 nights builds a standings race, badges, rivalries and a hall of fame. The last night is the finale (points ×2). Anyone who misses a night gets that night's lowest score as catch-up points. Scoring and badges live in `season/core.js`; game ids there match the cards by `icon`.

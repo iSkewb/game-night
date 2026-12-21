@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Crosstown</title>
+<meta name="description" content="A route-building board game for Discord nights: everyone lays tram and metro track on their own copy of the same city, from the same dice, at the same time.">
+<link rel="stylesheet" href="../tongue-tied/style.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="haz" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="#e9a23b"/><rect width="7" height="14" fill="#2b2620"/></pattern>
+    <pattern id="waves" width="34" height="16" patternUnits="userSpaceOnUse"><path d="M0 9c6-6 11-6 17 0s11 6 17 0" fill="none" stroke="#ffffff70" stroke-width="2.2"/></pattern>
+    <!-- landmarks, drawn on a 40x40 grid -->
+    <symbol id="m-stadium" viewBox="0 0 40 40"><ellipse cx="20" cy="21" rx="17" ry="12" fill="none" stroke="currentColor" stroke-width="3.2"/><ellipse cx="20" cy="21" rx="9" ry="5.5" fill="currentColor" opacity=".35"/><path d="M8 11l-2-6M32 11l2-6M20 9V3" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M20 3l6 2-6 2z" fill="currentColor"/></symbol>
+    <symbol id="m-market" viewBox="0 0 40 40"><path d="M4 14l4-8h24l4 8z" fill="currentColor"/><path d="M4 14c0 3 4 3 4 0 0 3 5 3 5 0 0 3 5 3 5 0 0 3 4 3 4 0 0 3 5 3 5 0 0 3 5 3 5 0 0 3 4 3 4 0" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M8 18v17M32 18v17M6 35h28" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><rect x="13" y="24" width="14" height="8" rx="1.5" fill="currentColor" opacity=".5"/></symbol>
+    <symbol id="m-park" viewBox="0 0 40 40"><circle cx="20" cy="14" r="10" fill="currentColor"/><circle cx="11" cy="20" r="7" fill="currentColor" opacity=".7"/><circle cx="29" cy="20" r="7" fill="currentColor" opacity=".7"/><path d="M20 20v16M15 36h10" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></symbol>
+    <symbol id="m-museum" viewBox="0 0 40 40"><path d="M3 13L20 4l17 9z" fill="currentColor"/><path d="M4 16h32M4 35h32" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M9 19v13M16 19v13M24 19v13M31 19v13" stroke="currentColor" stroke-width="3.4"/></symbol>
+    <!-- station plaques -->
+    <symbol id="i-tram" viewBox="0 0 24 24"><path d="M8 2.5h8M12 2.5v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><rect x="5.5" y="5.5" width="13" height="14" rx="3" fill="currentColor"/><rect x="7.6" y="8" width="8.8" height="4.6" rx="1" fill="#0005"/><circle cx="9" cy="16.2" r="1.2" fill="#0006"/><circle cx="15" cy="16.2" r="1.2" fill="#0006"/><path d="M7 22l2-2.5M17 22l-2-2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-metro" viewBox="0 0 24 24"><path d="M2.5 21.5V12a9.5 9.5 0 0119 0v9.5z" fill="currentColor"/><rect x="7" y="9.5" width="10" height="9" rx="2" fill="#0005"/><rect x="8.6" y="11.2" width="6.8" height="3.2" rx=".8" fill="currentColor"/><circle cx="9.7" cy="16.4" r=".9" fill="currentColor"/><circle cx="14.3" cy="16.4" r=".9" fill="currentColor"/></symbol>
+    <!-- specials and score icons -->
+    <symbol id="i-dozer" viewBox="0 0 40 40"><path d="M9 12h11l3 8h6v9H9z" fill="currentColor"/><rect x="12" y="14.5" width="7" height="5" rx="1" fill="#0005"/><rect x="7" y="28" width="23" height="7" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M30 18l6 2v15h-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 40 40"><path d="M20 3l4.6 11.2 12 .9-9.2 7.8 2.9 11.7L20 28.2l-10.3 6.4 2.9-11.7-9.2-7.8 12-.9z" fill="currentColor"/></symbol>
+    <symbol id="i-cone" viewBox="0 0 40 40"><path d="M16 6h8l7 26H9z" fill="#e9a23b"/><path d="M13.5 16h13l1.6 6h-16.2z" fill="#f4ecd8"/><rect x="5" y="31" width="30" height="5" rx="1.5" fill="#2b2620"/></symbol>
+    <symbol id="i-line" viewBox="0 0 40 40"><path d="M4 30C14 30 12 10 22 10s8 16 14 16" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></symbol>
+    <symbol id="i-dead" viewBox="0 0 40 40"><path d="M4 20h20" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M28 8v24" stroke="#c8503e" stroke-width="6" stroke-linecap="round"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 40 40"><path d="M9 4v33" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M11 6h21l-5 7 5 7H11z" fill="currentColor"/></symbol>
+    <symbol id="logo" viewBox="0 0 40 40"><path d="M3 14h34M3 26h34" stroke="#3f8f68" stroke-width="5"/><path d="M14 3v34M26 3v34" stroke="#c4453b" stroke-width="5"/><circle cx="26" cy="26" r="6" fill="#f4ecd8" stroke="#1f1b16" stroke-width="2.6"/></symbol>
+  </defs>
+</svg>
+<header class="bar">
+  <a class="logo" href="./"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#logo"/></svg><span>Crosstown</span></a>
+  <div class="right" id="hdr"></div>
+</header>
+<main id="app"><p class="mute">Loading…</p></main>
+<div id="drag" aria-hidden="true"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
