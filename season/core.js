@@ -18,6 +18,7 @@ export const GAMES = [
   { g: 'garden-raid', name: 'Garden Raid', icon: '🥕', mode: 'rank' },
   { g: 'smash-grab', name: 'Smash & Grab', icon: '💰', mode: 'rank', hidden: 1 }, // on hold: kept so old results still render
   { g: 'undercroft', name: 'Undercroft', icon: '🗝️', mode: 'coop' },
+  { g: 'nothing-to-declare', name: 'Nothing to Declare', icon: '📦', mode: 'rank' },
   { g: 'herd-mind', name: 'Herd Mind', icon: '🐑', mode: 'rank' },
   { g: 'tongue-tied', name: 'Tongue Tied', icon: '🤐', mode: 'team' },
   { g: 'name-drop', name: 'Name Drop', icon: '📇', mode: 'team' },

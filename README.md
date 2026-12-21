@@ -16,6 +16,10 @@ Tongue Tied (`tongue-tied/`) is a Taboo-style team word game for Discord nights.
 
 Name Drop (`name-drop/`) is a three-round fishbowl-style game (talk, one word, then draw) on the same party kit and Firebase rooms as Tongue Tied. Players write their own cards (any word or phrase) at the start; `name-drop/deck.js` (`NAME | hint | points`) supplies the Idea button and fills slots for anyone who doesn't lock in. Every card is worth 1 point. Round 3 defaults to a shared sketch pad, so no cameras are needed. Test with `?local&fast` in four tabs.
 
+## Nothing to Declare
+
+Nothing to Declare (`nothing-to-declare/`) is a bluffing card game for 3 to 6 on the party kit and the same Firebase rooms as Tongue Tied (no rules change needed). Pack a crate, claim one legal good, and get it past the inspector by talking, bribing or luck. Goods, laws and timers are constants at the top of `nothing-to-declare/app.js`. Hands and crates are stored in the room's shared data and hidden only by the page, so it relies on friends not peeking with browser tools. Test with `?local` in several tabs (`&fast` shortens the timers); `window.NTD` exposes the game state.
+
 ## Season Mode
 
 `season/` keeps score across game nights. Log each finished game (or use the 🏆 Log link on a card), and a season of 4, 6 or 8 nights builds a standings race, badges, rivalries and a hall of fame. The last night is the finale (points ×2). Anyone who misses a night gets that night's lowest score as catch-up points. Scoring and badges live in `season/core.js`; game ids there match the cards by `icon`.
