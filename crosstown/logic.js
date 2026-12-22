@@ -137,7 +137,16 @@ export const roadworksOk = (city, board, cell) => !board[cell] && !city.river.in
 
 // ---------- scoring ----------
 // board: { cellIndex: { p, r } }
+const memo = new Map();
 export function analyze(city, board) {
+  const key = city.seed + '|' + Object.keys(board).map(c => c + board[c].p + board[c].r).join(',');
+  if (memo.has(key)) return memo.get(key);
+  const A = analyzeRaw(city, board);
+  if (memo.size > 400) memo.clear();
+  memo.set(key, A);
+  return A;
+}
+function analyzeRaw(city, board) {
   const parent = new Map();
   const find = k => { while (parent.get(k) !== k) { parent.set(k, parent.get(parent.get(k))); k = parent.get(k); } return k; };
   const add = k => { if (!parent.has(k)) parent.set(k, k); };
@@ -184,7 +193,7 @@ export function analyze(city, board) {
     station: (big ? big.terms.size : 0) * PTS.station,
     mark: marksOn.length * PTS.mark,
     line: line.length * PTS.line,
-    dead: dead.length * PTS.dead,
+    dead: dead.length ? dead.length * PTS.dead : 0,
   };
   pts.base = pts.station + pts.mark + pts.line + pts.dead;
   return { nets: list, big, dead, open, marksOn, longT, longM, line, pts, netOf };
@@ -245,6 +254,28 @@ export function goalMet(id, city, board, A = analyze(city, board)) {
     case 'corners': return [0, N - 1, N * (N - 1), N * N - 1].every(trackAt);
   }
   return false;
+}
+
+// How far along a goal a map is, as [have, need], for the goal cards. Linking goals are 0 or 1 of 1.
+export function goalProgress(id, city, board, A = analyze(city, board)) {
+  const trackAt = c => board[c] && hasTrack(board[c].p);
+  const cap = (h, n) => [Math.min(h, n), n];
+  switch (id) {
+    case 'bridges': return cap(city.river.filter(trackAt).length, 2);
+    case 'five': return cap(Math.max(0, ...A.nets.map(n => n.terms.size)), 5);
+    case 'sides': return cap(Math.max(0, ...A.nets.map(n => new Set([...n.terms].map(k => city.terms[k].side)).size)), 4);
+    case 'center': { let h = 0; for (let r = 2; r <= 4; r++) for (let c = 2; c <= 4; c++) if (trackAt(r * N + c)) h++; return cap(h, 9); }
+    case 'inter': return cap(Object.values(board).filter(b => PIECES[b.p].st).length, 3);
+    case 'tram8': return cap(A.longT.length, 8);
+    case 'metro8': return cap(A.longM.length, 8);
+    case 'row': {
+      let best = 0;
+      for (let i = 0; i < N; i++) { let a = 0, b = 0; for (let j = 0; j < N; j++) { if (trackAt(i * N + j)) a++; if (trackAt(j * N + i)) b++; } best = Math.max(best, a, b); }
+      return cap(best, 7);
+    }
+    case 'corners': return cap([0, N - 1, N * (N - 1), N * N - 1].filter(trackAt).length, 4);
+    default: return [goalMet(id, city, board, A) ? 1 : 0, 1];
+  }
 }
 
 // Goal awards: [{ id, w1: [uids], w2: [uids] }]. Points for one player.

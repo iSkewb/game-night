@@ -1,5 +1,5 @@
 import { makeStore, newRoomCode, esc, shuffle, ls, Q, sfx, unlockAudio, isMuted, toggleMute } from '../kit/party.js';
-import { N, ROUNDS, PTS, PIECES, DIE_A, DIE_B, WILD, GOALS, sidesOf, groupsOf, termAt, nb, makeCity, canPlace, legalRots, roadworksOk, analyze, goalMet, goalPoints, hasTrack } from './logic.js';
+import { N, ROUNDS, PTS, PIECES, DIE_A, DIE_B, WILD, GOALS, sidesOf, groupsOf, termAt, nb, makeCity, canPlace, legalRots, roadworksOk, analyze, goalMet, goalProgress, goalPoints, hasTrack } from './logic.js';
 
 // ---------- settings ----------
 const FAST = Q.has('fast');
@@ -17,7 +17,8 @@ const goalOf = id => GOALS.find(g => g.id === id);
 const $ = s => document.querySelector(s);
 let S, code = null, pub = null, G = null, players = [], unsub = [], errMsg = '', loaded = false;
 const lastK = {};
-let myK = 0, lastSeen = {};
+let myK = 0, lastSeen = {}, enteredAt = 0, toast = null, hl = null, overAnim = null;
+const HOST_GONE = 12000;
 // my board for this game: { g, cells: { c12: { p, r, rd, d, q } }, sp: { hub: round }, dz: { workKey: 1 } }
 let myB = null, myGid = null, stack = [];
 let sel = null, rot = 0, hover = -1, drag = null, wildOpen = false, rollPending = false;
@@ -152,12 +153,28 @@ function enter(c) {
   code = c; loaded = false; errMsg = '';
   const q = new URLSearchParams(location.search); q.set('room', c); history.replaceState(null, '', location.pathname + '?' + q);
   unsub.forEach(u => u()); unsub = [];
+  let seeded = false; enteredAt = S.now();
   unsub.push(S.on(`rooms/${c}/pub`, v => {
     pub = v; loaded = true; G = v?.game || null;
+    // Commands already in the room when we arrive are old: never replay them (a reloading host would restart the game).
+    if (!seeded) { seeded = true; seedActs(); }
     players = Object.entries(v?.players || {}).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.joined - b.joined);
     hostHandle(); react(); render();
   }, e => { errMsg = 'Connection problem: ' + (e?.message || e); render(); }));
   render();
+}
+function seedActs() { Object.entries(pub?.act || {}).forEach(([u, A]) => { if (A) lastK[u] = A.k; }); }
+// Everyone pings every few seconds. If the host has gone quiet, the first live player in seat order takes over the clock.
+function beat() { if (code && loaded && P(me())) S.set(`rooms/${code}/pub/hb/${me()}`, S.now()); }
+function checkHost() {
+  if (!G || !code || isHost() || S.now() - enteredAt < HOST_GONE) return;
+  const hb = pub?.hb || {}, alive = id => hb[id] && S.now() - hb[id] < HOST_GONE;
+  if (alive(G.hostId)) return;
+  const seats = orderOf(G).length ? orderOf(G) : players.map(p => p.id);
+  const next = seats.find(alive);
+  if (next !== me()) return;
+  seedActs();
+  S.set(`rooms/${code}/pub/game/hostId`, me());
 }
 function leave() {
   if (code && G?.phase === 'lobby') S.remove(`rooms/${code}/pub/players/${me()}`);
@@ -183,6 +200,16 @@ function react() {
     if (lastSeen.goals != null && g1 > lastSeen.goals) {
       const mine = arr(G.goals).some(x => (arr(x.w1).includes(me()) && x.r1 === G.r - (G.phase === 'build' ? 1 : 0)) || (arr(x.w2).includes(me()) && x.r2 === G.r - (G.phase === 'build' ? 1 : 0)));
       (mine ? sfx.fanfare : sfx.ding)();
+      const rr = G.phase === 'build' ? G.r - 1 : G.r;
+      const items = [];
+      arr(G.goals).forEach(x => {
+        if (x.r1 === rr) items.push({ ids: arr(x.w1), pts: PTS.first, n: goalOf(x.id).n });
+        if (x.r2 === rr) items.push({ ids: arr(x.w2), pts: PTS.second, n: goalOf(x.id).n });
+      });
+      if (items.length) {
+        toast = { until: Date.now() + 6000, html: items.map(it => `<span class="ti">${it.ids.map(avatar).join('')}<b>+${it.pts}</b>${esc(it.n)}</span>`).join('') };
+        setTimeout(render, 6100);
+      }
     }
     lastSeen = { key, goals: g1 };
   }
@@ -270,10 +297,10 @@ function tileSVG(p, r, o = {}) {
   return out;
 }
 const mkName = m => MARK_NAME[m] || m;
-function termSVG(t, mini) {
+function termSVG(t, mini, lit) {
   const [x, y] = t.side === 0 ? [t.i * 100 + 50, -20] : t.side === 2 ? [t.i * 100 + 50, 720] : t.side === 1 ? [720, t.i * 100 + 50] : [-20, t.i * 100 + 50];
   const c = t.t === 1 ? COL.tram : COL.metro;
-  return `<g class="term" transform="translate(${x} ${y})"><rect x="-19" y="-19" width="38" height="38" rx="${t.t === 1 ? 6 : 19}" fill="${c}" stroke="${COL.ink}" stroke-width="3"/>${mini ? '' : `<use href="#i-${t.t === 1 ? 'tram' : 'metro'}" x="-13" y="-13" width="26" height="26" color="#f7f0de"/>`}</g>`;
+  return `<g class="term" transform="translate(${x} ${y})"><rect x="-19" y="-19" width="38" height="38" rx="${t.t === 1 ? 6 : 19}" fill="${c}" stroke="${COL.ink}" stroke-width="3"/>${lit ? `<rect x="-26" y="-26" width="52" height="52" rx="${t.t === 1 ? 10 : 26}" class="tlit"/>` : ''}${mini ? '' : `<use href="#i-${t.t === 1 ? 'tram' : 'metro'}" x="-13" y="-13" width="26" height="26" color="#f7f0de"/>`}</g>`;
 }
 // The whole map. o: { mini, hints:Set, dead:[], lit:Set(cells), lastRound, center }
 function boardSVG(city, board, o = {}) {
@@ -286,7 +313,7 @@ function boardSVG(city, board, o = {}) {
     h += on ? `<circle cx="${x + 82}" cy="${y + 18}" r="16" fill="#f7f0de" stroke="#a37d2c" stroke-width="3"/><use href="#m-${m}" x="${x + 70}" y="${y + 6}" width="24" height="24" color="#7a5a1c"/>`
       : `<rect x="${x + 8}" y="${y + 8}" width="84" height="84" rx="10" fill="#e3d6b4"/><use href="#m-${m}" x="${x + 18}" y="${y + 16}" width="64" height="64" color="#6d5a3a"/>`;
   });
-  city.terms.forEach(t => { h += termSVG(t, o.mini); });
+  city.terms.forEach(t => { h += termSVG(t, o.mini, o.big && o.big.terms.has(t.k)); });
   Object.entries(board).forEach(([c, b]) => {
     c = +c; const x = c % N * 100, y = Math.floor(c / N) * 100;
     const fresh = o.lastRound != null && b.rd === o.lastRound && !b.rw;
@@ -299,7 +326,7 @@ function boardSVG(city, board, o = {}) {
     h += `<path d="M${x - (hz ? 14 : 0)} ${y - (hz ? 0 : 14)}L${x + (hz ? 14 : 0)} ${y + (hz ? 0 : 14)}" class="deadm"/>`;
   });
   if (o.lit) o.lit.forEach(c => { h += `<rect x="${c % N * 100 + 4}" y="${Math.floor(c / N) * 100 + 4}" width="92" height="92" rx="6" class="lit"/>`; });
-  return `<svg class="city ${o.mini ? 'mini' : ''}" viewBox="-42 -42 784 784" ${o.id ? `id="${o.id}"` : ''}>${h}<g id="${o.id ? o.id + '-ghost' : ''}"></g></svg>`;
+  return `<svg class="city ${o.mini ? 'mini' : ''}" viewBox="-42 -42 784 784" ${o.id ? `id="${o.id}"` : ''}>${h}${o.id ? `<g id="${o.id}-hl"></g><g id="${o.id}-ghost"></g>` : ''}</svg>`;
 }
 const pieceIcon = (p, r = 0, cls = '') => `<svg class="pc ${cls}" viewBox="-6 -6 112 112"><rect x="-4" y="-4" width="108" height="108" rx="12" class="pcbg"/>${tileSVG(p, r)}</svg>`;
 const avatar = id => `<span class="av" style="--c:${colorOf(id)}">${esc((nameOf(id)[0] || '?').toUpperCase())}</span>`;
@@ -317,7 +344,8 @@ function render() {
   else if (!P(me()) && G.phase === 'lobby') app.innerHTML = joinHereView();
   else app.innerHTML = G.phase === 'lobby' ? lobbyView() : G.phase === 'over' ? overView() : gameView();
   if (G?.phase === 'build' && document.querySelector('.dice')) rollPending = false;
-  updateTimer(); drawGhost();
+  if (toast && document.querySelector('.toast')) toast.shown = true;
+  updateTimer(); drawGhost(); drawHL();
 }
 const DEMO = (() => {
   const city = { river: [17, 24, 31], terms: [{ side: 3, i: 2, t: 1, k: 0 }, { side: 0, i: 4, t: 2, k: 1 }, { side: 1, i: 5, t: 2, k: 2 }], marks: { 23: 'stadium', 40: 'park' } };
@@ -369,16 +397,18 @@ function lobbyView() {
     </div></div>`;
 }
 
-function scoreRows(sc, big) {
+function scoreRows(sc, live) {
   const st = sc.A.big ? sc.A.big.terms.size : 0;
-  return `<div class="srows ${big ? 'big' : ''}">
-    <div title="Stations on your biggest network"><svg class="si" viewBox="0 0 24 24"><use href="#i-tram" color="${COL.tram}"/></svg><span>${st}</span><b>${sc.station}</b></div>
-    <div title="Landmarks with track"><svg class="si" viewBox="0 0 40 40"><use href="#m-stadium" color="currentColor"/></svg><span>${sc.A.marksOn.length}</span><b>${sc.mark}</b></div>
-    <div title="Longest line, in squares"><svg class="si" viewBox="0 0 40 40"><use href="#i-line" color="currentColor"/></svg><span>${sc.A.line.length}</span><b>${sc.line}</b></div>
-    <div class="${sc.dead ? 'neg' : ''}" title="Dead ends"><svg class="si" viewBox="0 0 40 40"><use href="#i-dead" color="currentColor"/></svg><span>${sc.A.dead.length}</span><b>${sc.dead}</b></div>
-    <div title="Goals"><svg class="si" viewBox="0 0 40 40"><use href="#i-flag" color="currentColor"/></svg><span></span><b>${sc.goal}</b></div>
+  const row = (k, icon, label, n, pts, cls = '') => `<div class="${cls}" ${live ? `data-hl="${k}"` : ''}>${icon}<span class="lb">${label}</span><span class="n">${n}</span><b>${pts}</b></div>`;
+  return `<div class="srows ${live ? 'live' : ''}">
+    ${row('station', `<svg class="si" viewBox="0 0 24 24"><use href="#i-tram" color="${COL.tram}"/></svg>`, 'Stations', st, sc.station)}
+    ${row('mark', '<svg class="si" viewBox="0 0 40 40"><use href="#m-stadium" color="currentColor"/></svg>', 'Landmarks', sc.A.marksOn.length, sc.mark)}
+    ${row('line', '<svg class="si" viewBox="0 0 40 40"><use href="#i-line" color="currentColor"/></svg>', 'Longest line', sc.A.line.length, sc.line)}
+    ${row('dead', '<svg class="si" viewBox="0 0 40 40"><use href="#i-dead" color="currentColor"/></svg>', 'Dead ends', sc.A.dead.length, sc.dead, sc.dead ? 'neg' : '')}
+    ${row('goal', '<svg class="si" viewBox="0 0 40 40"><use href="#i-flag" color="currentColor"/></svg>', 'Goals', '', sc.goal)}
   </div>`;
 }
+const progHTML = ([h, n]) => n <= 1 ? '' : `<div class="prog" title="${h} of ${n}">${Array.from({ length: n }, (_, i) => `<i class="${i < h ? 'on' : ''}"></i>`).join('')}</div>`;
 function goalsHTML(myBoard, myA) {
   return `<div class="goals">${arr(G.goals).map(x => {
     const gd = goalOf(x.id), w1 = arr(x.w1), w2 = arr(x.w2);
@@ -388,6 +418,7 @@ function goalsHTML(myBoard, myA) {
     return `<div class="goal ${won ? 'won' : done ? 'met' : ''} ${!open && !won ? 'closed' : ''}">
       <div class="gv">${open ? `<b>${open}</b>` : `<svg viewBox="0 0 40 40"><use href="#i-flag"/></svg>`}</div>
       <div class="gt"><b>${esc(gd.n)}</b><span>${esc(gd.t)}</span>
+      ${myBoard && !won && open ? progHTML(goalProgress(x.id, G.city, myBoard, myA)) : ''}
       ${w1.length || w2.length ? `<div class="gw">${w1.map(id => avatar(id)).join('')}${w2.length ? `<i></i>${w2.map(id => avatar(id)).join('')}` : ''}</div>` : ''}</div></div>`;
   }).join('')}</div>`;
 }
@@ -421,7 +452,7 @@ function trayHTML() {
     <p class="kicker sp">Specials <small>one a round</small></p>
     <div class="spcs">${specials}</div>${wild}
     ${build ? `<div class="trayctl"><button class="ghost" id="rot" ${selPiece() ? '' : 'disabled'}>Turn<kbd>R</kbd></button><button class="ghost" id="undo" ${stack.length ? '' : 'disabled'}>Undo<kbd>Z</kbd></button></div>
-    <button class="go done" id="done" ${pub?.done?.[me()]?.r === G.r && pub.done[me()].g === G.gid ? 'disabled' : ''}>${pub?.done?.[me()]?.r === G.r && pub.done[me()].g === G.gid ? 'Waiting for others' : left ? `Done, skip ${left}` : 'Done'}</button>` : ''}
+    <button class="go done" id="done" ${pub?.done?.[me()]?.r === G.r && pub.done[me()].g === G.gid ? 'disabled' : ''}>${pub?.done?.[me()]?.r === G.r && pub.done[me()].g === G.gid ? 'Waiting for others' : `Done<kbd>Enter</kbd>${left ? `<small>${left} unused</small>` : ''}`}</button>` : ''}
   </div>`;
 }
 function gameView() {
@@ -430,18 +461,21 @@ function gameView() {
   const tgt = rw && play ? rwTarget(G, me()) : null;
   const myBoard = play ? boardOf(me()) : null;
   const myA = myBoard ? analyze(G.city, myBoard) : null;
-  let main, banner;
+  let main, banner, incoming = '';
   if (rw && tgt) {
     const tb = boardOf(tgt), pick = pub?.rw?.[me()];
     const picked = pick?.r === G.r && pick.g === G.gid ? pick.cell : -1;
     const ok = new Set(); for (let c = 0; c < N * N; c++) if (roadworksOk(G.city, tb, c)) ok.add(c);
     main = boardSVG(G.city, tb, { id: 'bd', lit: picked >= 0 ? [picked] : null, center: G.city.goals.includes('center') });
     const from = rwFrom(G, me());
-    banner = `<div class="banner rw"><svg viewBox="0 0 40 40"><use href="#i-cone"/></svg><div><b>Close one square on ${esc(nameOf(tgt))}'s map</b><span>${esc(nameOf(from))} is closing one on yours</span></div></div>`;
+    banner = `<div class="banner rw"><svg viewBox="0 0 40 40"><use href="#i-cone"/></svg><div><b>Close one square on ${esc(nameOf(tgt))}'s map</b><span>Block a square they need. Not the river or a landmark.</span></div></div>`;
+    const inc = pub?.rw?.[from], ic = inc?.g === G.gid && inc.r === G.r ? inc.cell : -1;
+    const mine = { ...myBoard }; if (ic >= 0 && !mine[ic]) mine[ic] = { p: 'rb', r: 0, rw: 1 };
+    incoming = `<div class="incoming"><p class="kicker">${avatar(from)} ${esc(nameOf(from))} is aiming at your map</p>${boardSVG(G.city, mine, { mini: 1, lit: ic >= 0 ? [ic] : null })}</div>`;
   } else if (play) {
     const p = selPiece();
     const hints = p && G.phase === 'build' ? new Set([...Array(N * N).keys()].filter(c => legalRots(G.city, myBoard, c, p).length)) : sel?.kind === 'dozer' ? new Set(Object.keys(myBoard).map(Number).filter(c => myBoard[c].rw)) : null;
-    main = boardSVG(G.city, myBoard, { id: 'bd', hints, dead: myA.dead, lastRound: G.r, center: G.city.goals.includes('center') });
+    main = boardSVG(G.city, myBoard, { id: 'bd', hints, dead: myA.dead, lastRound: G.r, center: G.city.goals.includes('center'), big: myA.big });
     banner = G.phase === 'rw' ? `<div class="banner"><div><b>Roadworks</b></div></div>` : '';
   } else {
     main = `<p class="mute center">Watching. Every map is in the strip above.</p>`;
@@ -451,13 +485,15 @@ function gameView() {
     <div class="topbar">
       <div class="rnd"><p class="kicker">Round</p><b>${G.r + 1}<small>/${ROUNDS}</small></b></div>
       ${peekHTML()}
+      ${toast && Date.now() < toast.until ? `<div class="toast ${toast.shown ? '' : 'anim'}">${toast.html}</div>` : ''}
       <div class="clock"><div class="tbar"><i id="tb"></i></div><span id="tn"></span></div>
     </div>
     <div class="cols">
       <div class="left">${trayHTML()}</div>
       <div class="boardwrap ${rw ? 'rwmode' : ''}">${banner}<div class="bd">${main}</div></div>
       <div class="side">
-        ${sc ? `<div class="score"><p class="kicker">Your map</p><div class="tot">${sc.total}</div>${scoreRows(sc)}</div>` : ''}
+        ${incoming}
+        ${sc ? `<div class="score"><p class="kicker">Your map</p><div class="tot">${sc.total}</div>${scoreRows(sc, !rw)}</div>` : ''}
         <p class="kicker">Goals</p>${goalsHTML(myBoard, myA)}
       </div>
     </div>
@@ -467,12 +503,13 @@ function gameView() {
 function overView() {
   const ids = orderOf(G).slice().sort((a, b) => (G.final?.[b]?.total || 0) - (G.final?.[a]?.total || 0));
   const top = G.final?.[ids[0]]?.total || 0, champs = ids.filter(id => (G.final?.[id]?.total || 0) === top);
-  return `<div class="over"><p class="kicker">After ${ROUNDS} rounds</p><h2 class="big">${esc(champs.map(nameOf).join(' and '))} ${champs.length > 1 ? 'share the best map' : 'built the best map'}</h2>
+  const anim = overAnim !== G.gid; overAnim = G.gid; // entry animation once, not on every redraw
+  return `<div class="over ${anim ? 'anim' : ''}"><p class="kicker">After ${ROUNDS} rounds</p><h2 class="big">${esc(champs.map(nameOf).join(' and '))} ${champs.length > 1 ? 'share the best map' : 'built the best map'}</h2>
     <div class="finals">${ids.map((id, i) => {
       const f = G.final?.[id] || {}, board = boardOf(id), A = analyze(G.city, board);
       return `<div class="final ${f.total === top ? 'win' : ''}" style="animation-delay:${i * 120}ms">
         <div class="fh"><span class="rk">${i + 1}</span>${avatar(id)}<span class="nm">${esc(nameOf(id))}</span><b>${f.total ?? 0}</b></div>
-        ${boardSVG(G.city, board, { mini: 1, dead: A.dead, lit: A.big ? [...A.big.cells] : null })}
+        ${boardSVG(G.city, board, { mini: 1, dead: A.dead, big: A.big, lit: A.big ? [...A.big.cells] : null })}
         ${scoreRows({ A, ...f })}</div>`;
     }).join('')}</div>
     <p class="mute center">Lit squares are each player's biggest network.</p>
@@ -504,7 +541,29 @@ function drawGhost() {
   const r = fitRot(board, hover, p);
   g.innerHTML = r == null
     ? `<g transform="translate(${x} ${y})" opacity=".35">${tileSVG(p, rot)}</g><rect x="${x + 4}" y="${y + 4}" width="92" height="92" rx="6" class="bad"/>`
-    : `<rect x="${x + 4}" y="${y + 4}" width="92" height="92" rx="6" class="good"/><g transform="translate(${x} ${y})" opacity=".85">${tileSVG(p, r, { bridge: G.city.river.includes(hover) })}</g>`;
+    : `<rect x="${x + 4}" y="${y + 4}" width="92" height="92" rx="6" class="good"/><g transform="translate(${x} ${y})" opacity=".85">${tileSVG(p, r, { bridge: G.city.river.includes(hover) })}</g>${deltaBadge(board, hover, p, r, x, y)}`;
+}
+// The points this placement would add or cost right now, shown on the ghost.
+function deltaBadge(board, cell, p, r, x, y) {
+  const before = analyze(G.city, board).pts.base;
+  const after = analyze(G.city, { ...board, [cell]: { p, r } }).pts.base;
+  const d = after - before;
+  if (!d) return '';
+  const bx = Math.min(x + 86, 690), by = Math.max(y + 14, 10);
+  return `<g class="delta ${d > 0 ? 'up' : 'down'}" transform="translate(${bx} ${by})"><circle r="24"/><text y="9" text-anchor="middle">${d > 0 ? '+' : '−'}${Math.abs(d)}</text></g>`;
+}
+// Hovering a score row lights up what it counts on your map.
+function drawHL() {
+  const g = document.getElementById('bd-hl'); if (!g) return;
+  if (!hl || G?.phase !== 'build' || role() !== 'play') { g.innerHTML = ''; return; }
+  const A = analyze(G.city, boardOf(me()));
+  const box = c => `<rect x="${c % N * 100 + 4}" y="${Math.floor(c / N) * 100 + 4}" width="92" height="92" rx="6" class="hlc"/>`;
+  let h = '';
+  if (hl === 'station' && A.big) A.big.cells.forEach(c => { h += box(c); });
+  if (hl === 'mark') A.marksOn.forEach(c => { h += box(c); });
+  if (hl === 'line') A.line.forEach(c => { h += box(c); });
+  if (hl === 'dead') A.dead.forEach(({ cell, side }) => { h += `<circle cx="${cell % N * 100 + MID[side][0]}" cy="${Math.floor(cell / N) * 100 + MID[side][1]}" r="22" class="hld"/>`; });
+  g.innerHTML = h;
 }
 function cellAt(ev) {
   const svg = document.getElementById('bd'); if (!svg) return -1;
@@ -557,6 +616,14 @@ document.addEventListener('pointerdown', e => {
   unlockAudio();
   sel = { kind: 'die', i: +d.dataset.die }; drag = { x: e.clientX, y: e.clientY, moved: false };
   e.preventDefault(); render(); moveDrag(e);
+});
+document.addEventListener('mouseover', e => {
+  const r = e.target.closest?.('[data-hl]'), k = r ? r.dataset.hl : null;
+  if (k !== hl) { hl = k; drawHL(); }
+});
+document.addEventListener('contextmenu', e => {
+  if (!e.target.closest?.('#bd, .die') || G?.phase !== 'build' || !selPiece()) return;
+  e.preventDefault(); turn(-1);
 });
 document.addEventListener('pointermove', e => {
   const c = cellAt(e);
@@ -617,6 +684,7 @@ document.addEventListener('keydown', e => {
 (async () => {
   try { S = await makeStore('ct'); } catch (e) { $('#app').innerHTML = `<p class="err">Could not connect: ${esc(e?.message || e)}</p>`; return; }
   window.CT = {
+    forceRender: () => render(),
     get G() { return G; }, get S() { return S; }, get pub() { return pub; }, get code() { return code; }, get myB() { return myB; },
     boardOf, scoreOf, analyze, canPlace, legalRots,
     // test helper: place every die somewhere legal, picking the spot that scores best right now
@@ -638,6 +706,8 @@ document.addEventListener('keydown', e => {
   const rc = (Q.get('room') || '').toUpperCase();
   if (/^[A-Z]{4}$/.test(rc)) enter(rc); else render();
   let lastSec = -1;
+  setInterval(beat, 4000);
+  setInterval(checkHost, 2000);
   setInterval(() => {
     hostStep(); updateTimer();
     if (!G || !['build', 'rw'].includes(G.phase)) return;
