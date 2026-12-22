@@ -27,14 +27,15 @@ export const DIE_B = ['ov', 'is', 'ic', 'it', 'tx', 'mx'];
 export const WILD = DIE_A.concat(DIE_B);
 export const MARKS = ['stadium', 'market', 'park', 'museum'];
 
-// Public goals: three are dealt each game.
+// Public goals: three are dealt each game. Bot games (2026-12-22): 5 stations, all 4 sides and all 9 middle squares were
+// finished in under 5% of games even by bots chasing them, so those three ask for 4, 3 and 7.
 export const GOALS = [
   { id: 'sm', n: 'Stadium to Market', t: 'Link the Stadium and the Market' },
   { id: 'pm', n: 'Park to Museum', t: 'Link the Park and the Museum' },
   { id: 'bridges', n: 'Two bridges', t: 'Cross the river twice' },
-  { id: 'five', n: 'Five stations', t: 'One network reaches 5 stations' },
-  { id: 'sides', n: 'All four sides', t: 'One network reaches a station on every side' },
-  { id: 'center', n: 'Old town', t: 'Fill all 9 squares in the middle' },
+  { id: 'five', n: 'Four stations', t: 'One network reaches 4 stations' },
+  { id: 'sides', n: 'Three sides', t: 'One network reaches stations on 3 sides of the city' },
+  { id: 'center', n: 'Old town', t: 'Fill 7 of the 9 squares in the middle' },
   { id: 'across', n: 'Cross the city', t: 'Link opposite sides of the city' },
   { id: 'inter', n: 'Interchanges', t: 'Build 3 stations where tram meets metro' },
   { id: 'tram8', n: 'Long tram', t: 'A tram line 8 squares long' },
@@ -236,10 +237,10 @@ export function goalMet(id, city, board, A = analyze(city, board)) {
     case 'sm': return linked('stadium', 'market');
     case 'pm': return linked('park', 'museum');
     case 'bridges': return city.river.filter(trackAt).length >= 2;
-    case 'five': return A.nets.some(n => n.terms.size >= 5);
-    case 'sides': return A.nets.some(n => new Set([...n.terms].map(k => city.terms[k].side)).size === 4);
+    case 'five': return A.nets.some(n => n.terms.size >= 4);
+    case 'sides': return A.nets.some(n => new Set([...n.terms].map(k => city.terms[k].side)).size >= 3);
     case 'across': return A.nets.some(n => { const s = new Set([...n.terms].map(k => city.terms[k].side)); return (s.has(0) && s.has(2)) || (s.has(1) && s.has(3)); });
-    case 'center': { for (let r = 2; r <= 4; r++) for (let c = 2; c <= 4; c++) if (!trackAt(r * N + c)) return false; return true; }
+    case 'center': { let h = 0; for (let r = 2; r <= 4; r++) for (let c = 2; c <= 4; c++) if (trackAt(r * N + c)) h++; return h >= 7; }
     case 'inter': return Object.values(board).filter(b => PIECES[b.p].st).length >= 3;
     case 'tram8': return A.longT.length >= 8;
     case 'metro8': return A.longM.length >= 8;
@@ -262,9 +263,9 @@ export function goalProgress(id, city, board, A = analyze(city, board)) {
   const cap = (h, n) => [Math.min(h, n), n];
   switch (id) {
     case 'bridges': return cap(city.river.filter(trackAt).length, 2);
-    case 'five': return cap(Math.max(0, ...A.nets.map(n => n.terms.size)), 5);
-    case 'sides': return cap(Math.max(0, ...A.nets.map(n => new Set([...n.terms].map(k => city.terms[k].side)).size)), 4);
-    case 'center': { let h = 0; for (let r = 2; r <= 4; r++) for (let c = 2; c <= 4; c++) if (trackAt(r * N + c)) h++; return cap(h, 9); }
+    case 'five': return cap(Math.max(0, ...A.nets.map(n => n.terms.size)), 4);
+    case 'sides': return cap(Math.max(0, ...A.nets.map(n => new Set([...n.terms].map(k => city.terms[k].side)).size)), 3);
+    case 'center': { let h = 0; for (let r = 2; r <= 4; r++) for (let c = 2; c <= 4; c++) if (trackAt(r * N + c)) h++; return cap(h, 7); }
     case 'inter': return cap(Object.values(board).filter(b => PIECES[b.p].st).length, 3);
     case 'tram8': return cap(A.longT.length, 8);
     case 'metro8': return cap(A.longM.length, 8);

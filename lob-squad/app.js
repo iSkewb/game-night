@@ -1,5 +1,5 @@
 // Lob Squad, Phase 1: hot-seat on one keyboard and mouse.
-import { W, H, T, WEAPONS, WEAPON_ORDER, newGame, step, fire, action, setPlan, aimPath, teamOf, exportState, importState, carveCrater } from './world.js?v=3';
+import { W, H, T, WEAPONS, WEAPON_ORDER, newGame, step, fire, action, setPlan, aimPath, teamOf, exportState, importState, carveCrater } from './world.js?v=4';
 import { makeStore, newRoomCode } from '../kit/party.js';
 
 const Q = new URLSearchParams(location.search);
@@ -367,7 +367,7 @@ function squadsHTML() {
     return `<div class="sq ${g.pis.includes(act) ? 'act' : ''} ${out ? 'out' : ''}">
       <div class="hels">${us.map(u => helmetSVG(g.color, 20, !u.alive)).join('')}</div>
       <div class="nm">${g.pis.map(i => esc(G.players[i].name) + (G.volley && G.phase === 'plan' && G.vu[i] >= 0 ? (G.plans[i] ? ' ✅' : ' ⏳') : '')).join(' + ')}</div>
-      <div class="hb"><i style="width:${hp / max * 100}%;background:${g.color}"></i></div></div>`;
+      <div class="hb"><i style="width:${Math.min(100, hp / max * 100)}%;background:${g.color}"></i></div></div>`;
   }).join('');
 }
 let lastSquads = '', lastTick = 99, bannerT = 0;

@@ -18,6 +18,7 @@ export const T = {
   shredStart: 360,    // seconds of play before the shredder starts rising
   shredRise: 36,      // px per turn once rising
   shredMin: 430,
+  lastHp: 10,         // extra health for the squad that moves last (free-for-all, turn mode)
 };
 
 // kind: shot (flies, physics by grav/wind/fuse/bounce/stick/impact) or a special action.
@@ -176,6 +177,8 @@ export function newGame({ seed, players, teams = false, fast = false, volley = f
     const groups = Object.values(by), max = Math.max(...groups.map(g => g.length));
     for (let k = 0; k < max; k++) for (const g of groups) if (g[k] != null) G.order.push(g[k]);
   } else G.order = players.map((_, i) => i);
+  // going last is a handicap in turn mode (bot matches: last seat won 44% of duels and 12% of 6-player games), so that squad starts a bit tougher
+  if (!G.teams && !G.volley && T.lastHp) for (const u of G.units) if (u.pi === G.order[G.order.length - 1]) u.hp += T.lastHp;
   if (G.volley) startRound(G); else nextTurn(G);
   return G;
 }
@@ -403,7 +406,9 @@ export function step(G, dt, inp) {
   } else if (G.phase === 'plan') {
     G.timer -= dt;
     if (G.timer <= 0 || G.vu.every((id, pi) => id < 0 || !G.units[id].alive || G.plans[pi])) {
-      G.queue = G.order.filter(pi => G.vu[pi] >= 0 && G.plans[pi]);
+      // who fires first rotates every round: a fixed order let the first seat win ~31% of 4-player bot matches (last seats ~19%)
+      const k0 = G.turnNo % G.order.length;
+      G.queue = G.order.slice(k0).concat(G.order.slice(0, k0)).filter(pi => G.vu[pi] >= 0 && G.plans[pi]);
       G.phase = 'resolve'; G.rbusy = false; G.settleT = 0;
       G.ev.push({ t: 'resolve' });
     }
