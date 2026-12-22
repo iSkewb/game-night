@@ -59,9 +59,10 @@ function botBuild(p,b,round){
 const BALv=api.BAL;
 function game(names){
  const n=names.length,mk=Object.keys(api.MAPS),map=OV.map||mk[Math.floor(rnd()*mk.length)]; // OV.map: play one map only
- api.S={n,map,len:OV.len||15,round:1,phase:'build',cur:0,pl:names.map(nm=>({name:nm,hp:BALv.hp,coins:BALv.coins,inc:BALv.inc,tw:[],sends:[],out:false}))};setMap(map);
+ api.S={n,map,len:OV.len??15,round:1,phase:'build',cur:0,pl:names.map(nm=>({name:nm,hp:BALv.hp,coins:BALv.coins,inc:BALv.inc,tw:[],sends:[],out:false}))};setMap(map);
  const hist=[];
- while(api.S.phase!=='end'){
+ while(api.S.phase!=='end'&&api.S.round<300){
+  if(OV.debugR&&api.S.round%20===0)console.log("round",api.S.round,api.S.pl.map(p=>p.hp+(p.out?"x":"")).join(" "));
   const S=api.S;S.pl.forEach((p,i)=>botBuild(p,BOTS[names[i]],S.round));
   api.startWave();const W=api.W;let k=0;while(api.W&&k<1e5){api.step(1/30);k++}
   if(OV.debug)console.log('r'+S.round,S.pl.map((p,i)=>p.hp+'hp '+p.coins+'c tw'+p.tw.length+' snd'+p.sends.length+' bit'+W.d[i].bitten).join(' | '));
@@ -89,9 +90,10 @@ for(let g=0;g<G;g++){
 }
 const avg=a=>(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1);
 console.log(`players ${NP}, games ${G}, avg rounds ${avg(len)}, games ending early ${len.filter(x=>x<(OV.len||15)).length}, avg eliminated ${avg(outs)}, regrown ${backs}, wins after regrowing ${bwins}`);
+if(OV.len===0){const s=[...len].sort((a,b)=>a-b);console.log('endless rounds: median',s[s.length>>1],'p90',s[Math.floor(s.length*.9)],'max',s[s.length-1])}
 console.log('win rate by seat (% of fair share):',seatW.map(w=>(w/G*NP*100).toFixed(0)).join(' '));
 for(const b of mix)console.log(b.padEnd(9),'win rate',(wins[b]/seats[b]*NP*100).toFixed(0)+'% of fair share','(seats',seats[b]+')');
 // solo neutral-only check: how many carrots does a pure defender lose to wild pests alone?
-api.S={n:2,map:OV.map||'zig',len:OV.len||15,round:1,phase:'build',pl:['turtle','turtle'].map(nm=>({hp:BALv.hp,coins:BALv.coins,inc:BALv.inc,tw:[],sends:[],out:false}))};
-setMap(OV.map||'zig');const lost=[];while(api.S.phase!=='end'){api.S.pl.forEach(p=>botBuild(p,BOTS.turtle,api.S.round));api.startWave();const w=api.W;while(api.W)api.step(1/30);lost.push(w.d[0].bitten);if(api.S.phase==='sum')api.S.phase='build'}
+api.S={n:2,map:OV.map||'zig',len:OV.len??15,round:1,phase:'build',pl:['turtle','turtle'].map(nm=>({hp:BALv.hp,coins:BALv.coins,inc:BALv.inc,tw:[],sends:[],out:false}))};
+setMap(OV.map||'zig');const lost=[];while(api.S.phase!=='end'&&api.S.round<300){api.S.pl.forEach(p=>botBuild(p,BOTS.turtle,api.S.round));api.startWave();const w=api.W;while(api.W)api.step(1/30);lost.push(w.d[0].bitten);if(api.S.phase==='sum')api.S.phase='build'}
 console.log('turtle vs turtle, carrots lost to wild pests per round:',lost.join(' '),'| final coins',api.S.pl[0].coins,'towers',api.S.pl[0].tw.length);

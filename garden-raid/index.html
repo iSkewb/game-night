@@ -206,7 +206,7 @@ const FORCE_LOCAL=QS.has('local'); // ?local = rooms between tabs of one browser
 
 const COL=['#e8473b','#2f7fe0','#f0b429','#a066e8','#ff6fb5','#20c0b0'];
 // BAL: balance knobs (garden-raid/sim/sim.js reads these)
-const BAL={wild:.16,sent:.13,coins:150,inc:40,steal:1,hp:30,cb:8,cap:0,rc:4,grow:8}; // grow: carrots a knocked-out player must steal to regrow their garden (once a game)
+const BAL={wild:.16,sent:.13,coins:150,inc:40,steal:1,hp:30,cb:8,cap:0,rc:4,grow:8,rage:1.15}; // grow: carrots a knocked-out player must steal to regrow their garden (once a game)
 // cb: underdog coins per carrot behind the average; cap: most carrots one wave can take (0 = no cap) // rc: coins per carrot a raid pest steals from the player you sent it at (not further down the chain). tuned with sim 2026-12-20
 const GW=8,GH=12,BUILD_SECS=60,SUM_SECS=12,NET_SPEED=2,MAXP=6;
 // Paths, as corner tiles from the burrow (above row 0) to the carrot bed (row 11). Everyone plays the same one.
@@ -468,9 +468,12 @@ const wildOf=r=>{const w={ant:3+r,bun:Math.floor(r/3),snail:Math.floor((r-1)/4),
 // Sends are delayed: pests bought this round attack in the NEXT wave (p.next), so the defender sees them while building.
 // Final raid: in the last round, this round's sends arrive right away (unseen).
 // Halftime flip: pests bought from round flipR() on go to the PREVIOUS seat, so everyone faces both neighbors.
-const LENS=[[10,'Quick'],[15,'Standard'],[20,'Long'],[25,'Marathon']];
-const nR=()=>S&&S.len||15,flipR=()=>Math.floor(nR()/2)+1;
-const dirAt=r=>r>=flipR()&&S.n>2?-1:1,toOf=(o,r)=>(o+dirAt(r)+S.n)%S.n,fromOf=(i,r)=>(i-dirAt(r)+S.n)%S.n;
+// len 0 = Endless: no last round, play until one garden has carrots left. The chain flips every 8 rounds.
+const LENS=[[10,'Quick'],[15,'Standard'],[20,'Long'],[25,'Marathon'],[0,'Endless']];
+const lenOf=v=>v==null?15:+v,endless=()=>!!S&&S.len===0,nR=()=>endless()?Infinity:S&&S.len||15,flipR=()=>endless()?8*Math.ceil((S.round||1)/8):Math.floor(nR()/2)+1;
+const dirAt=r=>S.n<=2?1:endless()?(Math.floor(r/8)%2?-1:1):r>=flipR()?-1:1,toOf=(o,r)=>(o+dirAt(r)+S.n)%S.n,fromOf=(i,r)=>(i-dirAt(r)+S.n)%S.n;
+// Endless: after round 15 wild pests get tougher every round (x BAL.rage), so even the best gardens fall eventually
+const wildRage=r=>endless()&&r>15?Math.pow(BAL.rage,r-15):1;
 const finalRaid=()=>S.round>=nR(),
  atk=p=>(p.next||[]).map(s=>({...s,dir:dirAt(S.round-1)})).concat(finalRaid()?p.sends.map(s=>({...s,dir:dirAt(S.round)})):[]),
  prv=i=>fromOf(i,S.round-1);
@@ -478,7 +481,7 @@ const finalRaid=()=>S.round>=nR(),
 function snapsLeft(i,ti,t){t=t||S.pl[i].tw[ti];const st=tstat(t);return Math.max(0,st.snaps-(t.used||0)-(W&&W.used&&W.used[i][ti]||0))}
 function startWave(){
  useMap();
- const r=S.round,nh=1+BAL.wild*(r-1),sh=1+BAL.sent*(r-1);
+ const r=S.round,nh=(1+BAL.wild*(r-1))*wildRage(r),sh=1+BAL.sent*(r-1);
  W={round:r,t:0,fin:false,maps:S.pl.map(()=>({q:[],cr:[],fx:[],nf:0})),d:S.pl.map(()=>({gh:0,hp:0,coins:0,bitten:0,stolen:0})),cd:S.pl.map(p=>p.tw.map(()=>0)),
   st:S.pl.map(p=>p.tw.map(t=>{const s=tstat(t),b=p.tw.filter(o=>o!==t&&o.t==='comp'&&tstat(o).boost&&Math.hypot(o.c-t.c,o.r-t.r)<=1.5).length;s.dmg*=1+.3*b;s.dot*=1+.3*b;return s})),
   trapAt:S.pl.map(p=>{const o={};p.tw.forEach((t,ti)=>{if(TW[t.t].trap)(o[t.c+','+t.r]=o[t.c+','+t.r]||[]).push(ti)});return o})};
@@ -846,7 +849,7 @@ function phaseCues(){
  const k=S?S.phase+S.round:'';if(k===bannerKey)return;bannerKey=k;
  if(!S)return;
  if(S.phase==='wave'){banner(`Round ${S.round}: here they come!`);snd('horn')}
- else if(S.phase==='build'&&S.round===flipR()&&S.n>2){banner('Halftime: the chain flips!');snd('ding')}
+ else if(S.phase==='build'&&S.round===flipR()&&S.n>2){banner(endless()?'The chain flips!':'Halftime: the chain flips!');snd('ding')}
  else if(S.phase==='build'&&MODE==='net'){banner(`Round ${S.round}: build!`);snd('ding')}
  else if(S.phase==='end')snd('win');
 }
@@ -864,7 +867,7 @@ function hud(i){
  let tm='';
  if(MODE==='net'&&S.phase==='build'){const s=Math.max(0,Math.ceil((S.deadline-now())/1000));tm=`<span class="${s<=10?'dn':''}">⏱ ${s}</span>`}
  const p=S.phase==='build'&&i===meIdx()?P():S.pl[i];
- const v=`<span class="hv">${img(IC.gnome[i])}<span class="cap">${esc(pname(i))}</span></span><span class="hv"><span>${img(IC.carrot)}${W?liveHp(i):p.hp}</span><span class="cap">carrots (health)</span></span><span class="hv"><span>${img(IC.coin)}${W?liveCoins(i):p.coins}</span><span class="cap">coins, +${p.inc} a round</span></span>${tm?`<span class="hv">${tm}<span class="cap">build time</span></span>`:''}<span class="hv"><span>${Math.min(S.round,nR())}/${nR()}</span><span class="cap">round</span></span><button id="mus" class="mute" title="Music" style="opacity:${musicOn&&!muted?1:.35}">🎵</button><button id="mute" class="mute" title="Sound">${muted?'🔇':'🔊'}</button>`;
+ const v=`<span class="hv">${img(IC.gnome[i])}<span class="cap">${esc(pname(i))}</span></span><span class="hv"><span>${img(IC.carrot)}${W?liveHp(i):p.hp}</span><span class="cap">carrots (health)</span></span><span class="hv"><span>${img(IC.coin)}${W?liveCoins(i):p.coins}</span><span class="cap">coins, +${p.inc} a round</span></span>${tm?`<span class="hv">${tm}<span class="cap">build time</span></span>`:''}<span class="hv"><span>${endless()?S.round+'/∞':Math.min(S.round,nR())+'/'+nR()}</span><span class="cap">round</span></span><button id="mus" class="mute" title="Music" style="opacity:${musicOn&&!muted?1:.35}">🎵</button><button id="mute" class="mute" title="Sound">${muted?'🔇':'🔊'}</button>`;
  if(v!==hudS){hudS=v;$('hud').innerHTML=v}
 }
 function roster(){
@@ -956,7 +959,7 @@ function render(){
  $('ov').className='';phaseCues();fit();$('thumbs').innerHTML='';$('tray').innerHTML='';hudS='';$('hud').innerHTML='';
  if(MODE==='net'&&!S)return lobby();
  if(!S)return title();
- if(S.phase==='pass'){overlay(`<img class="big" src="${IC.gnome[S.cur]}" alt=""><h1>${esc(pname(S.cur))}</h1><div class="sm">Round ${S.round} of ${nR()}</div><button id="go" class="go">Build</button>`);
+ if(S.phase==='pass'){overlay(`<img class="big" src="${IC.gnome[S.cur]}" alt=""><h1>${esc(pname(S.cur))}</h1><div class="sm">Round ${S.round}${endless()?' (endless)':' of '+nR()}</div><button id="go" class="go">Build</button>`);
   $('go').onclick=()=>{S.phase='build';sel=null;render()};return}
  if(S.phase==='build'){if(MODE==='net'&&SEAT<0)S.view=0;hud(meIdx()<0?0:meIdx());trayBuild();return}
  if(S.phase==='wave'){if(!W||W.round!==S.round)startWave();if(S.view==null)S.view=Math.max(0,meIdx());hud(S.view);trayWave();return}
@@ -978,7 +981,7 @@ function nextRound(){
 
 /* ---------- title + lobby ---------- */
 let setPick='starter',themePick='random',lenPick=15,mapPick='random';
-const lenBtns=(cur,host)=>LENS.map(([k,l])=>host?`<button data-len="${k}" class="${cur===k?'on':''}" style="font-size:15px;min-width:0">${l} ${k}</button>`:(cur===k?`<b>${l}: ${k} rounds</b>`:'')).join('');
+const lenBtns=(cur,host)=>LENS.map(([k,l])=>host?`<button data-len="${k}" class="${cur===k?'on':''}" style="font-size:15px;min-width:0">${k?l+' '+k:'Endless ∞'}</button>`:(cur===k?`<b>${k?l+': '+k+' rounds':'Endless: last garden standing'}</b>`:'')).join('');
 const mapSvg=k=>`<svg viewBox="0 0 8 11">${k==='random'?'<text x="4" y="7.4" font-size="6" text-anchor="middle" fill="#fff" font-weight="700">?</text>':`<polyline points="${MAPS[k].wp.map(([x,y])=>(x+.5)+','+(y+.5)).join(' ')}" fill="none" stroke="#c99a5c" stroke-width=".85" stroke-linejoin="round"/>`}</svg>`;
 const mapBtns=(cur,on)=>[['random','Random'],...Object.entries(MAPS).map(([k,v])=>[k,v.n])].filter(([k])=>on||k===cur).map(([k,l])=>on?`<button data-map="${k}" class="mapb ${k===cur?'on':''}">${mapSvg(k)}${l}</button>`:`<span class="mapb">${mapSvg(k)}<b>${l}</b></span>`).join('');
 const pickMap=m=>MAPS[m]?m:Object.keys(MAPS)[Math.floor(Math.random()*Object.keys(MAPS).length)];
@@ -1036,11 +1039,11 @@ function lobby(){
   <div class="res">${list.map(([u,p],i)=>`<div>${img(IC.gnome[i])}<span class="nm">${esc(p.name)}${u===ME?' (you)':''}</span>${meta&&meta.host===u?'<span class="sm">host</span>':''}</div>`).join('')}</div>
   ${host?`<button id="go" class="go" ${list.length<2?'disabled':''}>Start</button>`:'<div class="sm">Waiting for the host to start…</div>'}
   <button id="quit">Leave</button></div><div class="card"><div class="sm">Shop</div><div class="pick">${[['starter','Starter: 6 pieces'],['full','Full: 17 pieces']].map(([k,l])=>host?`<button data-set="${k}" class="${(meta&&meta.set||'starter')===k?'on':''}" style="font-size:16px">${l}</button>`:((meta&&meta.set||'starter')===k?`<b>${l}</b>`:'')).join('')}</div>
-  <div class="sm">Rounds</div><div class="pick">${lenBtns(meta&&meta.len||15,host)}</div>
+  <div class="sm">Rounds</div><div class="pick">${lenBtns(lenOf(meta&&meta.len),host)}</div>
   <div class="sm">Path</div><div class="pick">${mapBtns(meta&&meta.map||'random',host)}</div>
   <div class="sm">Season</div><div class="pick">${themeBtns(meta&&meta.theme||'random',host)}</div></div></div>`);
  if(host)$('go').onclick=()=>{const pl=Object.entries(players).filter(e=>e[1].name).sort((a,b)=>a[1].t-b[1].t).slice(0,MAXP).map(([u,p])=>newPl(p.name,u));
-  NET.set(rp('builds'),null);NET.set(rp('state'),JSON.stringify({n:pl.length,set:meta.set||'starter',len:meta.len||15,theme:pickTheme(meta.theme),map:pickMap(meta.map),round:1,phase:'build',cur:0,deadline:now()+BUILD_SECS*1000,pl}))};
+  NET.set(rp('builds'),null);NET.set(rp('state'),JSON.stringify({n:pl.length,set:meta.set||'starter',len:lenOf(meta.len),theme:pickTheme(meta.theme),map:pickMap(meta.map),round:1,phase:'build',cur:0,deadline:now()+BUILD_SECS*1000,pl}))};
  $('quit').onclick=leave;
  if(host)$('ov').querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>NET.set(rp('meta/set'),b.dataset.set));
  if(host)$('ov').querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>NET.set(rp('meta/theme'),b.dataset.theme));
