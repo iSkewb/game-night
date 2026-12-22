@@ -158,8 +158,8 @@ const CHARTERS=[ // [key, name, [value up to 4 captains, value at 5-6], what cou
  ['silk','Silk Guild',[7,7],'silk order delivered',p=>p.dg?p.dg[2]:0],
  ['iron','Ironmonger',[6,6],'iron order delivered',p=>p.dg?p.dg[1]:0],
  ['grain','Grain Factor',[6,6],'grain order delivered',p=>p.dg?p.dg[0]:0],
- ['land','Landlord',[4,2],'warehouse level you own',p=>Object.values(S.wh).filter(w=>S.players[w.o]===p).reduce((a,w)=>a+w.l,0)],
- ['corsair','Corsair',[7,4],'raid, privateer or pirate fight you win',p=>p.wins||0],
+ ['land','Landlord',[5,3],'warehouse level you own',p=>Object.values(S.wh).filter(w=>S.players[w.o]===p).reduce((a,w)=>a+w.l,0)],
+ ['corsair','Corsair',[5,4],'raid, privateer or pirate fight you win',p=>p.wins||0],
  ['explorer','Explorer',[4,4],'port you deliver to after your first',p=>Math.max(0,(p.ports||[]).length-1)]];
 const CH=k=>{const c=CHARTERS.find(c=>c[0]===k);if(!c)return null;const v=c[2][S&&S.players.length>=5?1:0];return [c[0],c[1],`+${v} per ${c[3]}`,p=>v*c[4](p)]};
 const bonus=p=>p.ch&&CH(p.ch)?CH(p.ch)[3](p):0,score=p=>p.gold+bonus(p);
@@ -176,7 +176,7 @@ function newContract(port,avoid){let g,tries=0;
   return {g,qty,pay:qty*GOODS[g].c+qty*(1+hops)}}
 function startGame(names,target){const ports=shuffle(PORTS.map((p,i)=>i).filter(i=>!PORTS[i].mark)),chs=shuffle(CHARTERS.map(c=>c[0]));
   S={phase:'play',target,round:1,turn:0,stage:'roll',dice:null,sail:null,work:0,log:[],deck:newDeck(),wh:{},card:null,
-    players:names.map((n,i)=>({name:n,color:COLORS[i],gold:6+[0,1,1,1,1,1][i]+[0,0,-1,0,1,1,0,0][ports[i%ports.length]],hold:[],at:ports[i%ports.length],pass:0,calm:0,chart:0,dl:0,dg:[0,0,0,0],ports:[],wins:0,ch:chs[i]})),
+    players:names.map((n,i)=>({name:n,color:COLORS[i],gold:6+(names.length>=6&&i>=4?0:1)+[0,0,-1,0,1,1,0,0][ports[i%ports.length]],hold:[],at:ports[i%ports.length],pass:0,calm:0,chart:0,dl:0,dg:[0,0,0,0],ports:[],wins:0,ch:chs[i]})),
     contracts:PORTS.map((p,i)=>{const a=newContract(i);return [a,newContract(i,[a.g])]}),endRound:0};
   note(`Round 1. ${S.players[0].name} sails first.`);if(ON)return;save();render()}
 const cur=()=>S.players[S.turn];
@@ -238,7 +238,7 @@ function build(){const p=cur(),pi=port(),w=S.wh[pi];if(S.stage!=='port')return;
   else if(w&&w.o===S.turn&&w.l===1&&p.gold>=WH_UP){p.gold-=WH_UP;w.l=2;note(`${p.name} expands the ${PORTS[pi].n} warehouse. Fee is now ${RENT[2]} gold.`);sfx('horn')}
   save();render()}
 function endTurn(){if(S.card||MOVING)return;const p=cur();
-  if(NODES[p.at].port>=0&&!p.hold.length&&p.gold<2){p.gold+=2;note(`${p.name} works the docks for 2 gold.`)}
+  if(NODES[p.at].port>=0&&!p.hold.length&&p.gold<4){p.gold+=2;note(`${p.name} works the docks for 2 gold.`)}
   if(p.gold>=S.target&&!S.endRound){S.endRound=S.round;note(`${p.name} has ${p.gold} gold! The season ends after this round.`)}
   AUTO=-1;S.turn++;if(S.turn>=S.players.length){S.turn=0;if(S.endRound){return finish()}S.round++;note(`Round ${S.round}.`)}
   S.stage='roll';S.dice=null;S.sail=null;S.work=0;save();render();if(BOTS&&!ON)setTimeout(bot,0)}
@@ -536,8 +536,8 @@ function bot(){if(!S||S.phase!=='play'||(AUTO>=0&&S.turn!==AUTO)){AUTO=-1;return
   if(S.stage==='sea'){const r=S.players.findIndex((q,i)=>i!==S.turn&&q.at===p.at);if(r>=0&&!S.raided&&S.work>=4)raid(r);endTurn();return}
   if(S.stage==='port'){const pi=port();S.contracts[pi].forEach((c,ci)=>{if(p.hold.filter(g=>g===c.g).length>=c.qty)deliver(ci)});
     if(plan&&pi===plan.m){while(p.hold.filter(g=>g===plan.g).length<plan.qty&&S.loads<S.work&&p.hold.length<HOLD&&p.gold>=costAt(pi,plan.g))load(plan.g)}
-    if(!ok(p.bp))p.bp=null;
-    if(!p.bp&&p.hold.length&&p.gold<4)[...p.hold].forEach(g=>{if(!S.contracts.some(cs=>cs.some(c=>c.g===g)))sellOff(g)});
+    if(!ok(p.bp)||(pi===p.bp.m&&p.hold.filter(g=>g===p.bp.g).length<p.bp.qty&&p.gold<costAt(pi,p.bp.g)))p.bp=null; // also drop a plan it can no longer pay for, or it would wait in port forever
+    if(!p.bp&&p.hold.length&&p.gold<4)[...p.hold].forEach(g=>sellOff(g)); // nothing it can afford to finish: cash in and work the docks
     if(!S.wh[pi]&&p.gold>=WH_COST+10)build();endTurn();return}}
 
 /* ================= input ================= */
