@@ -4,6 +4,10 @@ One page to browse and pick tonight's game: **https://iskewb.github.io/game-nigh
 
 Filter by how many people are playing and how much time you have, or press **Pick for us**. To add a game or change a link or status, edit the `GAMES` list at the top of the script in `index.html` (status: `live`, `setup` or `dev`). Card screenshots live in `shots/` (960×600 WebP) and are set with the `img` field. Each game also has an `icon` emoji (card suit and roulette pocket) and `screens` emoji (what you play on). The red velvet casino look uses the fonts in `fonts/`.
 
+## Downloadable games
+
+The Windows games are listed in `DOWNLOADS` in `index.html`, with up to three 960×540 pictures each in `shots/`. Do not upload or link the game files here; they are for friends only. A friend presses **I want this one**, which copies a request to paste in Discord, and the file is sent by hand.
+
 ## Merchant Tides online rooms
 
 The main game (`merchant-tides/index.html`) uses the party kit and the shared `rooms/CODE` rooms, so it needs no rules change. The captain whose turn it is writes the whole game state to `pub/s`; there is no host. Test with `?local` in several tabs (`&fast` shortens the away timer); `window.MT` exposes the state.

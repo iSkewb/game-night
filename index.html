@@ -117,6 +117,36 @@ a.rules:hover{border-color:#7a0c1e}
 .divider::before,.divider::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
 footer{margin-top:40px;text-align:center;font:600 13px var(--sans);letter-spacing:.08em;color:rgba(248,224,170,.6)}
 
+/* ---------- downloadable games ---------- */
+.dljump{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:-12px auto 30px;width:fit-content;max-width:100%;padding:11px 22px 8px;border-radius:30px;text-align:center;
+  text-decoration:none;color:var(--gold3);background:rgba(20,2,6,.55);border:1.5px solid var(--gold2);font:600 16px var(--sans);transition:transform .15s}
+.dljump:hover{transform:translateY(-2px)}.dljump b{color:var(--gold)}
+#downloads{margin-top:64px;scroll-margin-top:20px}
+#downloads .divider{margin:0 0 22px;text-align:center}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;list-style:none;margin:0 0 30px;padding:0}
+.steps li{display:flex;gap:12px;align-items:center;padding:14px 18px;border-radius:14px;background:rgba(20,2,6,.55);border:1px solid rgba(242,199,92,.35);font-size:16px}
+.steps i{flex:none;display:grid;place-items:center;width:38px;height:38px;padding-top:3px;border-radius:50%;font:400 19px var(--deco);color:var(--ink);background:var(--goldgrad)}
+.dls{display:grid;gap:28px}
+.dl{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;padding:24px;border-radius:16px;color:var(--ink);background:linear-gradient(170deg,#fffaf0,#f3e7cc);
+  box-shadow:0 0 0 1px rgba(0,0,0,.25),0 14px 28px rgba(0,0,0,.45);transition:filter .3s,opacity .3s}
+.dl::before{content:"";position:absolute;inset:7px;border:1.5px solid #b8862b;border-radius:11px;pointer-events:none}
+.dl.dim{filter:grayscale(.85) brightness(.62);opacity:.8}.dl.dim .stamp{display:block}
+.dl .big{position:relative;border-radius:8px;overflow:hidden;box-shadow:0 0 0 2px #b8862b;background:#111}
+.dl .big img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.thumbs button{padding:0;border:0;border-radius:6px;overflow:hidden;background:#111;box-shadow:0 0 0 1px #b8862b;opacity:.65;transition:opacity .15s}
+.thumbs button:hover,.thumbs button.on{opacity:1}.thumbs button.on{box-shadow:0 0 0 3px #c8182f}
+.thumbs img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.dl .txt{display:flex;flex-direction:column;gap:12px;min-width:0}
+.dl h3{margin:0;font:700 30px/1.1 var(--serif);color:#7a0c1e}
+.dl p{margin:0}
+.dl .pts{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:16px}
+.dl .pts li{display:grid;grid-template-columns:26px 1fr;gap:8px}
+.dl .ask{margin-top:auto;padding-top:4px}
+.dl .said{margin-top:10px;font-weight:600;color:#17643c;font-size:15px;overflow-wrap:anywhere}
+.dl .said:empty{display:none}
+@media (max-width:760px){.steps{grid-template-columns:1fr}.dl{grid-template-columns:1fr;padding:20px;gap:16px}#downloads .divider{font-size:21px}}
+
 /* ---------- season strip ---------- */
 .season[hidden]{display:none}
 .season{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:-8px 0 26px;padding:12px 22px;border-radius:40px;text-decoration:none;color:var(--ivory);
@@ -173,7 +203,19 @@ a.logr:hover{border-color:#17643c}
     </div>
   </section>
 
+  <a class="dljump" href="#downloads">💾 <span><b>Want something bigger?</b> See the 3D games you can download ▾</span></a>
+
   <div class="grid" id="games"></div>
+
+  <section id="downloads">
+    <h2 class="divider"><span>♠ Downloadable games ♠</span></h2>
+    <ol class="steps">
+      <li><i>1</i><span>Pick a game below and press <b>I want this one</b>.</span></li>
+      <li><i>2</i><span>Paste the message in our Discord chat and you'll be sent the file. Everyone playing needs a copy.</span></li>
+      <li><i>3</i><span>Unzip it and run the game. If Windows warns you, press <b>More info</b>, then <b>Run anyway</b>.</span></li>
+    </ol>
+    <div class="dls" id="dls"></div>
+  </section>
   <footer>Lengths are rough estimates · Hover a screenshot (or tap it) for what the game is about</footer>
 </main>
 <script>
@@ -242,6 +284,30 @@ const GAMES = [
     desc:'Turn-based artillery with paper-craft squads on a tabletop battlefield that tears apart. Rockets, glue bombs, piñatas and a glitter nuke; knock rivals into the shredder. Free-for-all or teams, take turns or fire all at once in Volley.',
     how:'Everyone on their own laptop, talking on Discord. One person makes a room and shares the code. Or pass one mouse around a single screen. Try Volley mode once you know the weapons.' },
 ];
+// ===== Downloadable games (Windows). Never link or upload the game files here: they are sent to friends by hand. =====
+// imgs: up to three 960x540 pictures in shots/ · points: [emoji, short line] · players/minutes work with the filters above
+const DOWNLOADS = [
+  { name:"Don't Blink", icon:'👁️', kind:'Sneaking · versus or co-op', players:[1,6], minutes:[10,60], size:'225 MB', imgs:['dont-blink-1','dont-blink-2','dont-blink-3'],
+    desc:'A dark museum at night. You can only walk while nobody is looking at you.',
+    points:[['🏆','Versus: grab the idol and get it out while rivals freeze you with a look.'],['🗿','Co-op: six nights of theft where the statues move when you look away.'],['😵','Stare too long and your own eyes shut.']],
+    note:'Computer rivals can fill in for versus.' },
+  { name:'Kingslayer', icon:'👑', kind:'One against many', players:[1,6], minutes:[10,50], size:'52 MB', imgs:['kingslayer-1','kingslayer-2','kingslayer-3'],
+    desc:'One friend is the King. Everyone else is a rival assassin who wants the kill for themselves.',
+    points:[['🏰','King: finish five royal duties and throw intruders in the dungeon.'],['🗡️','Assassins: use disguises, poison, traps and a crossbow, and steal treasure on the way.'],['🎲','Storms, fog, banquets and secret contracts change each round.']],
+    note:'The crown moves to someone new each round.' },
+  { name:'Lockdown', icon:'🚨', kind:'One against a crew', players:[1,6], minutes:[10,60], size:'46 MB', imgs:['lockdown-1','lockdown-2','lockdown-3'],
+    desc:'A crew breaks into an office at night. One friend is the Warden, watching every camera.',
+    points:[['🎒','Crew: crack the vault, grab the loot and get out.'],['📹','Warden: lock doors, aim turrets and send guards from the security desk.'],['📅','Play one break-in, or a six-night campaign with new gadgets.']],
+    note:'Voice chat is in the game, so bring a mic. Computer players fill empty spots.' },
+  { name:'Loop', icon:'⏳', kind:'Time-loop heist', players:[2,6], minutes:[20,60], size:'46 MB', imgs:['loop-1','loop-2','loop-3'],
+    desc:'Rob a 1930s bank over and over. Each loop, your past selves repeat exactly what you did.',
+    points:[['👥','Team up with your own echoes to open the vault.'],['🔫','Block or shoot a rival\'s echo and their whole plan falls apart.'],['💰','Only loot near an exit at the end of the last loop counts.']],
+    note:'You can also practise alone.' },
+  { name:'Works Team', icon:'🏎️', kind:'Engineering · solo', players:[1,1], minutes:[10,30], size:'36 MB', imgs:['works-team-1','works-team-2','works-team-3'],
+    desc:'Design a racing car from the pistons up, then watch a driver find out if it was a good idea.',
+    points:[['🔧','Choose the engine, turbo, gears, wings and cooling.'],['📈','See power, grip and heat change as you build.'],['⏱️','Run three laps, read the results, and beat your best.']],
+    note:'One player for now.' },
+];
 // =================================================================
 
 const $=id=>document.getElementById(id);
@@ -257,9 +323,9 @@ $('time').innerHTML=TIME.map(([v,l])=>`<button class="plaque" data-k="time" data
 $('show').innerHTML=`<button class="plaque" data-k="show" data-v="all">All</button><button class="plaque" data-k="show" data-v="live">Playable</button>`;
 
 function fits(g){ const why=[];
-  if(F.players&&(F.players<g.players[0]||F.players>g.players[1])) why.push(`${g.players[0]}–${g.players[1]} players`);
+  if(F.players&&(F.players<g.players[0]||F.players>g.players[1])) why.push(g.players[1]===1?'1 player':`${g.players[0]}–${g.players[1]} players`);
   const t=TIME.find(x=>x[0]===F.time); if(t&&g.minutes[0]>t[2]) why.push(`${g.minutes[0]}+ min`);
-  if(F.show==='live'&&g.status!=='live') why.push('not ready');
+  if(F.show==='live'&&g.status&&g.status!=='live') why.push('not ready');
   return why; }
 
 // cards (built once so the deal animation plays only on load)
@@ -288,12 +354,35 @@ $('games').innerHTML=GAMES.map((g,i)=>{
   </article>`; }).join('');
 const cards=[...document.querySelectorAll('.card')];
 
+// downloadable games
+$('dls').innerHTML=DOWNLOADS.map((g,i)=>`<article class="dl" data-d="${i}">
+    <div><div class="big"><img src="shots/${g.imgs[0]}.webp" alt="Screenshot of ${esc(g.name)}" loading="lazy" width="960" height="540"><span class="stamp"></span></div>
+      <div class="thumbs">${g.imgs.map((m,k)=>`<button data-m="${m}" class="${k?'':'on'}" aria-label="${esc(g.name)} picture ${k+1}"><img src="shots/${m}.webp" alt="" loading="lazy" width="960" height="540"></button>`).join('')}</div></div>
+    <div class="txt">
+      <div class="top"><span class="suit">${g.icon}</span><div><h3>${esc(g.name)}</h3><div class="kind">${esc(g.kind)}</div></div></div>
+      <p>${esc(g.desc)}</p>
+      <ul class="pts">${g.points.map(([e,t])=>`<li><span>${e}</span><span>${esc(t)}</span></li>`).join('')}</ul>
+      <p><small>${esc(g.note)}</small></p>
+      <div class="meta"><span class="pill" title="Players">👥 ${g.players[1]===1?'1':g.players.join('–')}</span><span class="pill" title="Minutes">⏱ ${g.minutes.join('–')}m</span><span class="pill" title="Windows PC only">🪟 Windows</span><span class="pill" title="Download size">💾 ${g.size}</span></div>
+      <div class="ask"><button class="btn">I want this one</button><div class="said" aria-live="polite"></div></div>
+    </div></article>`).join('');
+const dls=[...document.querySelectorAll('.dl')];
+$('dls').addEventListener('click',async e=>{
+  const c=e.target.closest('.dl'), t=e.target.closest('.thumbs button'); if(!c) return;
+  if(t){ c.querySelector('.big img').src=`shots/${t.dataset.m}.webp`; c.querySelectorAll('.thumbs button').forEach(b=>b.classList.toggle('on',b===t)); return; }
+  if(!e.target.closest('.ask .btn')) return;
+  const msg=`I want to play ${DOWNLOADS[c.dataset.d].name}! Can you send me the download?`, out=c.querySelector('.said');
+  try{ await navigator.clipboard.writeText(msg); out.textContent='Message copied. Paste it in our Discord chat.'; }
+  catch(_){ out.textContent=`Send this in our Discord chat: "${msg}"`; }
+});
+
 let chosen=null;
 function update(){
   document.querySelectorAll('.rail [data-k]').forEach(b=>{ const k=b.dataset.k,v=b.dataset.v;
     b.classList.toggle('on', k==='time'?(F.time||'any')===v : String(F[k]??'')===v); });
   cards.forEach((c,i)=>{ const why=fits(GAMES[i]); c.classList.toggle('dim',!!why.length); c.classList.toggle('chosen',chosen===i);
     c.querySelector('.stamp').textContent=why.join(' · '); });
+  dls.forEach((c,i)=>{ const why=fits(DOWNLOADS[i]); c.classList.toggle('dim',!!why.length); c.querySelector('.stamp').textContent=why.join(' · '); });
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('.rail [data-k]');
