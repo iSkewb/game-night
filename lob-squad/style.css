@@ -45,9 +45,13 @@ kbd{display:inline-block;font:900 12px Nunito;border:2px solid currentColor;bord
 #pinG{animation:spin 1s linear infinite;transform-origin:0 0}
 @keyframes spin{to{transform:rotate(360deg)}}
 #windArrow{font:900 20px/1 Nunito;min-width:60px;letter-spacing:-3px;text-align:center;color:var(--ink)}
-#weapons{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
-.wp{position:relative;width:64px;height:64px;padding:0;font-size:32px;display:grid;place-items:center}
-.wp.on{background:var(--gold);transform:translateY(-4px)}
+#weapons{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px}
+.wp{position:relative;width:52px;height:52px;padding:0;font-size:25px;display:grid;place-items:center;border-radius:10px}
+.wp.empty{opacity:.3}
+.wp.tool{background:#dff3ff}
+.wp.tool.on{background:var(--gold)}
+.vb{font-size:80px;line-height:1;-webkit-text-stroke:0}
+.wp.on{background:var(--gold);transform:translateY(-5px)}
 .wp kbd{position:absolute;top:-10px;left:-8px;font-size:11px}
 .wp i{position:absolute;bottom:-2px;right:4px;font:900 14px Nunito;font-style:normal}
 #banner{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%) scale(.6);opacity:0;transition:.25s;pointer-events:none;text-align:center;
