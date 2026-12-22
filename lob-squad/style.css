@@ -57,8 +57,8 @@ kbd{display:inline-block;font:900 12px Nunito;border:2px solid currentColor;bord
 #banner{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%) scale(.6);opacity:0;transition:.25s;pointer-events:none;text-align:center;
   font:400 44px 'Lilita One';color:#fff;-webkit-text-stroke:2px var(--ink);paint-order:stroke fill;text-shadow:0 4px 0 var(--ink)}
 #banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
-#corner{position:absolute;bottom:14px;right:14px;display:flex;gap:8px}
-#keys{position:absolute;bottom:70px;right:14px;background:#fff8ec;border:3px solid var(--ink);border-radius:14px;padding:10px 14px;display:grid;gap:6px;font-weight:900;font-size:18px}
+#corner{position:absolute;bottom:14px;right:14px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#keys{position:absolute;bottom:14px;right:80px;background:#fff8ec;border:3px solid var(--ink);border-radius:14px;padding:10px 14px;display:grid;gap:6px;font-weight:900;font-size:18px}
 #keys[hidden]{display:none}
 
 .end h1{color:#fff}
@@ -80,3 +80,4 @@ input.code{max-width:150px;text-transform:uppercase;letter-spacing:.25em;text-al
 #roomTag{font:400 18px 'Lilita One';background:var(--paper);border:3px solid var(--ink);border-radius:10px;padding:6px 10px;letter-spacing:.15em}
 #takeHost{position:absolute;top:80px;left:50%;transform:translateX(-50%);font-size:18px}
 #takeHost[hidden]{display:none}
+.glink{color:var(--ink);font-weight:900;text-decoration:none;border-bottom:2px solid var(--gold)}
