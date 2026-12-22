@@ -4,7 +4,7 @@ const fs=require('fs'),path=require('path');
 const src=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const cut=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw Error('marker '+a);return src.slice(i,j)};
 const code=cut('const BAL=','/* ---------- sprites')+cut('const TW=','const icon=')+cut('/* ---------- path','/* ---------- network')+cut('/* ---------- wave sim','/* ---------- drawing');
-const stub='const onEv=()=>{};const dGnome=0,dSpr=0,dHive=0,dAnt=0,dSnail=0,dBun=0,dCarrot=0,dCoin=0,dComp=0,dFly=0,dMouse=0,dMud=0,dBeetle=0,dMole=0,dMound=0,dScare=0,dHose=0,dPepper=0,dSalt=0,dCrow=0;let S,W,MODE="hot";const isHost=()=>true,now=()=>0,NET=null,rp=x=>x,render=()=>{};let sel;const nxt=i=>(i+1)%S.n;const liveHp=i=>Math.max(0,S.pl[i].hp+(W?W.d[i].hp:0));';
+const stub='const onEv=(t,i,o,n,cr)=>{if(cr&&cr.owner>=0&&(t==="bite"||t==="coin")&&globalThis.SL)globalThis.SL[globalThis.SR]=(globalThis.SL[globalThis.SR]||0)+1};const dGnome=0,dSpr=0,dHive=0,dAnt=0,dSnail=0,dBun=0,dCarrot=0,dCoin=0,dComp=0,dFly=0,dMouse=0,dMud=0,dBeetle=0,dMole=0,dMound=0,dScare=0,dHose=0,dPepper=0,dSalt=0,dCrow=0,dQueen=0,dDillo=0,dGiant=0;let S,W,MODE="hot";const isHost=()=>true,now=()=>0,NET=null,rp=x=>x,render=()=>{};let sel;const nxt=i=>(i+1)%S.n;const liveHp=i=>Math.max(0,S.pl[i].hp+(W?W.d[i].hp:0));';
 const OV=JSON.parse(process.argv[4]||'{}');
 const api=new Function('OV',stub+code+`
  Object.assign(BAL,OV.BAL||{});for(const k in OV.TW||{})Object.assign(TW[k],OV.TW[k]);for(const k in OV.PE||{})Object.assign(PE[k],OV.PE[k]);
@@ -52,7 +52,7 @@ function botBuild(p,b,round){
   else if(up&&defB>=TW[up.t].cost*up.lvl){const c=TW[up.t].cost*up.lvl;defB-=c;p.coins-=c;up.spent+=c;up.lvl++;if(up.lvl===3)up.sp=rnd()<.5?'a':'b'}
   else break;
  }
- const ks=b.pests||(NEW?['ant','bun','snail','beetle','mole','crow']:['ant','bun','snail']);
+ const ks=b.pests||(NEW?['ant','bun','snail','beetle','mole','crow','queen','dillo','giant']:['ant','bun','snail']);
  for(let g=0;g<40;g++){const k=ks[Math.floor(rnd()*ks.length)];if(PE[k].from&&round<PE[k].from)continue;if(PE[k].cost>sendB||PE[k].cost>p.coins)break;
   sendB-=PE[k].cost;p.coins-=PE[k].cost;p.inc+=PE[k].inc;p.sends.push({k,pay:b.pay==='mix'?(rnd()<.5?'raid':'smug'):b.pay})}
 }
@@ -64,7 +64,7 @@ function game(names){
  while(api.S.phase!=='end'&&api.S.round<300){
   if(OV.debugR&&api.S.round%20===0)console.log("round",api.S.round,api.S.pl.map(p=>p.hp+(p.out?"x":"")).join(" "));
   const S=api.S;S.pl.forEach((p,i)=>botBuild(p,BOTS[names[i]],S.round));
-  api.startWave();const W=api.W;let k=0;while(api.W&&k<1e5){api.step(1/30);k++}
+  api.startWave();const W=api.W;if(OV.sendStats){globalThis.SR=S.round;globalThis.SL=globalThis.SL||{};globalThis.SS=globalThis.SS||{};globalThis.SS[S.round]=(globalThis.SS[S.round]||0)+W.maps.reduce((a,m)=>a+m.q.filter(c=>c.owner>=0).length,0)}let k=0;while(api.W&&k<1e5){api.step(1/30);k++}
   if(OV.debug)console.log('r'+S.round,S.pl.map((p,i)=>p.hp+'hp '+p.coins+'c tw'+p.tw.length+' snd'+p.sends.length+' bit'+W.d[i].bitten).join(' | '));
   hist.push({leak:W.d.map(d=>d.bitten),stolen:W.d.map(d=>d.stolen),coins:api.S.pl.map(p=>p.coins)});
   api.S.phase=api.S.phase==='sum'?'build':api.S.phase;
@@ -74,6 +74,7 @@ function game(names){
  return{win,map,back:S.pl.filter(p=>p.back).length,bwin:S.pl[win].back?1:0,rounds:S.round-1,hp:S.pl.map(p=>p.hp),out:S.pl.map(p=>p.out),hist};
 }
 Object.assign(BOTS,OV.BOTS||{});
+if(OV.sendStats)process.on('exit',()=>{const o=[];for(const r in globalThis.SS)o.push('r'+r+' '+globalThis.SS[r]+' sent, '+Math.round(100*(globalThis.SL[r]||0)/globalThis.SS[r])+'% got through');console.log(o.join('\n'))});
 if(OV.vs){ // challenger league: each test bot plays G games in one random seat against NP-1 copies of the field bot
  const G=+process.argv[2]||200,NP=+process.argv[3]||4,out=[];
  for(const tb of OV.vs.test){let w=0,rs=0,hp=0,ohp=0;for(let g=0;g<G;g++){const seat=g%NP,names=[...Array(NP)].map((_,i)=>i===seat?tb:OV.vs.field);const r=game(names);if(r.win===seat)w++;rs+=r.rounds;hp+=r.hp[seat];ohp+=(r.hp.reduce((x,y)=>x+y,0)-r.hp[seat])/(NP-1)}
