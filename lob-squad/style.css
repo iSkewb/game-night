@@ -65,3 +65,14 @@ kbd{display:inline-block;font:900 12px Nunito;border:2px solid currentColor;bord
 .aw div{display:flex;align-items:center;gap:6px;font-size:18px}
 .aw span{margin-left:auto;font:400 26px 'Lilita One'}
 #overlay.dim{background:#2b1d1288}
+input.big{font:800 20px Nunito;min-height:52px;padding:8px 14px;border-radius:12px;border:3px solid var(--ink);background:var(--paper);color:var(--ink);width:100%;outline:none}
+input.code{max-width:150px;text-transform:uppercase;letter-spacing:.25em;text-align:center}
+.codebox{font:400 22px 'Lilita One';color:#fff;-webkit-text-stroke:1px var(--ink);paint-order:stroke fill}
+.codebox b{background:var(--paper);color:var(--ink);-webkit-text-stroke:0;border:3px solid var(--ink);border-radius:10px;padding:2px 12px;letter-spacing:.2em;margin-left:6px}
+.pl b{font-size:18px;flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl .hel:disabled{opacity:1;cursor:default}
+.tag{font-style:normal}
+.mode .tog:disabled{cursor:default}
+#roomTag{font:400 18px 'Lilita One';background:var(--paper);border:3px solid var(--ink);border-radius:10px;padding:6px 10px;letter-spacing:.15em}
+#takeHost{position:absolute;top:80px;left:50%;transform:translateX(-50%);font-size:18px}
+#takeHost[hidden]{display:none}

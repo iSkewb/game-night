@@ -1,5 +1,6 @@
 // Lob Squad, Phase 1: hot-seat on one keyboard and mouse.
-import { W, H, T, WEAPONS, WEAPON_ORDER, newGame, step, fire, aimPath, teamOf } from './world.js?v=1';
+import { W, H, T, WEAPONS, WEAPON_ORDER, newGame, step, fire, aimPath, teamOf, exportState, importState, carveCrater } from './world.js?v=2';
+import { makeStore, newRoomCode } from '../kit/party.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
@@ -17,6 +18,17 @@ const mouse = { x: 0, y: 0, wx: 0, wy: 0 };
 const cam = { x: W / 2, y: H / 2, z: 1, user: 1, manual: false, shake: 0, hold: 0, hx: 0, hy: 0 };
 let parts = [], texts = [];
 let dpr = 1;
+// online
+let mode = null;                  // 'local' (one screen) | 'online'
+let S = null, code = null, game = null, players = [], st = null, pendSt = null, seen = {}, unsub = [], errMsg = '';
+let takeover = -1, outEv = [], evSeq = 0, lastEvIn = -1, liveAcc = 0, applied = 0, endShown = false;
+const view = { w: 'rocket', a: -0.8, ch: 0 };   // what the active player is doing, for watchers
+const uid = () => S?.uid;
+const isHost = () => mode === 'online' && game && game.hostId === uid();
+const ownerUid = () => G && G.players[G.units[G.active]?.pi]?.uid;
+const canControl = () => mode === 'local' || (mode === 'online' && G && ownerUid() === uid() && G.phase !== 'over');
+const simulating = () => mode === 'local' || canControl() || (G && takeover === G.turnNo);
+const FAST = Q.has('fast');
 
 // ---------- sound ----------
 let ac = null, muted = false;
@@ -59,7 +71,27 @@ function helmetSVG(col, size = 34, dim = false) {
 }
 const pColor = i => setup.teams ? TEAMS[setup.team[i]] : COLORS[i];
 
+function showHome() {
+  mode = null; G = null; terr = null;
+  $('hud').hidden = true;
+  const o = $('overlay'); o.hidden = false; o.classList.remove('dim');
+  o.innerHTML = `<div class="card">
+    <h1>Lob Squad</h1>
+    ${errMsg ? `<p class="err">${esc(errMsg)}</p>` : ''}
+    <input id="nm" class="big" maxlength="12" placeholder="Your name" value="${esc(localStorage.getItem('lob_name') || '')}" autocomplete="off">
+    <button id="create" class="go">🌐 New room</button>
+    <div class="row"><input id="cd" class="big code" maxlength="4" placeholder="CODE" autocomplete="off"><button id="join">Join ▶</button></div>
+    <button id="same" class="ghost">🖥️ One screen, pass the mouse</button>
+  </div>`;
+  const nameIn = () => { const n = $('nm').value.trim().slice(0, 12); if (!n) { errMsg = 'Type your name first.'; showHome(); return null; } localStorage.setItem('lob_name', n); errMsg = ''; return n; };
+  $('create').onclick = async () => { const n = nameIn(); if (n) { await ensureStore(); if (S) createRoom(n); } };
+  $('join').onclick = async () => { const n = nameIn(), c = $('cd').value.trim().toUpperCase(); if (n && c.length === 4) { await ensureStore(); if (S) joinRoom(c, n); } };
+  $('cd').onkeydown = e => { if (e.key === 'Enter') $('join').click(); };
+  $('same').onclick = () => { errMsg = ''; showSetup(); };
+}
+
 function showSetup() {
+  mode = null;
   $('hud').hidden = true;
   const o = $('overlay'); o.hidden = false; o.classList.remove('dim');
   const rows = [];
@@ -81,7 +113,7 @@ function showSetup() {
     </div>
     ${setup.teams ? '<p class="hint">Tap a helmet to switch team</p>' : ''}
     <button id="go" class="go">Deploy ▶</button>
-    <p class="hint">One keyboard and mouse, pass it round. Online rooms are coming next.</p>
+    <button id="back" class="ghost">◀</button>
   </div>`;
   o.querySelectorAll('.tog').forEach(b => b.onclick = () => { setup.teams = b.dataset.m === 'teams'; showSetup(); });
   o.querySelectorAll('.hel').forEach(b => b.onclick = () => { if (setup.teams) { const i = +b.dataset.i; setup.team[i] = (setup.team[i] + 1) % (setup.n >= 6 ? 3 : 2); showSetup(); } });
@@ -89,6 +121,7 @@ function showSetup() {
   $('minus').onclick = () => { setup.n--; showSetup(); };
   $('plus').onclick = () => { setup.n++; showSetup(); };
   $('go').onclick = start;
+  $('back').onclick = showHome;
 }
 
 function start() {
@@ -98,11 +131,15 @@ function start() {
   if (setup.teams && new Set(players.map(p => p.team)).size < 2) { alertBox('Put players on at least two teams.'); return; }
   try { localStorage.setItem('lob_setup', JSON.stringify(setup)); } catch (e) {}
   const seed = Q.has('seed') ? +Q.get('seed') : (Math.random() * 1e9) | 0;
-  G = newGame({ seed, players, teams: setup.teams, fast: Q.has('fast') });
-  window.LS.G = G;
-  paintTerrain();
+  mode = 'local';
+  G = newGame({ seed, players, teams: setup.teams, fast: FAST });
+  beginView();
+}
+function beginView() {
+  applied = 0; endShown = false;
+  paintTerrain(); syncCraters();
   parts = []; texts = [];
-  const u = G.units[G.active]; cam.x = u.x; cam.y = u.y;
+  const u = G.units[G.active]; cam.x = u.x; cam.y = u.y; cam.manual = false;
   $('overlay').hidden = true; $('hud').hidden = false;
   buildWeapons();
 }
@@ -147,7 +184,10 @@ function paintTerrain() {
     else { tctx.fillStyle = ['#ff8fab', '#8ecae6', '#ffd166'][k % 3]; tctx.beginPath(); tctx.arc(0, 0, 11, 0, 7); tctx.fill(); tctx.fillStyle = '#fff8'; tctx.beginPath(); tctx.arc(-3, -3, 4, 0, 7); tctx.fill(); }
     tctx.restore();
   }
-  for (const [x, y, R] of G.craters) carveArt(x, y, R);
+}
+// Carve any craters this browser hasn't drawn yet (mask + art). Carving the mask twice is harmless.
+function syncCraters() {
+  for (; applied < G.craters.length; applied++) { const c = G.craters[applied]; carveCrater(G, c); carveArt(c[0], c[1], c[2]); }
 }
 function carveArt(x, y, R) {
   tctx.save();
@@ -171,7 +211,7 @@ function makeBg() {
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   const k = e.key.toLowerCase();
-  if (!keys[k] && (k === 'w' || k === 'arrowup' || k === ' ')) hopQueued = true;
+  if (!keys[k] && (k === 'w' || k === 'arrowup' || k === ' ') && canControl()) hopQueued = true;
   keys[k] = true;
   const n = +e.key;
   if (n >= 1 && n <= WEAPON_ORDER.length) pickWeapon(WEAPON_ORDER[n - 1]);
@@ -186,7 +226,7 @@ cv.addEventListener('pointerdown', e => {
   audio();
   if (!G) return;
   if (e.button === 2 || e.button === 1) { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; cam.manual = true; return; }
-  if (e.button === 0 && G.phase === 'aim') { charging = true; charge = 0; }
+  if (e.button === 0 && G.phase === 'aim' && canControl()) { charging = true; charge = 0; }
 });
 addEventListener('pointerup', e => {
   if (drag && (e.button === 2 || e.button === 1)) { drag = null; return; }
@@ -200,7 +240,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); cam.user = Math.max(0.45
 
 function release() {
   charging = false;
-  if (!G || G.phase !== 'aim') return;
+  if (!G || G.phase !== 'aim' || !canControl()) return;
   if (fire(G, weapon, aimAng, charge)) { cam.manual = false; }
   charge = 0;
 }
@@ -231,7 +271,10 @@ function squadsHTML() {
 let lastSquads = '', lastTick = 99, bannerT = 0;
 function hud() {
   const u = G.units[G.active], P = G.players[u.pi];
-  const f = G.phase === 'aim' ? Math.max(0, G.timer / G.turnSec) : 0;
+  const f = G.phase === 'aim' ? Math.max(0, Math.min(1, G.timer / G.turnSec)) : 0;
+  $('weapons').style.visibility = canControl() ? 'visible' : 'hidden';
+  $('roomTag').textContent = mode === 'online' ? code : '';
+  $('roomTag').hidden = mode !== 'online';
   $('fuseIn').style.width = (f * 100) + '%';
   $('fuseIn').style.background = P.color;
   $('spark').style.left = `calc(${f * 100}% - 10px)`;
@@ -264,10 +307,12 @@ function burst(x, y, n, colors, sp = 300, life = 1, size = 4, grav = 700) {
     parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - sp * 0.3, life: life * (0.6 + Math.random() * 0.6), max: life, c: colors[(Math.random() * colors.length) | 0], s: size * (0.6 + Math.random() * 0.8), g: grav, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12 });
   }
 }
-function handleEvents() {
-  for (const e of G.ev) {
+function handleEvents(list = G.ev, local = true) {
+  if (local && mode === 'online') for (const e of list) if (e.t !== 'turn' && e.t !== 'over' && (e.t !== 'land' || e.v > 300)) outEv.push([evSeq++, e]);
+  if (outEv.length > 40) outEv.splice(0, outEv.length - 40);
+  for (const e of list) {
     if (e.t === 'boom') {
-      carveArt(e.x, e.y, e.R); SFX.boom(e.R);
+      syncCraters(); SFX.boom(e.R);
       burst(e.x, e.y, 26, ['#c8925a', '#8a5a2b', '#eecd96'], 380, 1.2, 5);
       burst(e.x, e.y, 14, ['#fff3', '#ddd5', '#bbb4'], 120, 1.0, 16, -60);
       parts.push({ x: e.x, y: e.y, flash: true, r: e.R * 1.6, life: 0.18, max: 0.18 });
@@ -278,15 +323,15 @@ function handleEvents() {
       burst(e.x, e.y, 40, COLORS.concat(['#fff']), 340, 1.6, 5, 300); SFX.die();
       if (e.how === 'shred') SFX.shred();
     } else if (e.t === 'turn') {
-      showBanner(e.pi); SFX.turn(); cam.manual = false; charge = 0; charging = false;
+      if (mode === 'local') { showBanner(e.pi); SFX.turn(); }
+      cam.manual = false; charge = 0; charging = false;
     } else if (e.t === 'fire') { SFX.fire(e.k); }
     else if (e.t === 'boing') SFX.boing();
     else if (e.t === 'hop' || e.t === 'flip') SFX.hop();
     else if (e.t === 'land' && e.v > 300) { SFX.land(); burst(e.x, e.y + 8, 6, ['#d9b07a'], 80, 0.4, 3); }
     else if (e.t === 'shredrise') SFX.shred();
-    else if (e.t === 'over') setTimeout(showEnd, 1600);
   }
-  G.ev.length = 0;
+  if (local) G.ev.length = 0;
 }
 
 // ---------- camera + draw ----------
@@ -335,15 +380,17 @@ function draw(now) {
 
   // aim arc
   const u = G.units[G.active];
+  const me = canControl();
+  const dW = me ? weapon : view.w, dA = me ? aimAng : view.a, dC = me ? (charging ? charge : 0) : view.ch;
   if (u && u.alive && G.phase === 'aim') {
-    const pts = aimPath(G, weapon, aimAng, charging ? Math.max(charge, 0.08) : 0.6);
+    const pts = aimPath(G, dW, dA, dC > 0 ? Math.max(dC, 0.08) : 0.6);
     cx.fillStyle = '#fff';
     cx.strokeStyle = '#222'; cx.lineWidth = 1.5;
     pts.forEach(([x, y], i) => { cx.globalAlpha = 1 - i / (pts.length + 2); cx.beginPath(); cx.arc(x, y, 3.2, 0, 7); cx.fill(); cx.stroke(); });
     cx.globalAlpha = 1;
     // crosshair at mouse
-    cx.strokeStyle = G.players[u.pi].color; cx.lineWidth = 2.5;
-    cx.beginPath(); cx.arc(mouse.wx, mouse.wy, 9, 0, 7); cx.moveTo(mouse.wx - 14, mouse.wy); cx.lineTo(mouse.wx - 5, mouse.wy); cx.moveTo(mouse.wx + 5, mouse.wy); cx.lineTo(mouse.wx + 14, mouse.wy); cx.stroke();
+    if (me) cx.strokeStyle = G.players[u.pi].color; cx.lineWidth = 2.5;
+    if (me) { cx.beginPath(); cx.arc(mouse.wx, mouse.wy, 9, 0, 7); cx.moveTo(mouse.wx - 14, mouse.wy); cx.lineTo(mouse.wx - 5, mouse.wy); cx.moveTo(mouse.wx + 5, mouse.wy); cx.lineTo(mouse.wx + 14, mouse.wy); cx.stroke(); }
   }
 
   for (const v of G.units) if (v.alive) drawUnit(v, v.id === G.active, now);
@@ -370,7 +417,7 @@ function draw(now) {
   cx.restore();
 
   // power meter near cursor
-  if (charging) {
+  if (charging && me) {
     cx.fillStyle = '#0006'; cx.fillRect(mouse.x + 18, mouse.y - 30, 12, 60);
     const c = charge; cx.fillStyle = c < 0.5 ? '#ffd166' : c < 0.85 ? '#fb8500' : '#e63946';
     cx.fillRect(mouse.x + 20, mouse.y + 28 - 56 * c, 8, 56 * c);
@@ -383,7 +430,7 @@ function drawUnit(u, active, now) {
   cx.save(); cx.translate(u.x, u.y);
   // paper drop shadow
   cx.fillStyle = 'rgba(0,0,0,.18)'; cx.beginPath(); cx.ellipse(3, 10, 9, 3, 0, 0, 7); cx.fill();
-  const walking = active && !u.air && (keys.a || keys.d || keys.arrowleft || keys.arrowright) && (G.phase === 'aim' || G.phase === 'retreat');
+  const walking = active && !u.air && (canControl() ? (keys.a || keys.d || keys.arrowleft || keys.arrowright) : Math.abs((u.tx ?? u.x) - u.x) > 0.3) && (G.phase === 'aim' || G.phase === 'retreat');
   const sw = walking ? Math.sin(t * 16) * 3 : 0;
   cx.strokeStyle = '#222'; cx.lineWidth = 2.2; cx.lineCap = 'round';
   cx.beginPath(); cx.moveTo(-3, 4); cx.lineTo(-3 + sw, 10); cx.moveTo(3, 4); cx.lineTo(3 - sw, 10); cx.stroke();
@@ -402,7 +449,7 @@ function drawUnit(u, active, now) {
   // launcher
   if (active && G.phase === 'aim') {
     cx.strokeStyle = '#333'; cx.lineWidth = 4;
-    cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(Math.cos(aimAng) * 15, Math.sin(aimAng) * 15); cx.stroke();
+    cx.beginPath(); cx.moveTo(0, 0); const da = canControl() ? aimAng : view.a; cx.lineTo(Math.cos(da) * 15, Math.sin(da) * 15); cx.stroke();
   }
   cx.restore();
   // health bar
@@ -472,11 +519,12 @@ function showEnd() {
   o.innerHTML = `<div class="card end" style="--c:${col}">
     <div class="trophy">🏆</div>${helmetSVG(col, 90)}<h1>${esc(who)}</h1>
     <div class="awards">${aw}</div>
-    <div class="row"><button id="again" class="go">↻ Rematch</button><button id="menu" class="ghost">☰</button></div>
+    ${mode === 'local' ? '<div class="row"><button id="again" class="go">↻ Rematch</button><button id="menu" class="ghost">☰</button></div>'
+      : isHost() ? '<div class="row"><button id="again" class="go">↻ Rematch</button><button id="menu" class="ghost">Lobby</button></div>' : '<p class="hint">Waiting for the host…</p>'}
   </div>`;
   if (G.winner != null) SFX.turn(); else SFX.kazoo();
-  $('again').onclick = start;
-  $('menu').onclick = () => { G = null; showSetup(); };
+  if (mode === 'local') { $('again').onclick = start; $('menu').onclick = () => { G = null; showSetup(); }; }
+  else if (isHost()) { $('again').onclick = hostStart; $('menu').onclick = () => S.update(`rooms/${code}/pub`, { game: { ...game, phase: 'lobby' }, st: null, live: null }); }
 }
 
 // ---------- loop ----------
@@ -488,17 +536,28 @@ function frame(now) {
     // aim from mouse
     mouse.wx = cam.x + (mouse.x - innerWidth / 2) / cam.z;
     mouse.wy = cam.y + (mouse.y - innerHeight / 2) / cam.z;
-    if (u && u.alive && G.phase === 'aim') aimAng = Math.atan2(mouse.wy - (u.y - 2), mouse.wx - u.x);
+    const ctl = canControl();
+    if (ctl && u && u.alive && G.phase === 'aim') aimAng = Math.atan2(mouse.wy - (u.y - 2), mouse.wx - u.x);
     if (charging) { charge = Math.min(1, charge + dt / 1.1); if (charge >= 1) release(); }
-    const dir = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
-    acc += dt;
-    const fs = 1 / 120; let first = true;
-    while (acc >= fs) {
-      step(G, fs, { dir, hop: first && hopQueued, face: G.phase === 'aim' ? (Math.cos(aimAng) >= 0 ? 1 : -1) : 0 });
-      if (first) hopQueued = false;
-      first = false; acc -= fs;
-      if (G.ev.length) handleEvents();
-    }
+    if (simulating()) {
+      const dir = ctl ? (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) : 0;
+      const turn0 = G.turnNo;
+      acc += dt;
+      const fs = 1 / 120; let first = true;
+      while (acc >= fs && G.turnNo === turn0) {
+        step(G, fs, ctl ? { dir, hop: first && hopQueued, face: G.phase === 'aim' ? (Math.cos(aimAng) >= 0 ? 1 : -1) : 0 } : null);
+        if (first) hopQueued = false;
+        first = false; acc -= fs;
+        if (G.ev.length) handleEvents();
+      }
+      if (G.turnNo !== turn0) acc = 0;
+      if (mode === 'online') {
+        liveAcc += dt;
+        if (G.turnNo !== turn0 || G.phase === 'over' && st && st.state.phase !== 'over') publishTurn();
+        else if (liveAcc > 0.08) { liveAcc = 0; publishLive(); }
+      }
+    } else watchStep(dt);
+    if (G.phase === 'over' && !endShown) { endShown = true; setTimeout(showEnd, 1600); }
     for (const p of parts) { if (p.flash) { p.life -= dt; continue; } p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.life -= dt; }
     parts = parts.filter(p => p.life > 0);
     if (parts.length > 900) parts.splice(0, parts.length - 900);
@@ -511,7 +570,180 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-window.LS = { G: null, fire: (k, a, p) => fire(G, k, a, p), step: (n = 1) => { for (let i = 0; i < n; i++) step(G, 1 / 120, null); handleEvents(); }, cam };
+// ---------- online rooms ----------
+// Rooms use the party kit (Herd Mind Firebase project, rooms/CODE; only pub/ is readable by players).
+//   pub/game     lobby and match settings (host writes)
+//   pub/players  who joined
+//   pub/st       JSON: full sim state at the start of the current turn, written by whoever ran the last turn
+//   pub/live     JSON: positions, shots, craters and events from whoever is running the current turn (~12/s)
+//   pub/seen/UID heartbeats, so the host can skip a player who dropped
+async function ensureStore() {
+  if (S) return;
+  try { S = await makeStore('lob'); }
+  catch (e) { errMsg = 'Could not connect: ' + (e?.message || e); showHome(); }
+}
+const roomPlayers = () => players.slice(0, 6);
+async function createRoom(name) {
+  const c = await newRoomCode(S);
+  await S.set(`rooms/${c}`, { meta: { created: S.now(), game: 'lob-squad' }, pub: { game: { phase: 'lobby', hostId: uid(), teams: false, team: {} }, players: { [uid()]: { name, joined: S.now() } } } });
+  enter(c);
+}
+async function joinRoom(c, name) {
+  const m = await S.get(`rooms/${c}/meta`);
+  if (!m) { errMsg = `No room called ${c}.`; showHome(); return; }
+  if (m.game !== 'lob-squad') { errMsg = `${c} is a room for a different game.`; showHome(); return; }
+  const g = await S.get(`rooms/${c}/pub/game`);
+  if (!g || g.phase === 'lobby' || (g.ids || []).includes(uid())) await S.set(`rooms/${c}/pub/players/${uid()}`, { name, joined: (await S.get(`rooms/${c}/pub/players/${uid()}/joined`)) || S.now() });
+  enter(c);
+}
+function enter(c) {
+  mode = 'online'; code = c; game = null; st = null; pendSt = null; G = null;
+  const q = new URLSearchParams(location.search); q.set('room', c); history.replaceState(null, '', location.pathname + '?' + q);
+  unsub.forEach(u => u && u()); unsub = [];
+  unsub.push(S.on(`rooms/${c}/pub/game`, v => { const old = game; game = v; onGame(old); }, e => { errMsg = 'Connection problem: ' + (e?.message || e); showHome(); }));
+  unsub.push(S.on(`rooms/${c}/pub/players`, v => { players = Object.entries(v || {}).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.joined - b.joined); if (!game || game.phase === 'lobby') renderLobby(); }));
+  unsub.push(S.on(`rooms/${c}/pub/st`, v => { if (v) { pendSt = JSON.parse(v); tryLoad(); } }));
+  unsub.push(S.on(`rooms/${c}/pub/live`, v => { if (v) onLive(JSON.parse(v)); }));
+  unsub.push(S.on(`rooms/${c}/pub/seen`, v => { seen = v || {}; }));
+  renderLobby();
+}
+function leaveRoom() {
+  if (code && game?.phase === 'lobby') S.remove(`rooms/${code}/pub/players/${uid()}`);
+  unsub.forEach(u => u && u()); unsub = [];
+  code = null; game = null; st = null; G = null;
+  history.replaceState(null, '', location.pathname + (Q.has('local') ? '?local' + (FAST ? '&fast' : '') : ''));
+  showHome();
+}
+function onGame(old) {
+  if (!game) { errMsg = 'That room has closed.'; leaveRoom(); return; }
+  if (game.phase === 'lobby') { if (G) { G = null; terr = null; } st = null; renderLobby(); return; }
+  tryLoad();
+}
+function renderLobby() {
+  if (mode !== 'online' || (game && game.phase !== 'lobby')) return;
+  $('hud').hidden = true;
+  const o = $('overlay'); o.hidden = false; o.classList.remove('dim');
+  if (!game) { o.innerHTML = '<div class="card"><h1>Lob Squad</h1><p class="hint">Connecting…</p></div>'; return; }
+  const inRoom = players.some(p => p.id === uid());
+  const ps = roomPlayers(), host = isHost(), nt = ps.length >= 6 ? 3 : 2;
+  const colOf = (p, i) => game.teams ? TEAMS[(game.team || {})[p.id] ?? (i % 2)] : COLORS[i];
+  o.innerHTML = `<div class="card">
+    <h1>Lob Squad</h1>
+    <div class="codebox">Room <b>${esc(code)}</b></div>
+    <div class="row mode">
+      <button class="tog ${game.teams ? '' : 'on'}" data-m="ffa" ${host ? '' : 'disabled'}>⚔️ Free-for-all</button>
+      <button class="tog ${game.teams ? 'on' : ''}" data-m="teams" ${host ? '' : 'disabled'}>🤝 Teams</button>
+    </div>
+    <div class="pls">${ps.map((p, i) => `<div class="pl"><button class="hel" data-id="${p.id}" ${host && game.teams ? '' : 'disabled'}>${helmetSVG(colOf(p, i), 40)}</button><b>${esc(p.name)}</b>${p.id === game.hostId ? '<i class="tag">⭐</i>' : ''}</div>`).join('')}</div>
+    <p class="hint">${ps.length} 👤 · ${ps.length <= 2 ? 4 : ps.length <= 4 ? 3 : 2} squaddies each${game.teams && host ? ' · tap a helmet to switch team' : ''}</p>
+    ${!inRoom ? '<button id="joinhere" class="go">Join ▶</button>' : host ? `<button id="begin" class="go" ${ps.length >= 2 ? '' : 'disabled'}>Deploy ▶</button>` : '<p class="hint">Waiting for the host to deploy…</p>'}
+    <button id="leave" class="ghost">◀</button>
+  </div>`;
+  o.querySelectorAll('.tog').forEach(b => b.onclick = () => { if (host) S.update(`rooms/${code}/pub/game`, { teams: b.dataset.m === 'teams' }); });
+  o.querySelectorAll('.hel').forEach(b => b.onclick = () => {
+    if (!host || !game.teams) return;
+    const i = ps.findIndex(p => p.id === b.dataset.id), cur = (game.team || {})[b.dataset.id] ?? (i % 2);
+    S.set(`rooms/${code}/pub/game/team/${b.dataset.id}`, (cur + 1) % nt);
+  });
+  if ($('begin')) $('begin').onclick = hostStart;
+  if ($('joinhere')) $('joinhere').onclick = () => S.set(`rooms/${code}/pub/players/${uid()}`, { name: localStorage.getItem('lob_name') || 'Player', joined: S.now() });
+  $('leave').onclick = leaveRoom;
+}
+function onlinePlayers(g) {
+  return g.ids.map((id, i) => ({ uid: id, name: g.names[id], color: g.teams ? TEAMS[g.team[id]] : COLORS[i], team: g.teams ? g.team[id] : i }));
+}
+async function hostStart() {
+  const ps = roomPlayers();
+  if (ps.length < 2) return;
+  const team = {};
+  ps.forEach((p, i) => { team[p.id] = (game.team || {})[p.id] ?? (i % 2); });
+  if (game.teams && new Set(Object.values(team)).size < 2) { const h = document.querySelector('.card .hint'); if (h) h.textContent = 'Put players on at least two teams.'; return; }
+  const g = { phase: 'play', hostId: uid(), teams: !!game.teams, team, fast: FAST, seed: (Math.random() * 1e9) | 0,
+    ids: ps.map(p => p.id), names: Object.fromEntries(ps.map(p => [p.id, p.name])) };
+  const G0 = newGame({ seed: g.seed, players: onlinePlayers(g), teams: g.teams, fast: g.fast });
+  const now = S.now();
+  await S.set(`rooms/${code}/pub/live`, null);
+  await S.set(`rooms/${code}/pub/st`, JSON.stringify({ n: 1, seed: g.seed, state: exportState(G0), end: now + 2500 + G0.turnSec * 1000, t0: now }));
+  await S.set(`rooms/${code}/pub/game`, g);
+}
+// Load a turn-start state once the match settings for it have arrived.
+function tryLoad() {
+  if (!game || game.phase !== 'play' || !pendSt || pendSt.seed !== game.seed) return;
+  const s = pendSt;
+  if (st && st.seed === s.seed && s.n <= st.n && G) return;
+  const fresh = !G || G.seed !== s.seed;
+  if (fresh) { G = newGame({ seed: s.seed, players: onlinePlayers(game), teams: game.teams, fast: game.fast }); }
+  st = s; takeover = -1; lastEvIn = -1; outEv = []; evSeq = 0; charging = false; charge = 0;
+  importState(G, s.state);
+  G.timer = Math.min(G.turnSec + 3, (s.end - S.now()) / 1000);
+  for (const u of G.units) { u.tx = u.x; u.ty = u.y; }
+  if (fresh) beginView(); else syncCraters();
+  if (G.phase !== 'over') { showBanner(G.units[G.active].pi); SFX.turn(); cam.manual = false; }
+}
+function publishTurn() {
+  publishLive();
+  const now = S.now();
+  st = { n: (st?.n || 0) + 1, seed: G.seed, state: exportState(G), end: G.phase === 'over' ? now : now + 1500 + G.turnSec * 1000, t0: now };
+  G.timer = Math.min(G.turnSec + 3, (st.end - now) / 1000);
+  takeover = -1; outEv = []; evSeq = 0;
+  S.set(`rooms/${code}/pub/st`, JSON.stringify(st));
+  if (G.phase !== 'over') { showBanner(G.units[G.active].pi); SFX.turn(); }
+}
+const r1 = v => Math.round(v * 10) / 10;
+function publishLive() {
+  const L = { n: G.turnNo, sd: G.seed, ph: G.phase, tm: r1(G.timer), rt: r1(G.retreat), se: r1(G.settleT), sh: G.shredY,
+    u: G.units.map(u => [r1(u.x), r1(u.y), r1(u.vx), r1(u.vy), u.hp, u.alive ? 1 : 0, u.face, u.air ? 1 : 0, u.flipped ? 1 : 0, u.lastHitBy]),
+    p: G.proj.map(p => [p.k, r1(p.x), r1(p.y), r1(p.vx), r1(p.vy), +p.t.toFixed(3), p.owner, p.shooter]),
+    c: G.craters, stats: G.stats, w: canControl() ? weapon : view.w, a: +aimAng.toFixed(3), ch: charging ? +charge.toFixed(2) : 0, ev: outEv };
+  S.set(`rooms/${code}/pub/live`, JSON.stringify(L));
+}
+function onLive(L) {
+  if (!G || mode !== 'online' || simulating() || L.sd !== G.seed || L.n !== G.turnNo) return;
+  L.u.forEach((a, i) => {
+    const u = G.units[i]; if (!u) return;
+    [u.tx, u.ty, u.vx, u.vy, u.hp] = a; u.alive = !!a[5]; u.face = a[6]; u.air = !!a[7]; u.flipped = !!a[8]; u.lastHitBy = a[9];
+    if (Math.hypot(u.tx - u.x, u.ty - u.y) > 120) { u.x = u.tx; u.y = u.ty; }
+  });
+  G.proj = L.p.map(([k, x, y, vx, vy, t, owner, shooter]) => ({ k, x, y, vx, vy, t, owner, shooter }));
+  if (L.c.length > G.craters.length) { G.craters = L.c; syncCraters(); }
+  G.phase = L.ph; G.timer = L.tm; G.retreat = L.rt; G.settleT = L.se; G.shredY = L.sh; G.stats = L.stats;
+  view.w = L.w; view.a = L.a; view.ch = L.ch;
+  const fresh = L.ev.filter(([q]) => q > lastEvIn);
+  if (fresh.length) { lastEvIn = fresh[fresh.length - 1][0]; handleEvents(fresh.map(x => x[1]), false); }
+}
+// Between live updates, slide squaddies toward their reported spots and fly shots along.
+function watchStep(dt) {
+  const k = Math.min(1, dt * 14);
+  for (const u of G.units) if (u.tx != null) { u.x += (u.tx - u.x) * k; u.y += (u.ty - u.y) * k; }
+  for (const p of G.proj) { p.vx += G.wind * WEAPONS[p.k].wind * dt; p.vy += T.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.t += dt; }
+  if (G.phase === 'aim') G.timer = Math.max(0, G.timer - dt);
+}
+// Host: if whoever owns the turn has gone quiet, run the rest of that turn here and pass it on.
+setInterval(() => {
+  if (mode !== 'online' || !S) return;
+  if (code && game && (game.ids || []).includes(uid())) S.set(`rooms/${code}/pub/seen/${uid()}`, S.now());
+  if (!isHost() || !G || !st || G.phase === 'over' || simulating()) return;
+  const ow = ownerUid(), lastSeen = Math.max(seen[ow] || 0, st.t0 || 0);
+  const quiet = S.now() - lastSeen > 12000;
+  const late = S.now() > st.end + (T.retreatSec + 14) * 1000;
+  if (quiet || late) {
+    takeover = G.turnNo;
+    for (const u of G.units) { if (u.tx != null) { u.x = u.tx; u.y = u.ty; } }
+    G.proj = []; G.phase = 'settle'; G.settleT = 0;
+  }
+}, 3000);
+// Anyone: if the host has gone quiet, offer to take over hosting.
+setInterval(() => {
+  if (mode !== 'online' || !game || isHost() || !(game.ids || []).includes(uid()) || game.phase !== 'play') { $('takeHost').hidden = true; return; }
+  const h = seen[game.hostId];
+  $('takeHost').hidden = !(h && S.now() - h > 15000);
+}, 2000);
+$('takeHost').onclick = () => { S.set(`rooms/${code}/pub/game/hostId`, uid()); $('takeHost').hidden = true; };
+
+window.LS = { get G() { return G; }, fire: (k, a, p) => fire(G, k, a, p), step: (n = 1) => { for (let i = 0; i < n; i++) step(G, 1 / 120, null); handleEvents(); }, cam, get S() { return S; }, get st() { return st; }, get code() { return code; }, canControl, simulating };
 resize();
-showSetup();
+(async () => {
+  const rc = (Q.get('room') || '').toUpperCase();
+  if (/^[A-Z]{4}$/.test(rc)) { await ensureStore(); if (S) enter(rc); } else showHome();
+})();
 requestAnimationFrame(frame);

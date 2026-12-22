@@ -31,6 +31,33 @@ export function rng(seed) {
   return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
 }
 
+// Shared random stream lives in G.rs so it travels with the synced state.
+export function rand(G) {
+  let s = G.rs; s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; G.rs = s;
+  return s / 4294967296;
+}
+
+// ---------- sync helpers ----------
+const KEYS = ['time', 'turnNo', 'phase', 'wind', 'active', 'shredY', 'stats', 'ptr', 'rs', 'winner', 'retreat', 'settleT', 'timer'];
+export function exportState(G) {
+  const o = {};
+  for (const k of KEYS) o[k] = G[k];
+  o.units = G.units.map(u => ({ ...u }));
+  o.proj = G.proj.map(p => ({ ...p }));
+  o.craters = G.craters.map(c => c.slice());
+  o.next = G.players.map(p => p.next);
+  return JSON.parse(JSON.stringify(o));
+}
+export function importState(G, s) {
+  for (const k of KEYS) G[k] = s[k] ?? G[k];
+  G.units = s.units.map(u => ({ ...u }));
+  G.proj = (s.proj || []).map(p => ({ ...p }));
+  G.craters = (s.craters || []).map(c => c.slice());
+  (s.next || []).forEach((n, i) => { if (G.players[i]) G.players[i].next = n; });
+  G.ev = [];
+}
+export const carveCrater = (G, [x, y, R]) => carve(G.mask, x, y, R);
+
 // ---------- terrain ----------
 export function genMask(seed) {
   const r = rng(seed * 7 + 3);
@@ -94,7 +121,7 @@ export function hits(G, x, y, r = T.r) {
 // players: [{ name, color, team }]; teams: bool
 export function newGame({ seed, players, teams = false, fast = false }) {
   const G = {
-    seed, rnd: rng(seed), mask: genMask(seed), players: players.map(p => ({ ...p, next: -1 })),
+    seed, rs: (seed >>> 0) || 1, mask: genMask(seed), players: players.map(p => ({ ...p, next: -1 })),
     teams: !!teams, units: [], proj: [], ev: [], time: 0, turnNo: 0, phase: 'aim', wind: 0, active: -1,
     shredY: H - 40, craters: [], stats: players.map(() => ({ dmg: 0, self: 0, shoves: 0, kills: 0 })),
     turnSec: fast ? 12 : T.turnSec, shredStart: fast ? 60 : T.shredStart, order: [], ptr: -1,
@@ -103,7 +130,7 @@ export function newGame({ seed, players, teams = false, fast = false }) {
   const n = players.length, per = n <= 2 ? 4 : n <= 4 ? 3 : 2;
   const list = [];
   for (let k = 0; k < per; k++) for (let pi = 0; pi < n; pi++) list.push(pi);
-  const N = list.length, r = G.rnd;
+  const N = list.length, r = () => rand(G);
   // shuffle so neighbours are mixed
   for (let i = N - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [list[i], list[j]] = [list[j], list[i]]; }
   for (let i = 0; i < N; i++) {
@@ -158,8 +185,8 @@ export function nextTurn(G) {
   }
   for (const u of G.units) u.lastHitBy = -1;
   G.turnNo++;
-  const calm = G.rnd() < 0.12;
-  G.wind = calm ? 0 : Math.round((G.rnd() * 2 - 1) * T.windMax);
+  const calm = rand(G) < 0.12;
+  G.wind = calm ? 0 : Math.round((rand(G) * 2 - 1) * T.windMax);
   G.phase = 'aim'; G.timer = G.turnSec; G.retreat = 0; G.settleT = 0;
   if (G.time >= G.shredStart && G.shredY > T.shredMin) {
     G.shredY = Math.max(T.shredMin, G.shredY - T.shredRise);
@@ -340,8 +367,9 @@ function bounce(p, nx, ny, e) {
 }
 
 export function explode(G, x, y, R, D, owner) {
+  x = Math.round(x); y = Math.round(y);
   carve(G.mask, x, y, R);
-  G.craters.push([Math.round(x), Math.round(y), R]);
+  G.craters.push([x, y, R]);
   G.ev.push({ t: 'boom', x, y, R });
   for (const u of G.units) {
     if (!u.alive) continue;
