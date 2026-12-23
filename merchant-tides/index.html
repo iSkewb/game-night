@@ -21,6 +21,7 @@ button.go{background:linear-gradient(#a52c20,#7e1a12);color:#f8e7c4;border-color
 button.go:hover:not(:disabled){filter:brightness(1.08)}
 button.ghost{background:transparent}
 header button.ghost{border-color:rgba(240,215,160,.45)}
+#mvol{width:90px;min-height:0;padding:0;border:0;background:none;accent-color:#b8892f}@media(max-width:700px){#mvol{display:none}}
 button:disabled{opacity:.4;cursor:not-allowed}
 button:focus-visible{outline:3px solid var(--wax);outline-offset:2px}
 input,select{font:inherit;min-height:44px;border-radius:6px;border:1.5px solid rgba(70,40,15,.45);background:rgba(255,248,225,.7);padding:6px 10px;width:100%}
@@ -91,7 +92,7 @@ svg.over-art{width:120px;height:auto;margin:0 auto}
 .scard svg.art{width:170px}
 </style></head><body>
 <header><div><h1>Merchant Tides</h1><p id="sub">Roll, sail, deliver.</p></div>
-<div class="row"><button class="ghost" id="snd" title="Sound" aria-label="Sound"></button><a class="tag" style="color:#cdb98d" href="classic.html" title="The original price-trading game">Classic mode</a><button class="ghost" id="quit" hidden>Quit</button></div></header>
+<div class="row"><input id="mvol" type="range" min="0" max="1" step=".05" title="Music volume" aria-label="Music volume"><button class="ghost" id="mus" aria-label="Music"></button><button class="ghost" id="snd" title="Sound effects" aria-label="Sound effects"></button><a class="tag" style="color:#cdb98d" href="classic.html" title="The original price-trading game">Classic mode</a><button class="ghost" id="quit" hidden>Quit</button></div></header>
 <div id="app"></div>
 <svg width="0" height="0" style="position:absolute"><defs>
 <symbol id="g0" viewBox="-10 -10 20 20"><path d="M0 9V-5" stroke="#6b4e12" stroke-width="1.6"/><ellipse cx="-3" cy="-6" rx="2.4" ry="3.6" fill="#e2b93b" stroke="#6b4e12" stroke-width=".8" transform="rotate(-25 -3 -6)"/><ellipse cx="3" cy="-6" rx="2.4" ry="3.6" fill="#e2b93b" stroke="#6b4e12" stroke-width=".8" transform="rotate(25 3 -6)"/><ellipse cx="-3" cy="-1" rx="2.4" ry="3.6" fill="#e2b93b" stroke="#6b4e12" stroke-width=".8" transform="rotate(-25 -3 -1)"/><ellipse cx="3" cy="-1" rx="2.4" ry="3.6" fill="#e2b93b" stroke="#6b4e12" stroke-width=".8" transform="rotate(25 3 -1)"/><ellipse cx="-3" cy="4" rx="2.4" ry="3.6" fill="#e2b93b" stroke="#6b4e12" stroke-width=".8" transform="rotate(-25 -3 4)"/><ellipse cx="3" cy="4" rx="2.4" ry="3.6" fill="#e2b93b" stroke="#6b4e12" stroke-width=".8" transform="rotate(25 3 4)"/></symbol>
@@ -114,6 +115,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const $=s=>document.querySelector(s);
 const HOUSE=(c,sz=18)=>`<svg class="ico" viewBox="-12 -14 24 24" width="${sz}" height="${sz}" style="width:${sz}px;height:${sz}px" aria-hidden="true"><path d="M-9 -3L0 -11L9 -3V9H-9Z" fill="${c}" stroke="#2b1a0e" stroke-width="1.4" stroke-linejoin="round"/><rect x="-2.5" y="2" width="5" height="7" fill="#2b1a0e"/></svg>`;
 const SPEAK=on=>`<svg class="ico" viewBox="0 0 24 24" width="22" height="22" style="width:22px;height:22px" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 9H8L13 5V19L8 15H4Z" fill="currentColor"/>${on?'<path d="M16 9Q18 12 16 15M18.5 6.5Q22 12 18.5 17.5"/>':'<path d="M16 9L21 15M21 9L16 15"/>'}</svg>`;
+const NOTE=on=>`<svg class="ico" viewBox="0 0 24 24" width="22" height="22" style="width:22px;height:22px" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M9 17.5V5.5L19 3.5V15.5"/><ellipse cx="6.6" cy="17.5" rx="2.4" ry="2" fill="currentColor"/><ellipse cx="16.6" cy="15.5" rx="2.4" ry="2" fill="currentColor"/>${on?'':'<path d="M3 3L21 21"/>'}</svg>`;
 
 /* board graph: ports are nodes 0..7, sea spaces follow */
 const NODES=PORTS.map((p,i)=>({id:i,port:i,x:p.x,y:p.y,adj:[]}));
@@ -516,6 +518,69 @@ function sfx(k){if(!SND||BOTS)return;
   if(k==='horn'){tone(196,.5,0,'sawtooth',.06);tone(294,.5,.05,'sawtooth',.05)}
   if(k==='win')[523,659,784,1047].forEach((f,i)=>tone(f,.35,i*.12,'triangle',.12))}
 
+/* ================= music ================= */
+// The classic game's tune and band, synthesized with Web Audio (no files). Keep the notes in step with classic.html.
+// On/off and volume live in 'mt-audio', which classic.html shares.
+const MUSIC=(()=>{
+let A=null,BUS=null,MUS=null,SEA=null,SEQ=null;
+const AUD={music:true,sfx:true,vol:.6};try{Object.assign(AUD,JSON.parse(localStorage.getItem('mt-audio')))}catch(e){}
+const keep=()=>{try{localStorage.setItem('mt-audio',JSON.stringify(AUD))}catch(e){}};
+function init(){if(A)return A;A=ac();if(!A)return null;
+  BUS=A.createGain();BUS.gain.value=AUD.vol;
+  const comp=A.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=4;BUS.connect(comp).connect(A.destination);
+  MUS=A.createGain();MUS.gain.value=AUD.music?.55:0;MUS.connect(BUS);
+  // a little room reverb from a decaying noise impulse
+  const len=A.sampleRate*1.6,ir=A.createBuffer(2,len,A.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}
+  const rv=A.createConvolver();rv.buffer=ir;const wet=A.createGain();wet.gain.value=.22;MUS.connect(rv);rv.connect(wet).connect(BUS);
+  // the sea: filtered noise that swells slowly
+  const nb=A.createBuffer(1,A.sampleRate*4,A.sampleRate),nd=nb.getChannelData(0);let last=0;for(let i=0;i<nd.length;i++){last=(last+.02*(Math.random()*2-1))/1.02;nd[i]=last*3.5}
+  const ns=A.createBufferSource();ns.buffer=nb;ns.loop=true;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=500;
+  SEA=A.createGain();SEA.gain.value=.18;const lfo=A.createOscillator(),lg=A.createGain();lfo.frequency.value=.09;lg.gain.value=.12;lfo.connect(lg).connect(SEA.gain);
+  ns.connect(lp).connect(SEA).connect(MUS);ns.start();lfo.start();
+  return A}
+const hz=m=>440*Math.pow(2,(m-69)/12);
+function tone(dest,t,m,dur,{type='triangle',vol=.2,att=.01,rel=.25,det=0,vib=0,cut=0}={}){
+  const o=A.createOscillator(),g=A.createGain();o.type=type;o.frequency.value=hz(m);o.detune.value=det;
+  if(vib){const l=A.createOscillator(),lg=A.createGain();l.frequency.value=5.5;lg.gain.value=vib;l.connect(lg).connect(o.detune);l.start(t);l.stop(t+dur+rel)}
+  let n=o;if(cut){const f=A.createBiquadFilter();f.type='lowpass';f.frequency.value=cut;o.connect(f);n=f}
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.setValueAtTime(vol,t+Math.max(att,dur-.02));g.gain.exponentialRampToValueAtTime(.0001,t+dur+rel);
+  n.connect(g).connect(dest);o.start(t);o.stop(t+dur+rel+.05)}
+function noise(dest,t,dur,{vol=.3,f=1200,q=1,type='bandpass'}={}){const b=A.createBuffer(1,Math.ceil(A.sampleRate*dur),A.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const s=A.createBufferSource(),fl=A.createBiquadFilter(),g=A.createGain();s.buffer=b;fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(fl).connect(g).connect(dest);s.start(t)}
+// An original tune in D minor, 6/8 at a rolling sea-shanty lilt. Each bar: chord root (MIDI) + quality, and six eighth-note melody steps (null = rest, '-' = hold).
+const CH={Dm:[50,0],C:[48,1],F:[53,1],Am:[57,0],A:[57,1],Bb:[46,1],Gm:[55,0]};
+const TUNE=[
+ ['Dm',[74,'-',72,74,77,'-']],['C',[76,'-',74,72,'-',67]],['Dm',[69,'-',72,74,'-',74]],['Am',[72,'-',69,69,'-',null]],
+ ['Dm',[74,'-',72,74,77,'-']],['C',[79,'-',77,76,74,72]],['F',[74,'-',72,69,'-',67]],['A',[69,'-','-',69,null,null]],
+ ['F',[77,'-',77,76,'-',74]],['C',[72,'-',76,79,'-',null]],['Dm',[77,'-',76,74,'-',72]],['Am',[76,'-','-',72,null,69]],
+ ['Bb',[70,'-',74,77,'-',74]],['F',[72,'-',69,72,'-',77]],['Gm',[74,'-',70,67,'-',69]],['A',[73,'-','-',74,null,null]]];
+let E8=60/112/2; // eighth-note length (dotted-quarter pulse feel)
+function schedBar(t,i,intense){const [cn,mel]=TUNE[i%TUNE.length],[r,maj]=CH[cn],third=r+(maj?4:3),fifth=r+7;
+  // bass: root on 1, fifth on 4
+  tone(MUS,t,r-12,E8*2.4,{type:'triangle',vol:.32,rel:.15});tone(MUS,t+3*E8,fifth-12,E8*2.4,{type:'triangle',vol:.26,rel:.15});
+  // squeezebox chords on 1 and 4, and a soft off-beat stab
+  [0,3].forEach(k=>[r,third,fifth].forEach(n=>[-7,7].forEach(d=>tone(MUS,t+k*E8,n+12,E8*2.6,{type:'sawtooth',vol:.026,att:.04,rel:.12,det:d,cut:1300}))));
+  if(intense)[2,5].forEach(k=>[third,fifth].forEach(n=>tone(MUS,t+k*E8,n+12,E8*.6,{type:'sawtooth',vol:.02,cut:1600})));
+  // frame drum and a knock
+  noise(MUS,t,.25,{vol:.5,f:110,q:.9,type:'lowpass'});noise(MUS,t+3*E8,.18,{vol:.25,f:140,q:.9,type:'lowpass'});
+  [2,5].forEach(k=>noise(MUS,t+k*E8,.04,{vol:.07,f:3200,q:2}));
+  // tin whistle melody (an octave up on the B section's second pass)
+  const up=intense&&(i%32)>=16?12:0;
+  mel.forEach((n,k)=>{if(n==null||n==='-')return;let d=1;while(mel[k+d]==='-')d++;tone(MUS,t+k*E8,n+up,E8*d*.92,{type:'triangle',vol:.11,att:.02,rel:.1,vib:12})})}
+// the home stretch: the last round, or a captain within a fifth of the target. The band plays faster and fuller
+const homeStretch=()=>!!S&&S.phase==='play'&&(!!S.endRound||S.players.some(p=>p.gold>=S.target*.8));
+function start(){if(BOTS||!init())return;if(A.state!=='running')A.resume();if(SEQ)return;let bar=0,next=A.currentTime+.15;
+  // hidden tabs only get a timer tick a second, so queue further ahead there, and never queue into the past
+  SEQ=setInterval(()=>{if(next<A.currentTime)next=A.currentTime+.05;while(next<A.currentTime+(document.hidden?1.6:.4)){const hot=homeStretch();E8=60/(hot?128:112)/2;schedBar(next,bar,bar>=16||hot);bar=(bar+1)%32;next+=E8*6}},60)}
+function ui(){const b=$('#mus');b.innerHTML=NOTE(AUD.music);b.setAttribute('aria-pressed',AUD.music);b.title=`Music ${AUD.music?'on':'off'} (M)`;$('#mvol').value=AUD.vol}
+function toggle(){AUD.music=!AUD.music;keep();if(AUD.music)start();if(MUS)MUS.gain.setTargetAtTime(AUD.music?.55:0,A.currentTime,.1);ui()}
+function volume(v){AUD.vol=v;keep();if(BUS)BUS.gain.setTargetAtTime(v,A.currentTime,.05)}
+// browsers only allow sound after a tap, so the first one starts the music (and later ones revive it if the browser paused it)
+addEventListener('click',()=>{if(AUD.music&&(!SEQ||A.state!=='running'))start()},true);
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='m'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest?.('input,select,textarea'))toggle()});
+$('#mvol').addEventListener('input',e=>volume(+e.target.value));
+return {ui,toggle}})();
+
 /* ================= simple computer captain (for tests: ?bots) ================= */
 function bot(){if(!S||S.phase!=='play'||(AUTO>=0&&S.turn!==AUTO)){AUTO=-1;return}const p=cur(),next=()=>setTimeout(bot,0);
   if(S.stage==='roll'){roll();return next()}
@@ -542,6 +607,7 @@ function bot(){if(!S||S.phase!=='play'||(AUTO>=0&&S.turn!==AUTO)){AUTO=-1;return
 
 /* ================= input ================= */
 document.addEventListener('click',e=>{const t=e.target.closest('button,.node');if(!t)return;const d=t.dataset;
+  if(t.id==='mus')return MUSIC.toggle();
   if(t.id==='snd'){SND=!SND;try{localStorage.setItem('mtv-snd',SND?'1':'0')}catch(x){}t.innerHTML=SPEAK(SND);return}
   if(netClick(t,d))return;
   if(t.id==='quit'){if(S&&S.phase==='play'&&!confirmQuit())return;S=null;try{localStorage.removeItem('mt-voyage')}catch(x){}return render()}
@@ -568,7 +634,7 @@ document.addEventListener('keydown',e=>{const n=e.target.closest?.('.node.can');
 // quitting a game in progress asks once, using the in-page bar rather than a browser dialog
 let QUITARM=0;function confirmQuit(){if(Date.now()-QUITARM<4000)return true;QUITARM=Date.now();const q=$('#quit');q.textContent='Tap again to quit';setTimeout(()=>{q.textContent='Quit'},4000);return false}
 
-$('#snd').innerHTML=SPEAK(SND);
+$('#snd').innerHTML=SPEAK(SND);MUSIC.ui();
 if(!Q.get('room'))try{S=JSON.parse(localStorage.getItem('mt-voyage'))}catch(e){S=null}
 if(S&&S.stage==='sailing')S.stage='move';
 render();
