@@ -1,0 +1,5 @@
+// Bot round-robin: node test/balance.mjs <part> <parts> <rounds>. Prints one JSON line per game; pipe into test/tally.mjs.
+import { newGame, tick, score, hashOf } from '../src/sim.js';
+import { FACTIONS } from '../src/data.js';
+const [part, parts, rounds] = process.argv.slice(2).map(Number), K = Object.keys(FACTIONS), maps = ['vale', 'black', 'dunes', 'lakes']; let g = 0;
+for (let r = 0; r < rounds; r++) for (let a = 0; a < K.length; a++) for (let b = a + 1; b < K.length; b++) { if (g++ % parts !== part) continue; const f = (r + a + b) % 2 ? [K[a], K[b]] : [K[b], K[a]]; const S = newGame({ seed: 1000 + g * 7919, map: maps[(a + b + r) % 4], mins: 35, pop: 120, players: f.map((k, i) => ({ name: k, fac: k, color: i, team: i, bot: 'hard' })) }); while (!S.over && S.t < 30000) tick(S); const w = S.over ? S.over.team : -1; console.log(JSON.stringify({ f, w, why: S.over && S.over.why, min: Math.round(S.t / 600), age: S.P.map(p => p.age), dec: S.P.map(p => p.dec), s: S.P.map(p => score(S, p)), h: hashOf(S) })); }

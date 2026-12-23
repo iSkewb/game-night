@@ -21,6 +21,7 @@ export const GAMES = [
   { g: 'nothing-to-declare', name: 'Nothing to Declare', icon: '📦', mode: 'rank' },
   { g: 'crooked-crown', name: 'Crooked Crown', icon: '♛', mode: 'rank' },
   { g: 'crosstown', name: 'Crosstown', icon: '🚋', mode: 'rank' },
+  { g: 'wildcrown', name: 'Wildcrown', icon: '🏰', mode: 'rank' },
   { g: 'herd-mind', name: 'Herd Mind', icon: '🐑', mode: 'rank' },
   { g: 'tongue-tied', name: 'Tongue Tied', icon: '🤐', mode: 'team' },
   { g: 'name-drop', name: 'Name Drop', icon: '📇', mode: 'team' },

@@ -1,0 +1,201 @@
+// Wildcrown: every number in the game lives here. The sim, the bots, the menus and the tech tree screen all read it.
+// Costs: f food, w wood, g gold, s stone. Times in seconds. Distances in tiles. rate = seconds between hits.
+export const TPS = 10;               // sim steps per second
+export const TURN = 2;               // sim steps per network turn
+export const AGES = ['', 'Dark Age', 'Medieval Age', 'Imperial Age'];
+export const RES = ['f', 'w', 'g', 's'];
+export const RESN = { f: 'food', w: 'wood', g: 'gold', s: 'stone' };
+export const GATHER = { berry: .95, farm: .68, w: .82, g: .76, s: .74 };
+export const CARRY = 12;
+export const START = { f: 300, w: 300, g: 150, s: 150 };
+export const SITE_GOLD = .7;         // gold per second for each Crown Stone held
+export const MONUMENT_SECS = 180;
+
+/* ---------- units ---------- */
+// cls: classes used for bonus damage and upgrades. bon: extra damage against a class.
+export const UNITS = {
+  vil:    { n: 'Villager', cost: { f: 50 }, time: 11, hp: 32, atk: 3, ma: 0, pa: 0, rng: 0, rate: 1.8, spd: 1.95, sight: 7, r: .28, cls: ['vil'], at: 'hall', age: 1, tip: 'Gathers, builds and repairs' },
+  militia:{ n: 'Militia', cost: { f: 50, g: 15 }, time: 13, hp: 48, atk: 6, ma: 0, pa: 1, rng: 0, rate: 1.7, spd: 1.95, sight: 7, r: .3, cls: ['inf'], at: 'barracks', age: 1, bon: { bld: 3, spear: 3 }, up: ['Man-at-Arms', 'Champion'], tip: 'Solid fighter. Beats spears' },
+  spear:  { n: 'Spearman', cost: { f: 35, w: 25 }, time: 12, hp: 45, atk: 3, ma: 0, pa: 0, rng: 0, rate: 2, spd: 2, sight: 7, r: .3, cls: ['inf', 'spear'], at: 'barracks', age: 1, bon: { cav: 13, big: 14 }, up: ['Pikeman', 'Halberdier'], tip: 'Cheap. Destroys cavalry' },
+  archer: { n: 'Archer', cost: { w: 30, g: 40 }, time: 15, hp: 32, atk: 5, ma: 0, pa: 0, rng: 5.5, rate: 2, spd: 1.95, sight: 8, r: .28, cls: ['arc'], at: 'range', age: 2, p: 1, bon: { spear: 2 }, up: ['Longbowman'], tip: 'Kills infantry from afar' },
+  skirm:  { n: 'Javelineer', cost: { f: 25, w: 35 }, time: 13, hp: 36, atk: 3, ma: 0, pa: 4, rng: 5, rate: 2.2, spd: 2, sight: 8, r: .28, cls: ['skir'], at: 'range', age: 2, p: 1, bon: { arc: 6, spear: 2 }, up: ['Elite Javelineer'], tip: 'Cheap. Beats archers' },
+  gunner: { n: 'Hand Gunner', cost: { f: 45, g: 55 }, time: 18, hp: 42, atk: 16, ma: 1, pa: 0, rng: 6, rate: 3.2, spd: 1.9, sight: 8, r: .28, cls: ['arc'], at: 'range', age: 3, p: 1, need: 'powder', shot: 'bullet', bon: { inf: 7 }, tip: 'Slow, huge shots' },
+  scout:  { n: 'Scout', cost: { f: 75 }, time: 15, hp: 58, atk: 4, ma: 0, pa: 2, rng: 0, rate: 1.8, spd: 3.3, sight: 11, r: .42, cls: ['cav', 'light'], at: 'stable', age: 2, bon: { arc: 3, skir: 2, priest: 8, sie: 5 }, up: ['Raider'], tip: 'Fastest. Great at hunting archers and siege' },
+  knight: { n: 'Knight', cost: { f: 60, g: 75 }, time: 20, hp: 105, atk: 10, ma: 2, pa: 2, rng: 0, rate: 1.8, spd: 2.85, sight: 7, r: .45, cls: ['cav'], at: 'stable', age: 2, bon: { sie: 5 }, up: ['Paladin'], tip: 'Heavy hitter. Fears spears' },
+  harcher:{ n: 'Horse Archer', cost: { w: 45, g: 65 }, time: 21, hp: 62, atk: 6, ma: 0, pa: 1, rng: 4.6, rate: 2, spd: 3, sight: 8, r: .42, cls: ['cav', 'arc'], at: 'range', age: 3, p: 1, tip: 'Fast archer for hit and run' },
+  priest: { n: 'Priest', cost: { g: 100 }, time: 24, hp: 34, atk: 0, ma: 0, pa: 0, rng: 6, rate: 1, spd: 1.8, sight: 9, r: .28, cls: ['priest'], at: 'church', age: 2, tip: 'Heals friends. Right-click an enemy to convert it' },
+  ram:    { n: 'Ram', cost: { w: 150, g: 50 }, time: 25, hp: 190, atk: 4, ma: 0, pa: 60, rng: 0, rate: 3.4, spd: 1.35, sight: 5, r: .6, cls: ['sie'], at: 'siege', age: 2, bon: { bld: 110 }, up: ['Iron Ram'], tip: 'Breaks buildings. Shrugs off arrows' },
+  cata:   { n: 'Catapult', cost: { w: 160, g: 110 }, time: 32, hp: 60, atk: 36, ma: 0, pa: 6, rng: 8.5, min: 2.5, rate: 4.8, spd: 1.35, sight: 9, r: .6, cls: ['sie'], at: 'siege', age: 2, area: 1.2, shot: 'rock', bon: { bld: 30 }, up: ['Onager'], tip: 'Flattens crowds' },
+  balli:  { n: 'Ballista', cost: { w: 75, g: 75 }, time: 23, hp: 50, atk: 13, ma: 0, pa: 6, rng: 7, rate: 3, spd: 1.5, sight: 9, r: .5, cls: ['sie'], at: 'siege', age: 2, p: 1, area: .8, shot: 'bolt', bon: { bld: 6, big: 12 }, up: ['Heavy Ballista'], tip: 'Bolts skewer groups of infantry' },
+  bombard:{ n: 'Bombard', cost: { w: 200, g: 220 }, time: 40, hp: 85, atk: 38, ma: 2, pa: 6, rng: 11, min: 3, rate: 6, spd: 1.2, sight: 12, r: .6, cls: ['sie'], at: 'siege', age: 3, area: .9, shot: 'ball', need: 'powder', bon: { bld: 130 }, tip: 'Cannon. Outranges castles' },
+  treb:   { n: 'Trebuchet', cost: { w: 200, g: 180 }, time: 42, hp: 130, atk: 20, ma: 1, pa: 10, rng: 14, min: 4, rate: 8, spd: .95, sight: 14, r: .7, cls: ['sie'], at: 'castle', age: 3, area: 1, shot: 'rock', bon: { bld: 230 }, tip: 'Longest range in the game' },
+  merc:   { n: 'Sellsword', cost: { g: 110 }, time: 4, hp: 95, atk: 12, ma: 2, pa: 2, rng: 0, rate: 1.7, spd: 2.1, sight: 7, r: .32, cls: ['inf', 'merc'], at: 'guild', age: 3, bon: { bld: 4 }, tip: 'Pure gold, ready almost at once' },
+  mercx:  { n: 'Black Crossbow', cost: { g: 120 }, time: 4, hp: 50, atk: 10, ma: 1, pa: 1, rng: 6.5, rate: 2.2, spd: 2, sight: 8, r: .3, cls: ['arc', 'merc'], at: 'guild', age: 3, p: 1, tip: 'Pure gold, ready almost at once' },
+  /* one special unit for each faction, from the Castle */
+  conroi: { n: 'Conroi Lancer', cost: { f: 75, g: 80 }, time: 17, hp: 125, atk: 11, ma: 2, pa: 3, rng: 0, rate: 1.9, spd: 2.95, sight: 7, r: .45, cls: ['cav', 'uu'], at: 'castle', age: 3, charge: 26, tip: 'First hit after a run lands for +26' },
+  oath:   { n: 'Oathsworn', cost: { f: 70, g: 25 }, time: 12, hp: 60, atk: 9, ma: 0, pa: 3, rng: 0, rate: 1.6, spd: 2.2, sight: 7, r: .3, cls: ['inf', 'uu'], at: 'castle', age: 3, pair: 1, bon: { bld: 4 }, tip: 'Two for the price of one' },
+  chariot:{ n: 'War Chariot', cost: { w: 70, g: 60 }, time: 15, hp: 92, atk: 9, ma: 1, pa: 2, rng: 3.6, rate: 1.5, spd: 3.1, sight: 8, r: .55, cls: ['cav', 'uu'], at: 'castle', age: 3, p: 1, shot: 'jav', mob: 1, tip: 'Throws javelins without stopping' },
+  eleph:  { n: 'War Elephant', cost: { f: 170, g: 85 }, time: 26, hp: 360, atk: 18, ma: 1, pa: 3, rng: 0, rate: 2.2, spd: 1.75, sight: 7, r: .75, cls: ['cav', 'big', 'uu'], at: 'castle', age: 3, area: 1.1, bon: { bld: 18 }, tip: 'Tramples everything around it' },
+  mace:   { n: 'Star-Mace Guard', cost: { f: 65, g: 45 }, time: 13, hp: 92, atk: 11, ma: 3, pa: 3, rng: 0, rate: 1.9, spd: 2.15, sight: 7, r: .3, cls: ['inf', 'uu'], at: 'castle', age: 3, stun: 6, bon: { cav: 10, sie: 10 }, tip: 'Blows slow whatever they hit' },
+  ulf:    { n: 'Wolfcoat', cost: { f: 70, g: 40 }, time: 12, hp: 88, atk: 12, ma: 1, pa: 1, rng: 0, rate: 1.7, spd: 2.35, sight: 7, r: .32, cls: ['inf', 'uu'], at: 'castle', age: 3, rage: 1, regen: .8, tip: 'Attacks faster the more hurt it is' },
+  siphon: { n: 'Fire Siphoneer', cost: { f: 60, g: 65 }, time: 15, hp: 78, atk: 10, ma: 1, pa: 3, rng: 2.6, rate: 1.1, spd: 1.95, sight: 7, r: .32, cls: ['inf', 'uu'], at: 'castle', age: 3, area: 1.1, shot: 'flame', bon: { bld: 5, sie: 6 }, tip: 'Sprays liquid fire over a crowd' },
+  keshik: { n: 'Keshik', cost: { w: 60, g: 70 }, time: 16, hp: 78, atk: 8, ma: 1, pa: 1, rng: 5, rate: 1.7, spd: 3.2, sight: 9, r: .42, cls: ['cav', 'arc', 'uu'], at: 'castle', age: 3, p: 1, mob: 1, tip: 'Shoots at full gallop' },
+  /* creatures that only exist because of a Wild Decree */
+  boom:   { n: 'Boomsheep', cost: {}, time: 0, hp: 40, atk: 46, ma: 0, pa: 2, rng: 0, rate: 1, spd: 2.7, sight: 6, r: .3, cls: ['wild'], pop: 0, area: 1.9, boom: 1, bon: { bld: 95 }, tip: 'Explodes on contact' },
+  bear:   { n: 'War Bear', cost: { f: 90, g: 20 }, time: 15, hp: 110, atk: 9, ma: 1, pa: 1, rng: 0, rate: 1.7, spd: 2.35, sight: 7, r: .5, cls: ['wild'], at: 'hall', age: 1, dec: 'bears', tip: 'A bear. It is on your side' },
+  skel:   { n: 'Risen Skeleton', cost: {}, time: 0, hp: 38, atk: 6, ma: 0, pa: 3, rng: 0, rate: 1.7, spd: 1.9, sight: 7, r: .28, cls: ['inf', 'wild'], pop: 0, tip: 'Crumbles after 45 seconds' },
+  walker: { n: 'Walking Town Hall', over: 1, cost: {}, time: 0, hp: 2200, atk: 26, ma: 3, pa: 9, rng: 0, rate: 2.4, spd: 1.05, sight: 9, r: 1.7, cls: ['bld', 'wild'], pop: 0, area: 1.6, tip: 'Stomps. Press Settle to sit back down' },
+  dragon: { n: 'Dragon', cost: {}, time: 0, hp: 700, atk: 22, ma: 3, pa: 3, rng: 3.4, rate: 1.5, spd: 3, sight: 11, r: .9, cls: ['wild', 'big'], pop: 0, area: 1.6, shot: 'flame', fly: 1, bon: { bld: 26 }, tip: 'Flies over everything. Hatches again 2 minutes after it falls' },
+  colossus:{ n: 'Stone Colossus', cost: {}, time: 0, hp: 1900, atk: 36, ma: 4, pa: 6, rng: 0, rate: 2.6, spd: 1.35, sight: 9, r: 1.1, cls: ['wild', 'big'], pop: 0, area: 1.8, over: 1, bon: { bld: 90 }, tip: 'Steps right over walls. Rises again 2.5 minutes after it falls' },
+};
+for (const k in UNITS) { const u = UNITS[k]; u.k = k; if (u.pop == null) u.pop = 1; u.bon ||= {}; }
+
+/* ---------- buildings: the shops ---------- */
+export const BLDS = {
+  hall:    { n: 'Town Hall', cost: { w: 350, s: 150 }, time: 70, hp: 2200, size: 4, age: 2, ma: 3, pa: 9, drop: 'fwgs', pop: 10, atk: 6, rng: 7, rate: 2, arrows: 2, sight: 9, tip: 'Trains villagers, starts new ages' },
+  house:   { n: 'House', cost: { w: 30 }, time: 12, hp: 420, size: 2, age: 1, ma: 1, pa: 7, pop: 8, tip: 'Room for 8 more people' },
+  granary: { n: 'Granary', cost: { w: 80 }, time: 16, hp: 600, size: 2, age: 1, ma: 1, pa: 7, drop: 'f', tip: 'Drop-off for food. Farm upgrades' },
+  wood:    { n: 'Woodyard', cost: { w: 80 }, time: 16, hp: 600, size: 2, age: 1, ma: 1, pa: 7, drop: 'w', tip: 'Drop-off for wood. Axe upgrades' },
+  mine:    { n: 'Mine Camp', cost: { w: 80 }, time: 16, hp: 600, size: 2, age: 1, ma: 1, pa: 7, drop: 'gs', tip: 'Drop-off for gold and stone. Mining upgrades' },
+  farm:    { n: 'Farm', cost: { w: 65 }, time: 8, hp: 160, size: 3, age: 1, ma: 0, pa: 4, flat: 1, need: 'granary|hall', tip: 'Endless food for one villager' },
+  barracks:{ n: 'Barracks', cost: { w: 150 }, time: 26, hp: 1100, size: 3, age: 1, ma: 1, pa: 8, mil: 1, tip: 'Infantry' },
+  pal:     { n: 'Palisade', cost: { w: 4 }, time: 4, hp: 220, size: 1, age: 1, ma: 1, pa: 6, wall: 1, tip: 'Cheap wooden wall. Drag to draw it' },
+  range:   { n: 'Archery Range', cost: { w: 160 }, time: 28, hp: 1100, size: 3, age: 2, ma: 1, pa: 8, mil: 1, need: 'barracks', tip: 'Archers and javelins' },
+  stable:  { n: 'Stable', cost: { w: 160 }, time: 28, hp: 1100, size: 3, age: 2, ma: 1, pa: 8, mil: 1, need: 'barracks', tip: 'Cavalry' },
+  smith:   { n: 'Blacksmith', cost: { w: 150 }, time: 26, hp: 1100, size: 3, age: 2, ma: 1, pa: 8, tip: 'Weapons and armour for everyone' },
+  market:  { n: 'Market', cost: { w: 150 }, time: 26, hp: 900, size: 3, age: 2, ma: 1, pa: 8, tip: 'Swap resources. Money upgrades' },
+  church:  { n: 'Church', cost: { w: 120, s: 60 }, time: 30, hp: 1200, size: 3, age: 2, ma: 1, pa: 8, tip: 'Priests heal friends and convert enemies' },
+  siege:   { n: 'Siege Workshop', cost: { w: 200 }, time: 34, hp: 1100, size: 3, age: 2, ma: 1, pa: 8, mil: 1, need: 'smith', tip: 'Rams, catapults and ballistas' },
+  tower:   { n: 'Watchtower', cost: { w: 40, s: 110 }, time: 30, hp: 900, size: 1, age: 2, ma: 2, pa: 10, atk: 6, rng: 7.5, rate: 1.8, arrows: 1, sight: 10, tip: 'Shoots anyone nearby' },
+  wall:    { n: 'Stone Wall', cost: { s: 6 }, time: 7, hp: 900, size: 1, age: 2, ma: 6, pa: 12, wall: 1, tip: 'Drag to draw it' },
+  gate:    { n: 'Gate', cost: { s: 25, w: 10 }, time: 12, hp: 900, size: 1, age: 1, ma: 5, pa: 12, wall: 1, gate: 1, tip: 'Opens for you and your allies only. Can replace a wall piece' },
+  castle:  { n: 'Castle', cost: { s: 500, w: 100 }, time: 100, hp: 4200, size: 4, age: 3, ma: 6, pa: 11, atk: 9, rng: 8.5, rate: 1.8, arrows: 4, sight: 11, mil: 1, tip: 'Your faction\'s special unit, trebuchets, and a lot of arrows' },
+  univ:    { n: 'University', cost: { w: 200, g: 60 }, time: 34, hp: 1100, size: 3, age: 3, ma: 1, pa: 8, tip: 'Gunpowder, masonry and clever ideas' },
+  guild:   { n: 'Guild Hall', cost: { w: 200, g: 100 }, time: 34, hp: 1100, size: 3, age: 3, ma: 1, pa: 8, tip: 'Hire mercenaries, run a bank' },
+  monument:{ n: 'Monument', cost: { f: 1000, w: 1000, g: 1000, s: 1000 }, time: 220, hp: 4500, size: 4, age: 3, ma: 3, pa: 10, sight: 9, tip: 'Protect it for 3 minutes and you win' },
+};
+for (const k in BLDS) { BLDS[k].k = k; BLDS[k].sight ||= 6; }
+export const BUILD_MENU = ['house', 'granary', 'wood', 'mine', 'farm', 'barracks', 'pal', 'gate', 'range', 'stable', 'smith', 'market', 'church', 'siege', 'tower', 'wall', 'hall', 'castle', 'univ', 'guild', 'monument'];
+
+/* ---------- upgrades ---------- */
+// fx entries: [selector, stat, 'add'|'mul', value]. Selector = unit key, class, 'mil' (all soldiers), 'all', 'bld' or 'tow' (things that shoot).
+// eco entries change player numbers: food, farm, w, g, s, carry, build, train, bank (gold per second), fee, heal, conv.
+export const TECHS = {
+  age2:    { n: 'Medieval Age', at: 'hall', age: 1, cost: { f: 500 }, time: 40, ico: 'castle', tip: 'New shops, and a Wild Decree' },
+  age3:    { n: 'Imperial Age', at: 'hall', age: 2, cost: { f: 900, g: 600 }, time: 60, ico: 'imperial-crown', tip: 'New shops, and a Wild Decree' },
+  cloak:   { n: 'Thick Cloaks', at: 'hall', age: 1, cost: { g: 50 }, time: 18, ico: 'cloak', fx: [['vil', 'hp', 'add', 18], ['vil', 'pa', 'add', 2]], tip: 'Villagers are tougher' },
+  barrow:  { n: 'Wheelbarrows', at: 'hall', age: 2, cost: { f: 150, w: 60 }, time: 35, ico: 'wheelbarrow', eco: { carry: .4 }, fx: [['vil', 'spd', 'mul', 1.1]], tip: 'Villagers carry more, walk faster' },
+  carts:   { n: 'Ox Carts', at: 'hall', age: 3, req: 'barrow', cost: { f: 300, w: 200 }, time: 45, ico: 'old-wagon', eco: { carry: .5 }, fx: [['vil', 'spd', 'mul', 1.1]], tip: 'Villagers carry even more' },
+  plow:    { n: 'Heavy Plow', at: 'granary', age: 1, cost: { f: 60, w: 70 }, time: 18, ico: 'plow', eco: { farm: .18 }, tip: 'Farms +18%' },
+  rotate:  { n: 'Crop Rotation', at: 'granary', age: 2, req: 'plow', cost: { f: 150, w: 150 }, time: 30, ico: 'wheat', eco: { farm: .18 }, tip: 'Farms +18%' },
+  irrig:   { n: 'Irrigation', at: 'granary', age: 3, req: 'rotate', cost: { f: 250, w: 250 }, time: 40, ico: 'water-mill', eco: { farm: .2 }, tip: 'Farms +20%' },
+  axes:    { n: 'Iron Axes', at: 'wood', age: 1, cost: { f: 100, w: 50 }, time: 18, ico: 'wood-axe', eco: { w: .2 }, tip: 'Wood +20%' },
+  saw:     { n: 'Two-Man Saw', at: 'wood', age: 2, req: 'axes', cost: { f: 150, w: 100 }, time: 30, ico: 'crosscut-saw', eco: { w: .2 }, tip: 'Wood +20%' },
+  mill:    { n: 'Sawmill', at: 'wood', age: 3, req: 'saw', cost: { f: 300, w: 200 }, time: 40, ico: 'circular-sawblade', eco: { w: .2 }, tip: 'Wood +20%' },
+  picks:   { n: 'Steel Picks', at: 'mine', age: 1, cost: { f: 80, w: 70 }, time: 18, ico: 'war-pick', eco: { g: .18, s: .18 }, tip: 'Gold and stone +18%' },
+  shaft:   { n: 'Shaft Mining', at: 'mine', age: 2, req: 'picks', cost: { f: 200, w: 125 }, time: 32, ico: 'mine-wagon', eco: { g: .2, s: .2 }, tip: 'Gold and stone +20%' },
+  deep:    { n: 'Deep Shafts', at: 'mine', age: 3, req: 'shaft', cost: { f: 300, w: 200 }, time: 40, ico: 'gold-mine', eco: { g: .2, s: .2 }, tip: 'Gold and stone +20%' },
+  militia2:{ n: 'Men-at-Arms', at: 'barracks', age: 2, cost: { f: 120, g: 50 }, time: 25, up: 'militia', ico: 'broadsword', fx: [['militia', 'hp', 'add', 14], ['militia', 'atk', 'add', 2], ['militia', 'ma', 'add', 1]], tip: 'Militia become Men-at-Arms' },
+  militia3:{ n: 'Champions', at: 'barracks', age: 3, req: 'militia2', cost: { f: 450, g: 250 }, time: 45, up: 'militia', ico: 'crossed-swords', fx: [['militia', 'hp', 'add', 20], ['militia', 'atk', 'add', 4], ['militia', 'ma', 'add', 1], ['militia', 'pa', 'add', 1]], tip: 'Men-at-Arms become Champions' },
+  spear2:  { n: 'Pikemen', at: 'barracks', age: 2, cost: { f: 150, g: 60 }, time: 25, up: 'spear', ico: 'spears', fx: [['spear!', 'hp', 'add', 10], ['spear!', 'atk', 'add', 1], ['spear!', 'cav', 'add', 7]], tip: 'Spearmen become Pikemen' },
+  spear3:  { n: 'Halberdiers', at: 'barracks', age: 3, req: 'spear2', cost: { f: 300, g: 200 }, time: 40, up: 'spear', ico: 'halberd', fx: [['spear!', 'hp', 'add', 10], ['spear!', 'atk', 'add', 2], ['spear!', 'cav', 'add', 9]], tip: 'Pikemen become Halberdiers' },
+  drill:   { n: 'Marching Drill', at: 'barracks', age: 2, cost: { f: 120, g: 40 }, time: 25, ico: 'boots', fx: [['inf', 'spd', 'mul', 1.12]], tip: 'Infantry +12% speed' },
+  archer2: { n: 'Longbowmen', at: 'range', age: 3, cost: { f: 350, g: 250 }, time: 40, up: 'archer', ico: 'high-shot', fx: [['archer', 'hp', 'add', 10], ['archer', 'atk', 'add', 3], ['archer', 'rng', 'add', 1]], tip: 'Archers become Longbowmen' },
+  skirm2:  { n: 'Elite Javelins', at: 'range', age: 3, cost: { f: 250, w: 150 }, time: 35, up: 'skirm', ico: 'thrown-spear', fx: [['skirm', 'hp', 'add', 12], ['skirm', 'atk', 'add', 2], ['skirm', 'pa', 'add', 1]], tip: 'Javelineers hit harder' },
+  nock:    { n: 'Quick Nock', at: 'range', age: 2, cost: { f: 150, w: 100 }, time: 30, ico: 'fast-arrow', fx: [['arc', 'rate', 'mul', .87], ['skir', 'rate', 'mul', .87]], tip: 'Everyone shoots 15% faster' },
+  scout2:  { n: 'Raiders', at: 'stable', age: 3, cost: { f: 300, g: 100 }, time: 35, up: 'scout', ico: 'sabers-choc', fx: [['scout', 'hp', 'add', 20], ['scout', 'atk', 'add', 4], ['scout', 'vil', 'add', 5]], tip: 'Scouts become Raiders, deadly to villagers' },
+  knight2: { n: 'Paladins', at: 'stable', age: 3, cost: { f: 700, g: 450 }, time: 60, up: 'knight', ico: 'mounted-knight', fx: [['knight', 'hp', 'add', 45], ['knight', 'atk', 'add', 3], ['knight', 'ma', 'add', 1], ['knight', 'pa', 'add', 1]], tip: 'Knights become Paladins' },
+  husband: { n: 'War Breeding', at: 'stable', age: 2, cost: { f: 200, g: 100 }, time: 30, ico: 'horseshoe', fx: [['cav', 'hp', 'add', 18], ['cav', 'spd', 'mul', 1.06]], tip: 'Mounts: more health, a bit faster' },
+  mel1:    { n: 'Forged Blades', at: 'smith', age: 2, cost: { f: 150 }, time: 25, ico: 'anvil-impact', fx: [['melee', 'atk', 'add', 1]], tip: 'Melee +1 attack' },
+  mel2:    { n: 'Folded Steel', at: 'smith', age: 3, req: 'mel1', cost: { f: 250, g: 180 }, time: 40, ico: 'shining-sword', fx: [['melee', 'atk', 'add', 2]], tip: 'Melee +2 attack' },
+  shot1:   { n: 'Barbed Heads', at: 'smith', age: 2, cost: { f: 100, g: 60 }, time: 25, ico: 'barbed-arrow', fx: [['shoot', 'atk', 'add', 1], ['tow', 'atk', 'add', 1]], tip: 'Arrows and javelins +1 attack' },
+  shot2:   { n: 'Bodkin Heads', at: 'smith', age: 3, req: 'shot1', cost: { f: 200, g: 200 }, time: 40, ico: 'broadhead-arrow', fx: [['shoot', 'atk', 'add', 1], ['shoot', 'rng', 'add', .5], ['tow', 'atk', 'add', 2]], tip: 'Arrows +1 attack, +range' },
+  inf1:    { n: 'Chain Mail', at: 'smith', age: 2, cost: { f: 120, g: 30 }, time: 25, ico: 'chain-mail', fx: [['inf', 'ma', 'add', 1], ['inf', 'pa', 'add', 1]], tip: 'Infantry +1 armour' },
+  inf2:    { n: 'Plate Mail', at: 'smith', age: 3, req: 'inf1', cost: { f: 250, g: 150 }, time: 40, ico: 'breastplate', fx: [['inf', 'ma', 'add', 1], ['inf', 'pa', 'add', 2]], tip: 'Infantry +1/+2 armour' },
+  cav1:    { n: 'Horse Barding', at: 'smith', age: 2, cost: { f: 150, g: 60 }, time: 25, ico: 'horse-head', fx: [['cav', 'ma', 'add', 1], ['cav', 'pa', 'add', 1]], tip: 'Cavalry +1 armour' },
+  cav2:    { n: 'Plate Barding', at: 'smith', age: 3, req: 'cav1', cost: { f: 300, g: 200 }, time: 40, ico: 'horse-head', fx: [['cav', 'ma', 'add', 1], ['cav', 'pa', 'add', 2]], tip: 'Cavalry +1/+2 armour' },
+  gamb:    { n: 'Padded Coats', at: 'smith', age: 2, cost: { f: 100, g: 40 }, time: 25, ico: 'leather-armor', fx: [['arc', 'ma', 'add', 1], ['arc', 'pa', 'add', 1], ['skir', 'pa', 'add', 1], ['skir', 'ma', 'add', 1]], tip: 'Ranged units +1 armour' },
+  coin:    { n: 'Royal Mint', at: 'market', age: 2, cost: { f: 200, w: 100 }, time: 35, ico: 'two-coins', eco: { bank: .8 }, tip: 'A steady trickle of gold' },
+  guildfee:{ n: 'Merchant Charter', at: 'market', age: 2, cost: { f: 100, g: 100 }, time: 25, ico: 'scales', eco: { fee: -.15 }, tip: 'Better prices at the Market' },
+  fervor:  { n: 'Fervor', at: 'church', age: 2, cost: { g: 140 }, time: 25, ico: 'prayer', eco: { conv: .35 }, fx: [['priest', 'spd', 'mul', 1.15]], tip: 'Priests convert and walk faster' },
+  herbs:   { n: 'Healing Herbs', at: 'church', age: 2, cost: { g: 120 }, time: 25, ico: 'herbs-bundle', eco: { heal: 1 }, tip: 'Priests heal twice as fast' },
+  relicb:  { n: 'Holy Banners', at: 'church', age: 3, cost: { f: 250, g: 250 }, time: 40, ico: 'flying-flag', fx: [['mil', 'hp', 'mul', 1.08]], tip: 'All soldiers +8% health' },
+  siege2:  { n: 'Heavy Siege', at: 'siege', age: 3, cost: { f: 400, g: 300 }, time: 50, up: 'siege', ico: 'siege-ram', fx: [['ram', 'hp', 'add', 90], ['ram', 'bld', 'add', 50], ['cata', 'atk', 'add', 14], ['cata', 'hp', 'add', 20], ['balli', 'atk', 'add', 5], ['balli', 'hp', 'add', 20]], tip: 'Upgrades rams, catapults and ballistas' },
+  greased: { n: 'Greased Axles', at: 'siege', age: 2, cost: { f: 120, w: 120 }, time: 25, ico: 'cartwheel', fx: [['sie', 'spd', 'mul', 1.2]], tip: 'Siege +20% speed' },
+  mason:   { n: 'Masonry', at: 'univ', age: 3, cost: { w: 200, s: 150 }, time: 35, ico: 'brick-wall', fx: [['bld', 'hp', 'mul', 1.25], ['bld', 'ma', 'add', 2]], tip: 'Buildings +25% health' },
+  powder:  { n: 'Black Powder', at: 'univ', age: 3, cost: { f: 300, g: 250 }, time: 45, ico: 'powder', tip: 'Unlocks Hand Gunners and Bombards' },
+  ballis:  { n: 'Ballistics', at: 'univ', age: 3, cost: { w: 250, g: 200 }, time: 40, ico: 'targeting', fx: [['shoot', 'rate', 'mul', .92], ['sie', 'rate', 'mul', .88], ['tow', 'rng', 'add', 1]], tip: 'Everything that shoots, shoots better' },
+  slits:   { n: 'Arrow Slits', at: 'univ', age: 3, cost: { w: 150, s: 150 }, time: 35, ico: 'guarded-tower', fx: [['tow', 'atk', 'add', 4]], tip: 'Towers and castles +4 attack' },
+  crane:   { n: 'Treadmill Cranes', at: 'univ', age: 3, cost: { f: 200, w: 150 }, time: 30, ico: 'crane', eco: { build: .4 }, tip: 'Build 40% faster' },
+  banking: { n: 'Banking', at: 'guild', age: 3, cost: { f: 300, g: 300 }, time: 40, ico: 'bank', eco: { bank: 1.8 }, tip: 'A strong trickle of gold' },
+  contract:{ n: 'Long Contracts', at: 'guild', age: 3, cost: { g: 350 }, time: 35, ico: 'contract', fx: [['merc', 'hp', 'mul', 1.2], ['merc', 'atk', 'add', 2]], tip: 'Mercenaries hit harder, live longer' },
+  conscr:  { n: 'Conscription', at: 'castle', age: 3, cost: { f: 300, g: 200 }, time: 40, ico: 'rally-the-troops', eco: { train: .4 }, tip: 'Soldiers train 40% faster' },
+  elite:   { n: 'Royal Guard', at: 'castle', age: 3, cost: { f: 600, g: 450 }, time: 55, ico: 'crown', fx: [['uu', 'hp', 'mul', 1.25], ['uu', 'atk', 'add', 3], ['uu', 'ma', 'add', 1]], tip: 'Your special unit becomes elite' },
+  /* one special upgrade for each faction */
+  u_norman:{ n: 'Motte and Bailey', at: 'castle', age: 3, fac: 'norman', cost: { f: 300, s: 200 }, time: 40, ico: 'castle', fx: [['tow', 'hp', 'mul', 1.3], ['tow', 'rng', 'add', 1.5], ['tow', 'atk', 'add', 3]], tip: 'Towers and castles shoot further and harder' },
+  u_goth:  { n: 'Great Migration', at: 'castle', age: 3, fac: 'goth', cost: { f: 500, g: 250 }, time: 40, ico: 'wooden-sign', eco: { itrain: 1 }, tip: 'Infantry trains twice as fast' },
+  u_celt:  { n: 'Woad Frenzy', at: 'castle', age: 3, fac: 'celt', cost: { f: 350, g: 300 }, time: 40, ico: 'barbarian', fx: [['inf', 'rate', 'mul', .85], ['sie', 'hp', 'mul', 1.35]], tip: 'Infantry attack 18% faster, siege is tougher' },
+  u_persia:{ n: 'Royal Road', at: 'castle', age: 3, fac: 'persia', cost: { f: 400, g: 250 }, time: 40, ico: 'road', eco: { bank: 1 }, fx: [['all', 'spd', 'mul', 1.1]], tip: 'Everyone +10% speed, plus a gold trickle' },
+  u_inca:  { n: 'Terrace Kingdom', at: 'castle', age: 3, fac: 'inca', cost: { f: 300, s: 250 }, time: 40, ico: 'mayan-pyramid', eco: { farm: .25 }, fx: [['inf', 'pa', 'add', 2], ['bld', 'hp', 'mul', 1.15]], tip: 'Better farms, arrow-proof infantry' },
+  u_norse: { n: 'Saga of Blood', at: 'castle', age: 3, fac: 'norse', cost: { f: 400, g: 300 }, time: 40, ico: 'drakkar', fx: [['inf', 'atk', 'add', 3], ['inf', 'bld', 'add', 4]], tip: 'Infantry +3 attack' },
+  u_byz:   { n: 'Thousand-Year Walls', at: 'castle', age: 3, fac: 'byz', cost: { f: 300, s: 250 }, time: 40, ico: 'defensive-wall', eco: { bregen: 6 }, fx: [['bld', 'pa', 'add', 3], ['bld', 'hp', 'mul', 1.15]], tip: 'Your buildings repair themselves' },
+  u_mongol:{ n: 'Sky of Arrows', at: 'castle', age: 3, fac: 'mongol', cost: { f: 350, g: 350 }, time: 40, ico: 'arrow-cluster', fx: [['arc', 'atk', 'add', 2], ['light', 'hp', 'mul', 1.3]], tip: 'Archers +2 attack, light cavalry +30% health' },
+};
+for (const k in TECHS) TECHS[k].k = k;
+
+/* ---------- factions ---------- */
+export const FACTIONS = {
+  norman: { n: 'Normans', ico: 'mounted-knight', style: 'keep', uu: 'conroi', ut: 'u_norman', like: 'cav', fx: [['cav', 'hp', 'mul', 1.15]], eco: { f: .08 }, disc: { castle: .8, tower: .8, wall: .8 }, discU: { cav: .88 }, tips: ['Cavalry +15% health and 12% cheaper', 'Food +8%', 'Castles, towers and walls 20% cheaper'] },
+  goth:   { n: 'Goths', ico: 'barbute', style: 'hall', uu: 'oath', ut: 'u_goth', like: 'inf', fx: [], eco: { itrain: .15 }, popMax: 15, discU: { inf: .87 }, tips: ['Infantry 13% cheaper and quicker to train', '+15 population limit'] },
+  celt:   { n: 'Celts', ico: 'triquetra', style: 'round', uu: 'chariot', ut: 'u_celt', like: 'inf', fx: [['inf', 'spd', 'mul', 1.12], ['sie', 'rate', 'mul', .85]], eco: { w: .12 }, tips: ['Infantry +12% speed', 'Siege fires 18% faster', 'Wood +12%'] },
+  persia: { n: 'Persians', ico: 'elephant-head', style: 'dome', uu: 'eleph', ut: 'u_persia', like: 'cav', fx: [['cav', 'atk', 'add', 1]], eco: { vtrain: .2 }, start: { f: 100, w: 100 }, discU: { cav: .92 }, tips: ['Town Halls work 20% faster', 'Cavalry +1 attack and 8% cheaper', 'Starts richer'] },
+  inca:   { n: 'Inca', ico: 'aztec-calendar-sun', style: 'step', uu: 'mace', ut: 'u_inca', like: 'inf', fx: [], eco: { farm: .1 }, disc: { castle: .85, tower: .85, wall: .85, hall: .85, church: .85 }, names: { scout: 'Chasqui Runner', knight: 'Puma Warrior', harcher: 'Sling Runner', stable: 'Runner Lodge' }, foot: 1, tips: ['Farms +10%', 'Stone buildings 15% cheaper', 'Runs instead of rides'] },
+  norse:  { n: 'Norse', ico: 'viking-helmet', style: 'long', uu: 'ulf', ut: 'u_norse', like: 'inf', fx: [['inf', 'hp', 'mul', 1.13]], eco: { plunder: 1 }, tips: ['Infantry +13% health', 'Destroying a building steals 60 gold'] },
+  byz:    { n: 'Byzantines', ico: 'greek-temple', style: 'basil', uu: 'siphon', ut: 'u_byz', like: 'arc', fx: [['bld', 'hp', 'mul', 1.2], ['arc', 'hp', 'mul', 1.15]], eco: { heal: .5, g: .16, f: .08 }, discU: { spear: .75, skir: .75 }, tips: ['Buildings +20% health', 'Spears and javelins 25% cheaper', 'Gold +16%, food +8%', 'Archers +15% health', 'Better healers'] },
+  mongol: { n: 'Mongols', ico: 'horse-head', style: 'yurt', uu: 'keshik', ut: 'u_mongol', like: 'cav', fx: [['light', 'hp', 'mul', 1.2], ['harcher', 'rate', 'mul', .82]], eco: { build: .15 }, popStart: 8, tips: ['Light cavalry +20% health', 'Horse archers shoot 22% faster', 'Builds 15% faster', '+8 starting housing'] },
+};
+for (const k in FACTIONS) FACTIONS[k].k = k;
+
+/* ---------- Wild Decrees: pick one of three on entering each age ---------- */
+// pow: an ability you aim yourself, on a cooldown.
+export const DECREES = {
+  /* Dark Age */
+  boom:    { n: 'Boomsheep', age: 1, ico: 'sheep', tip: 'Every 50 seconds a sheep full of gunpowder reports for duty.' },
+  giants:  { n: 'Big Bones', age: 1, ico: 'giant', tip: 'Your people are huge. +45% health, a little slower.', fx: [['all', 'hp', 'mul', 1.45], ['all', 'spd', 'mul', .92]], scale: 1.4 },
+  tiny:    { n: 'Pocket Army', age: 1, ico: 'dwarf-face', tip: 'Tiny soldiers. Two fit in the space of one, 20% cheaper, 20% less health.', fx: [['mil', 'hp', 'mul', .8], ['mil', 'spd', 'mul', 1.08]], scale: .62 },
+  bears:   { n: 'Bear Necessities', age: 1, ico: 'bear-head', tip: 'Two bears, right now. Your Town Hall trains more.' },
+  walk:    { n: 'Walking Town', age: 1, ico: 'walking-boot', tip: 'Your Town Halls can stand up, walk and stomp people. They also work 30% faster.' },
+  mob:     { n: 'Pitchfork Mob', age: 1, ico: 'pitchfork', tip: 'Villagers fight like soldiers and train 30% faster.', fx: [['vil', 'atk', 'add', 7], ['vil', 'hp', 'add', 40], ['vil', 'ma', 'add', 1], ['vil', 'pa', 'add', 1]] },
+  money:   { n: 'Money Trees', age: 1, ico: 'fruit-tree', tip: 'Chopping wood also earns gold.' },
+  grave:   { n: 'Grave Robbers', age: 1, ico: 'graveyard', tip: 'Every enemy you kill pays you back 32% of its price.' },
+  haunt:   { n: 'Haunted Houses', age: 1, ico: 'spooky-house', tip: 'Your houses attack anyone who comes near.' },
+  /* Medieval Age */
+  undead:  { n: 'Night Shift', age: 2, ico: 'raise-skeleton', tip: '55% of your fallen soldiers get back up as skeletons.' },
+  meteor:  { n: 'Meteor Call', age: 2, ico: 'burning-meteor', tip: 'Drop a meteor anywhere you can see. Every 50 seconds.', pow: { cd: 50, r: 3, vis: 1 } },
+  pegasus: { n: 'Flying Horses', age: 2, ico: 'pegasus', tip: 'Your cavalry flies over walls, forests and water. +25% health, +2 attack.', fx: [['cav', 'hp', 'mul', 1.25], ['cav', 'atk', 'add', 2], ['cav', 'spd', 'mul', 1.08]] },
+  twins:   { n: 'Seeing Double', age: 2, ico: 'minions', tip: '30% of soldiers you train arrive with a free twin.' },
+  vamp:    { n: 'Vampire Blades', age: 2, ico: 'vampire-dracula', tip: 'Your melee fighters heal for 40% of the damage they deal.' },
+  chain:   { n: 'Storm Arrows', age: 2, ico: 'lightning-bow', tip: 'Your arrows jump to two more enemies.' },
+  angry:   { n: 'Angry Architecture', age: 2, ico: 'evil-tower', tip: 'Every building you own shoots arrows. Even the farms.' },
+  plague:  { n: 'Last Breath', age: 2, ico: 'poison-gas', tip: 'Your dead burst into a cloud of poison.' },
+  /* Imperial Age */
+  dragon:  { n: 'Dragon Egg', age: 3, ico: 'dragon-head', tip: 'A dragon hatches at your Town Hall. It is yours to command.' },
+  colossus:{ n: 'Stone Colossus', age: 3, ico: 'rock-golem', tip: 'A giant made of rock joins your army.' },
+  freeze:  { n: 'Stop the Clock', age: 3, ico: 'frozen-block', tip: 'Freeze every enemy in an area for 7 seconds. Every 50 seconds.', pow: { cd: 50, r: 5.5, vis: 1 } },
+  clone:   { n: 'Mirror Army', age: 3, ico: 'mirror-mirror', tip: 'Copy up to 20 of your soldiers for 40 seconds. Every 70 seconds.', pow: { cd: 70, r: 4.5, own: 1 } },
+  quake:   { n: 'Earthquake', age: 3, ico: 'quake-stomp', tip: 'Shake an area apart. Wrecks buildings. Every 60 seconds.', pow: { cd: 60, r: 6, vis: 1 } },
+  cannons: { n: 'Cannons for Everyone', age: 3, ico: 'cannon-shot', tip: 'All your archers and javelins fire exploding shots.', fx: [['shoot', 'atk', 'add', 2]] },
+  haste:   { n: 'Double Time', age: 3, ico: 'sprint', tip: 'Everyone you own moves, works, trains and fights 30% faster.' },
+  turncoat:{ n: 'Turncoats', age: 3, ico: 'cultist', tip: '28% of enemies you kill change their mind and join you.' },
+};
+for (const k in DECREES) DECREES[k].k = k;
+
+export const COLORS = ['#3f7fe0', '#d8402f', '#3fa34d', '#e0a92e', '#9a55d0', '#2fb5b0'];
+export const COLORN = ['Blue', 'Red', 'Green', 'Gold', 'Violet', 'Teal'];
+export const MAPS = {
+  vale:   { n: 'Open Vale', tip: 'Wide fields, scattered woods', forest: .47, lake: 0, biome: 'green' },
+  black:  { n: 'Blackwood', tip: 'Dense forest, narrow roads', forest: .33, lake: 0, biome: 'autumn' },
+  lakes:  { n: 'Mirror Lakes', tip: 'Water splits the fighting', forest: .5, lake: .36, biome: 'snow' },
+  dunes:  { n: 'Red Dunes', tip: 'Little wood, lots of gold', forest: .56, lake: .26, biome: 'desert' },
+};
+export const LEVELS = { easy: 'Easy', normal: 'Normal', hard: 'Hard', brutal: 'Brutal' };
