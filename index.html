@@ -285,11 +285,15 @@ const GAMES = [
     how:'Everyone on their own laptop, talking on Discord. One person makes a room and shares the code. Or pass one mouse around a single screen. Try Volley mode once you know the weapons.' },
 ];
 // ===== Downloadable games (Windows). Never link or upload the game files here: they are sent to friends by hand. =====
-// imgs: up to three 960x540 pictures in shots/ · points: [emoji, short line] · players/minutes work with the filters above
+// time: optional label shown instead of the minutes · imgs: up to three 960x540 pictures in shots/ (raise SHOTV when you replace one) · points: [emoji, short line] · players/minutes work with the filters above
 const DOWNLOADS = [
+  { name:'The Model House', icon:'🏠', kind:'Story puzzles · solo or co-op', players:[1,6], minutes:[15,20], time:'15–20m a chapter', size:'190 MB', imgs:['model-house-1','model-house-2','model-house-3'],
+    desc:'You inherit a mansion. In the attic is a perfect miniature of it, and whatever you do to the miniature happens to the real house.',
+    points:[['🔍','Solve puzzles by moving between the house and its miniature.'],['👥','Play the whole story alone, or have friends join with a code.'],['📖','Eleven chapters, each with a new idea.']],
+    note:'It saves as you go, so you can play a chapter or two a night.' },
   { name:"Don't Blink", icon:'👁️', kind:'Sneaking · versus or co-op', players:[1,6], minutes:[10,60], size:'225 MB', imgs:['dont-blink-1','dont-blink-2','dont-blink-3'],
     desc:'A dark museum at night. You can only walk while nobody is looking at you.',
-    points:[['🏆','Versus: grab the idol and get it out while rivals freeze you with a look.'],['🗿','Co-op: six nights of theft where the statues move when you look away.'],['😵','Stare too long and your own eyes shut.']],
+    points:[['🏆','Versus: grab the idol and get it out while rivals freeze you with a look.'],['🗿','Co-op: six nights of theft where the statues move when you look away.'],['😵','Stare too long and your own eyes shut.'],['⚡','Versus power-ups let you blind everyone watching, or walk while watched.']],
     note:'Computer rivals can fill in for versus.' },
   { name:'Kingslayer', icon:'👑', kind:'One against many', players:[1,6], minutes:[10,50], size:'52 MB', imgs:['kingslayer-1','kingslayer-2','kingslayer-3'],
     desc:'One friend is the King. Everyone else is a rival assassin who wants the kill for themselves.',
@@ -297,7 +301,7 @@ const DOWNLOADS = [
     note:'The crown moves to someone new each round.' },
   { name:'Lockdown', icon:'🚨', kind:'One against a crew', players:[1,6], minutes:[10,60], size:'46 MB', imgs:['lockdown-1','lockdown-2','lockdown-3'],
     desc:'A crew breaks into an office at night. One friend is the Warden, watching every camera.',
-    points:[['🎒','Crew: crack the vault, grab the loot and get out.'],['📹','Warden: lock doors, aim turrets and send guards from the security desk.'],['📅','Play one break-in, or a six-night campaign with new gadgets.']],
+    points:[['🎒','Crew: crack the vault, grab the loot and get out before the police arrive.'],['📹','Warden: lock doors, aim turrets and send guards from the security desk.'],['📅','Play one break-in, or a six-night campaign with new gadgets.']],
     note:'Voice chat is in the game, so bring a mic. Computer players fill empty spots.' },
   { name:'Undercroft', icon:'🗝️', kind:'Co-op horror', players:[2,6], minutes:[15,60], size:'147 MB', imgs:['undercroft-1','undercroft-2','undercroft-3'],
     desc:'A dark crypt where you can only hear friends who are standing near you.',
@@ -359,21 +363,22 @@ $('games').innerHTML=GAMES.map((g,i)=>{
 const cards=[...document.querySelectorAll('.card')];
 
 // downloadable games
+const SHOTV='?v=2';
 $('dls').innerHTML=DOWNLOADS.map((g,i)=>`<article class="dl" data-d="${i}">
-    <div><div class="big"><img src="shots/${g.imgs[0]}.webp" alt="Screenshot of ${esc(g.name)}" loading="lazy" width="960" height="540"><span class="stamp"></span></div>
-      <div class="thumbs">${g.imgs.map((m,k)=>`<button data-m="${m}" class="${k?'':'on'}" aria-label="${esc(g.name)} picture ${k+1}"><img src="shots/${m}.webp" alt="" loading="lazy" width="960" height="540"></button>`).join('')}</div></div>
+    <div><div class="big"><img src="shots/${g.imgs[0]}.webp${SHOTV}" alt="Screenshot of ${esc(g.name)}" loading="lazy" width="960" height="540"><span class="stamp"></span></div>
+      <div class="thumbs">${g.imgs.map((m,k)=>`<button data-m="${m}" class="${k?'':'on'}" aria-label="${esc(g.name)} picture ${k+1}"><img src="shots/${m}.webp${SHOTV}" alt="" loading="lazy" width="960" height="540"></button>`).join('')}</div></div>
     <div class="txt">
       <div class="top"><span class="suit">${g.icon}</span><div><h3>${esc(g.name)}</h3><div class="kind">${esc(g.kind)}</div></div></div>
       <p>${esc(g.desc)}</p>
       <ul class="pts">${g.points.map(([e,t])=>`<li><span>${e}</span><span>${esc(t)}</span></li>`).join('')}</ul>
       <p><small>${esc(g.note)}</small></p>
-      <div class="meta"><span class="pill" title="Players">👥 ${g.players[1]===1?'1':g.players.join('–')}</span><span class="pill" title="Minutes">⏱ ${g.minutes.join('–')}m</span><span class="pill" title="Windows PC only">🪟 Windows</span><span class="pill" title="Download size">💾 ${g.size}</span></div>
+      <div class="meta"><span class="pill" title="Players">👥 ${g.players[1]===1?'1':g.players.join('–')}</span><span class="pill" title="Minutes">⏱ ${g.time||g.minutes.join('–')+'m'}</span><span class="pill" title="Windows PC only">🪟 Windows</span><span class="pill" title="Download size">💾 ${g.size}</span></div>
       <div class="ask"><button class="btn">I want this one</button><div class="said" aria-live="polite"></div></div>
     </div></article>`).join('');
 const dls=[...document.querySelectorAll('.dl')];
 $('dls').addEventListener('click',async e=>{
   const c=e.target.closest('.dl'), t=e.target.closest('.thumbs button'); if(!c) return;
-  if(t){ c.querySelector('.big img').src=`shots/${t.dataset.m}.webp`; c.querySelectorAll('.thumbs button').forEach(b=>b.classList.toggle('on',b===t)); return; }
+  if(t){ c.querySelector('.big img').src=`shots/${t.dataset.m}.webp${SHOTV}`; c.querySelectorAll('.thumbs button').forEach(b=>b.classList.toggle('on',b===t)); return; }
   if(!e.target.closest('.ask .btn')) return;
   const msg=`I want to play ${DOWNLOADS[c.dataset.d].name}! Can you send me the download?`, out=c.querySelector('.said');
   try{ await navigator.clipboard.writeText(msg); out.textContent='Message copied. Paste it in our Discord chat.'; }
