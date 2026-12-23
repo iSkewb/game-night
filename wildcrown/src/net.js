@@ -2,7 +2,7 @@
 import { makeStore, newRoomCode } from '../../kit/party.js';
 import { TURN } from './data.js';
 const CH = 200;                       // turns per chunk of the saved log
-export const VERSION = 1;             // everyone in a room must run the same rules
+export const VERSION = 2;             // everyone in a room must run the same rules
 export class Net {
   constructor() { this.un = []; this.seq = 0; this.on = {}; this.inbox = []; this.last = {}; this.players = {}; this.seen = {}; }
   async open() { this.S ||= await makeStore('wildcrown'); this.uid = this.S.uid; return this; }

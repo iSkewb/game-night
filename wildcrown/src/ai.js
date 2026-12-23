@@ -1,6 +1,6 @@
 // Computer players. They run inside the sim on every computer, and only ever give the same orders a person could.
 import { UNITS, BLDS, TECHS, DECREES, TPS } from './data.js';
-import { lockB, lockU, lockT, bldCost, unitCost, canPay, canPlace, findRes, freeFarm, isMil, bdist, ageNeed } from './sim.js';
+import { lockB, lockU, lockT, techCost, bldCost, unitCost, canPay, canPlace, findRes, freeFarm, isMil, bdist, ageNeed } from './sim.js';
 import { TREE, GOLD, STONE, BERRY } from './map.js';
 
 const LV = {

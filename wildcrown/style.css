@@ -73,3 +73,6 @@ input.tx{background:#0006;border:2px solid #7d5c38;border-radius:7px;padding:10p
 
 /* bigger panels on bigger screens */
 #top,#age,#right,#bot,#mode,#dec,#pows,#toasts,#coach,#pop,#tip,.title,.panel,.tree,.over,.help{zoom:var(--z,1)}
+
+/* 24 factions in the picker */
+.facs{grid-template-columns:repeat(6,1fr);gap:5px}.fac{padding:4px 2px 3px;font-size:12.5px;overflow:hidden}.fac .ic{font-size:29px;margin-bottom:1px}.fi{min-height:128px}.lob{grid-template-columns:1.12fr 1fr}
