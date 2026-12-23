@@ -172,6 +172,8 @@ const CARD=Object.fromEntries(DECK.map(([k,n,art,t,d])=>[k,{art,t,d}]));
 let S=null,MOVING=false,ON=null,AUTO=-1,DEAL=null,SND=(()=>{try{return localStorage.getItem('mtv-snd')!=='0'}catch(e){return true}})();
 const save=()=>{if(ON)return push();try{if(!BOTS)localStorage.setItem('mt-voyage',JSON.stringify(S))}catch(e){}};
 const BOTS=new URLSearchParams(location.search).has('bots');
+// a port that makes every good posts no orders, or you could sit there buying and delivering forever
+const sellsAll=i=>PORTS[i].make.length>=GOODS.length;
 function newContract(port,avoid){let g,tries=0;
   do{g=rnd(4);tries++}while((PORTS[port].make.includes(g)||(avoid&&avoid.includes(g)))&&tries<40);
   const hops=Math.min(...makers(g).filter(m=>m!==port).map(m=>PH[m][port])),qty=2+rnd(2);
@@ -179,7 +181,7 @@ function newContract(port,avoid){let g,tries=0;
 function startGame(names,target){const ports=shuffle(PORTS.map((p,i)=>i).filter(i=>!PORTS[i].mark)),chs=shuffle(CHARTERS.map(c=>c[0]));
   S={phase:'play',target,round:1,turn:0,stage:'roll',dice:null,sail:null,work:0,log:[],deck:newDeck(),wh:{},card:null,
     players:names.map((n,i)=>({name:n,color:COLORS[i],gold:6+(names.length>=6&&i>=4?0:1)+[0,0,-1,0,1,1,0,0][ports[i%ports.length]],hold:[],at:ports[i%ports.length],pass:0,calm:0,chart:0,dl:0,dg:[0,0,0,0],ports:[],wins:0,ch:chs[i]})),
-    contracts:PORTS.map((p,i)=>{const a=newContract(i);return [a,newContract(i,[a.g])]}),endRound:0};
+    contracts:PORTS.map((p,i)=>{if(sellsAll(i))return [];const a=newContract(i);return [a,newContract(i,[a.g])]}),endRound:0};
   note(`Round 1. ${S.players[0].name} sails first.`);if(ON)return;save();render()}
 const cur=()=>S.players[S.turn];
 const note=t=>{S.log.unshift(t);S.log=S.log.slice(0,40)};
@@ -324,7 +326,7 @@ function sidePanel(){if(!mine())return watchPanel();const p=cur(),pi=port();let 
     const loads=P.make.map(g=>`<button data-load="${g}" ${left<=0||p.hold.length>=HOLD||p.gold<costAt(pi,g)?'disabled':''}>${gi(g)} ${costAt(pi,g)} <span class="coin"></span></button>`).join('');
     const bld=!w?`<button data-build ${p.gold<WH_COST?'disabled':''}>${HOUSE(p.color)} Build warehouse · ${WH_COST} <span class="coin"></span></button>`:w.o===S.turn&&w.l===1?`<button data-build ${p.gold<WH_UP?'disabled':''}>${HOUSE(p.color)} Expand warehouse · ${WH_UP} <span class="coin"></span></button>`:'';
     body=`${dice}<p class="step">In ${P.n}</p>
-    <h3 style="margin-top:10px">Orders here</h3><div class="ctrs">${ctr}</div>
+    ${ctr?`<h3 style="margin-top:10px">Orders here</h3><div class="ctrs">${ctr}</div>`:'<p class="tag" style="margin-top:6px">A market port: it sells every good but takes no orders.</p>'}
     <h3 style="margin-top:14px">Load cargo <span class="tag">(${left} of ${S.work} work left)</span></h3><div class="goods">${loads}</div>
     ${bld?`<div class="row" style="margin-top:12px">${bld}</div><p class="tag" style="margin:4px 0 0">Rivals who dock here pay you ${w?RENT[2]:RENT[1]} gold.</p>`:''}
     ${p.hold.length?`<details style="margin-top:10px"><summary class="tag">Sell off a crate for 1 gold</summary><div class="row" style="margin-top:6px">${[...new Set(p.hold)].map(g=>`<button class="ghost" data-sell="${g}">${gi(g)} 1 <span class="coin"></span></button>`).join('')}</div></details>`:''}
@@ -360,7 +362,7 @@ function setupView(){const names=(()=>{try{return JSON.parse(localStorage.getIte
   <div class="card help"><h3>How to play</h3><ul style="padding-left:18px;margin:8px 0 0">
   <li>Roll two dice. Pick one to <b>sail</b> with; the other is your <b>work</b> die.</li>
   <li>Sail up to your sail die. Docking at a port ends your move. Stopping at sea draws a sea card: storms, pirates, krakens, treasure, fair winds.</li>
-  <li>In port, load up to your work die in crates of the goods that port makes. Deliver crates to fill a port's order cards for gold.</li>
+  <li>In port, load up to your work die in crates of the goods that port makes. Deliver crates to fill a port's order cards for gold. Port Vell sells every good but takes no orders.</li>
   <li>Build warehouses. Rivals who dock there pay you a fee.</li>
   <li>Share a space or a port with a rival to raid them.</li>
   <li>Each captain has a public <b>charter</b> that adds bonus gold at the end.</li><li>First to the target gold ends the season at the end of that round. Most gold plus charter bonus wins.</li><li><b>Online, on other captains' turns:</b> post a lookout to guess where they will stop (1 gold if you are right), and offer trades of crates and gold.</li></ul></div></div>`}
