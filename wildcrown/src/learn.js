@@ -24,6 +24,16 @@ $('#agelist').innerHTML = [1, 2, 3].map(a => `<h3 class="age">${AGES[a]}${a > 1 
   const B = BLDS[k], us = Object.keys(UNITS).filter(u => UNITS[u].at === k && UNITS[u].cost && !UNITS[u].dec && !UNITS[u].cls.includes('uu') && UNITS[u].age);
   return `<div class="shop">${img('b_' + k, B.n)}<div><h4>${B.n}${DARK.includes(k) ? '<small>you start with one</small>' : cost(B.cost)}</h4><p>${B.tip}</p>${us.length ? `<div class="us">${us.map(u => `<span title="${UNITS[u].tip}">${img('u_' + u, UNITS[u].n)}${UNITS[u].n}</span>`).join('')}</div>` : ''}</div></div>`; }).join('')}</div>`).join('');
 
+$('#seasteps').innerHTML = [
+  ['b_dock', 'Build a Dock', 'Pick a spot where the ground meets the water. Every ship comes from here, and ships beside it are repaired for free.'],
+  ['u_fisher', 'Go fishing', 'Right-click a <b>dark shoal of fish</b> with a Fishing Boat. Fish are quicker food than farms, and leave your villagers free.'],
+  ['u_militia', 'Cross the water', 'Once you own a Dock, your people get their own rowing boats. Just right-click the other shore.'],
+  ['u_galley', 'Guard them on the way', 'Soldiers in rowing boats cannot fight back and take half again as much damage. Send warships ahead of them.'],
+].map(([k, n, t]) => `<li>${img(k, n)}<div><h3>${n}</h3><p>${t}</p></div></li>`).join('');
+const ship = (u, h) => `<div class="shop">${img('u_' + u, UNITS[u].n)}<div><h4>${UNITS[u].n}${h || `<small>${AGES[UNITS[u].age]}</small>`}${cost(UNITS[u].cost)}</h4><p>${UNITS[u].tip}</p></div></div>`;
+$('#ships').innerHTML = ['fisher', 'galley', 'fire', 'cannon'].map(u => ship(u)).join('');
+$('#navies').innerHTML = Object.values(FACTIONS).filter(F => F.us).map(F => ship(F.us, `<small>${F.n}</small>`)).join('');
+
 const T = [['spear', 'Spears', 'knight', 'Cavalry'], ['knight', 'Cavalry', 'archer', 'Archers'], ['archer', 'Archers', 'militia', 'Infantry'], ['militia', 'Militia', 'spear', 'Spears'], ['skirm', 'Javelins', 'archer', 'Archers'], ['ram', 'Rams', null, 'Buildings'], ['scout', 'Scouts', 'cata', 'Siege'], ['cata', 'Catapults', 'spear', 'Crowds']];
 $('#tri').innerHTML = T.map(([a, an, b, bn]) => `<div>${img('u_' + a, an)}<b>${an}</b><span>beat</span>${img(b ? 'u_' + b : 'b_house', bn)}<b>${bn}</b></div>`).join('');
 
