@@ -165,7 +165,9 @@ button.on{background:linear-gradient(#fffbe8,#f4e9c8 60%,#e6d6a8);color:#3a2a14;
 /* two-column desktop side panel */
 #tray{display:flex;flex-direction:column;gap:8px}
 .tcol{display:contents}
-.incoming{order:-1}
+.incoming,.rosterbox{order:-1}
+.rosterbox h3{justify-content:space-between}body .rosterbox #hpT{min-height:28px;min-width:0;padding:2px 12px;font-size:14px}
+#roster:empty{display:none}.hpt{display:inline-flex;align-items:center;gap:2px;margin-left:3px}#roster .hpt img,.box h3 .hpt img{width:20px;height:20px}
 body.two #side{width:min(840px,calc(100vw - var(--mapw,600px) - 40px))}
 body.two #tray{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}
 body.two .tcol{display:flex;flex-direction:column;gap:8px}
@@ -898,10 +900,16 @@ function hud(i){
  const v=`<span class="hv">${img(IC.gnome[i])}<span class="cap">${esc(pname(i))}</span></span><span class="hv"><span>${img(IC.carrot)}${W?liveHp(i):p.hp}</span><span class="cap">carrots (health)</span></span><span class="hv"><span>${img(IC.coin)}${W?liveCoins(i):p.coins}</span><span class="cap">coins, +${p.inc} a round</span></span>${tm?`<span class="hv">${tm}<span class="cap">build time</span></span>`:''}<span class="hv"><span>${endless()?S.round+'/∞':Math.min(S.round,nR())+'/'+nR()}</span><span class="cap">round</span></span><button id="mus" class="mute" title="Music" style="opacity:${musicOn&&!muted?1:.35}">🎵</button><button id="mute" class="mute" title="Sound">${muted?'🔇':'🔊'}</button>`;
  if(v!==hudS){hudS=v;$('hud').innerHTML=v}
 }
-function roster(){
- if(MODE!=='net')return'';
+// Everyone's carrots while building: each player can show or hide them on their own screen
+let showHp=true;try{showHp=localStorage.getItem('gr_hp')!=='0'}catch(e){}
+const hpTag=i=>showHp?`<b class="hpt">${S.pl[i].out?'💀':img(IC.carrot)+S.pl[i].hp}</b>`:'';
+function rosterRows(){
+ if(MODE!=='net'&&!showHp)return'';
  const b=builds[S.round]||{};
- return`<div class="box"><div id="roster">${S.pl.map((p,i)=>`<span>${img(IC.gnome[i])}${esc(pname(i))} ${b[p.uid]?'✓':'…'}</span>`).join('')}</div></div>`;
+ return S.pl.map((p,i)=>`<span>${img(IC.gnome[i])}${esc(pname(i))}${hpTag(i)}${MODE==='net'?b[p.uid]?' ✓':' …':''}</span>`).join('');
+}
+function roster(){
+ return`<div class="box rosterbox"><h3>Everyone's carrots <button id="hpT" aria-pressed="${showHp}">${showHp?'Hide':'Show'}</button></h3><div id="roster">${rosterRows()}</div></div>`;
 }
 const NM={gnome:['Gnome','Slingshot gnome. Long range, hits one pest at a time.'],spr:['Sprinkler','Soaks every pest in range and slows them for a moment.'],hive:['Beehive','Fast stings at close range. Good against swarms.'],
  fly:['Flytrap','Swallows a weakened pest whole, then needs 4 s to digest. Bites harder pests instead.'],comp:['Compost Heap','Doesn\'t fight. Earns you coins at the end of every round.'],
@@ -957,14 +965,14 @@ function trayBuild(){
  if(t){const up=TW[t.t].cost*t.lvl,ref=Math.floor(t.spent*.6);
   h+=(t.lvl===2?['a','b'].map(x=>`<button class="shop" data-sp="${x}" ${p.coins<up?'disabled':''}><span>${SP[t.t][x].n}</span><span class="pr">level 3 ${img(IC.coin)}${up}</span></button>`).join('')+'</div><div class="row">':`<button id="bUp" ${t.lvl>=3||p.coins<up?'disabled':''}>${img(IC.tw[t.t])}${t.lvl>=3?'Max level':`Upgrade ${img(IC.coin)}${up}`}</button>`)+`<button id="bSell">Sell +${ref}</button><button id="bX">Done</button>`}
  else h+=Object.keys(TW).filter(inSet).map(k=>`<button class="shop ${sel&&sel.ty==='place'&&sel.k===k?'on':''}" data-tw="${k}" ${p.coins<TW[k].cost?'disabled':''}>${img(IC.tw[k])}<span>${NM[k][0]}</span><span class="pr">${img(IC.coin)}${TW[k].cost}</span></button>`).join('');
- h+=`</div></div><div class="box"><h3>Send pests ${dirAt(S.round)<0?'⬅':'➡'} ${img(IC.gnome[toOf(i,S.round)])}${esc(pname(toOf(i,S.round)))} <span class="sm">${finalRaid()?'🔥 Final raid: they arrive this wave, unseen':S.round===flipR()&&S.n>2?'🔄 chain flipped! They arrive next wave':'they arrive next wave'}</span></h3><div class="row">`+
+ h+=`</div></div><div class="box"><h3>Send pests ${dirAt(S.round)<0?'⬅':'➡'} ${img(IC.gnome[toOf(i,S.round)])}${esc(pname(toOf(i,S.round)))} ${hpTag(toOf(i,S.round))} <span class="sm">${finalRaid()?'🔥 Final raid: they arrive this wave, unseen':S.round===flipR()&&S.n>2?'🔄 chain flipped! They arrive next wave':'they arrive next wave'}</span></h3><div class="row">`+
   ['raid','smug'].map(k=>`<button data-pay="${k}" class="${pay===k?'on':''}">${img(k==='raid'?IC.carrot:IC.coin)}${NM[k][0]}</button>`).join('')+
   '</div><div class="grid pg">'+Object.keys(PE).filter(inSet).map(k=>`<button class="shop" data-pe="${k}" ${p.coins<PE[k].cost||!peOpen(k)?'disabled':''}>${img(IC.pe[k])}<span>${NM[k][0]} ×${PE[k].n}</span><span class="pr">${peOpen(k)?img(IC.coin)+PE[k].cost:'🔒 round '+PE[k].from}</span></button>`).join('')+'</div>';
  h+='</div><!--Q--><div class="box gobox"><div class="row"><div id="queue">'+(p.sends.length?p.sends.map((s,j)=>`<button class="chip" data-q="${j}" title="Click to take it back">${img(IC.pe[s.k])}${img(s.pay==='raid'?IC.carrot:IC.coin)}</button>`).join(''):'<span class="sm">Nothing queued. Pick a badge, then a pest.</span>')+'</div><button id="done" class="go">'+(MODE==='net'?'Ready ✓':'Go ➜')+'</button></div></div>';
  h+='<div class="box" id="info"></div>';
  // desktop: two columns (shop | incoming, ready, info) so the build fits on one screen; narrow screens stack them (display:contents + order)
  const iD=h.indexOf('<!--D-->'),iQ=h.indexOf('<!--Q-->');
- $('tray').innerHTML=`<div class="tcol c1">${h.slice(iD,iQ)}</div><div class="tcol c2">${h.slice(0,iD)}${h.slice(iQ)}${roster()}</div>`;info();
+ $('tray').innerHTML=`<div class="tcol c1">${h.slice(iD,iQ)}</div><div class="tcol c2">${h.slice(0,iD)}${roster()}${h.slice(iQ)}</div>`;info();
 }
 function trayWave(){
  const others=S.pl.map((_,i)=>i);
@@ -1060,7 +1068,7 @@ function join(code){
  NET.on(rp('state'),onState);
  render();
 }
-function refreshRoster(){const r=$('roster');if(r&&S){const b=builds[S.round]||{};r.innerHTML=S.pl.map((p,i)=>`<span>${img(IC.gnome[i])}${esc(pname(i))} ${b[p.uid]?'✓':'…'}</span>`).join('')}}
+function refreshRoster(){const r=$('roster');if(r&&S){r.innerHTML=rosterRows()}}
 function lobby(){
  const list=Object.entries(players).sort((a,b)=>a[1].t-b[1].t).slice(0,MAXP);
  const host=isHost();
@@ -1143,6 +1151,7 @@ $('hud').addEventListener('click',e=>{if(e.target.closest('#mus')){musicOn=!musi
 $('tray').addEventListener('click',e=>{
  const b=e.target.closest('button');if(b&&b.id==='spd'){speed=speed%3+1;b.textContent='▶ ×'+speed;return}
  if(!b||!S||S.phase!=='build')return;
+ if(b.id==='hpT'){showHp=!showHp;try{localStorage.setItem('gr_hp',showHp?'1':'0')}catch(x){}trayBuild();return}
  if(b.id==='edit'){ready=false;NET.set(rp(`builds/${S.round}/${ME}`),null);trayBuild();return}
  const p=P();if(!p)return;
  if(b.dataset.tw)sel=sel&&sel.ty==='place'&&sel.k===b.dataset.tw?null:{ty:'place',k:b.dataset.tw};
