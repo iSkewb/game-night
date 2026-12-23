@@ -95,7 +95,7 @@ export class UI {
   }
 
   /* ---------- buttons ---------- */
-  ageUp() { const k = this.p.age === 1 ? 'age2' : 'age3', h = this.S.blds.filter(b => b.o === this.me && b.k === 'hall' && b.done).sort((a, b) => a.q.length - b.q.length)[0]; if (!h || lockT(this.S, this.p, k)) { play('bad'); return; } if (!canPay(this.p, TECHS[k].cost)) { this.short(techCost(p, k)); return; } this.send(['r', h.id, k]); play('click'); }
+  ageUp() { const k = this.p.age === 1 ? 'age2' : 'age3', h = this.S.blds.filter(b => b.o === this.me && b.k === 'hall' && b.done).sort((a, b) => a.q.length - b.q.length)[0]; if (!h || lockT(this.S, this.p, k)) { play('bad'); return; } if (!canPay(this.p, techCost(this.p, k))) { this.short(techCost(this.p, k)); return; } this.send(['r', h.id, k]); play('click'); }
   act(d, e) {
     const [a, k] = d.split(':'), S = this.S, p = this.p; if (!p) return; const b = this.bld();
     if (a === 'b') { if (lockB(S, p, k)) { play('bad'); return; } if (!canPay(p, bldCost(p, k))) { this.short(bldCost(p, k)); return; } play('click'); this.setMode(k === 'wall' || k === 'pal' ? { wall: k } : { place: k }); }

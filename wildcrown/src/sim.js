@@ -324,7 +324,7 @@ function priest(S, u, st, moving) {
 function convert(S, u, st, t) {
   if (t.b || UNITS[t.k].cls.includes('wild') || UNITS[t.k].cls.includes('priest')) { next(u); return; } if (u.faith > S.t) { if (gap(S, u, t) > st.rng) nav(S, u, st, t.x, t.y, st.rng); return; }
   if (gap(S, u, t) > st.rng) { u.ch = 0; nav(S, u, st, t.x, t.y, 1); if (u.stuck > 6) next(u); return; } face(u, t.x, t.y); u.act = 4; u.ch = (u.ch || 0) + (1 + S.P[u.o].eco.conv); if ((S.t + u.id) % 8 === 0) ev(S, { e: 'chant', x: u.x, y: u.y, x2: t.x, y2: t.y });
-  if (u.ch > 65) { u.ch = 0; u.faith = S.t + 220; const p = S.P[t.o], q = S.P[u.o]; const f = t.hp / p.st[t.k].hp; ev(S, { e: 'conv', x: t.x, y: t.y, o: u.o, from: t.o }); t.gone = 1; S.ents.delete(t.id); if (!t.npop) p.pop -= popOf(p, t.k); p.stat.lost++; q.stat.kill++; const pay1 = UNITS[k] && UNITS[k].bounty; if (pay1) { q.res.g += pay1; ev(S, { e: 'coin', p: q.i, x: t.x, y: t.y, a: pay1 }); } const v = addU(S, u.o, t.k, t.x, t.y); v.hp = Math.max(1, q.st[t.k].hp * f); next(u); }
+  if (u.ch > 65) { u.ch = 0; u.faith = S.t + 220; const p = S.P[t.o], q = S.P[u.o]; const f = t.hp / p.st[t.k].hp; ev(S, { e: 'conv', x: t.x, y: t.y, o: u.o, from: t.o }); t.gone = 1; S.ents.delete(t.id); if (!t.npop) p.pop -= popOf(p, t.k); p.stat.lost++; q.stat.kill++; const v = addU(S, u.o, t.k, t.x, t.y); v.hp = Math.max(1, q.st[t.k].hp * f); next(u); }
 }
 
 /* ---------- buildings ---------- */
