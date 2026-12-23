@@ -49,12 +49,12 @@ export function makeMap(seed, np, cfg) {
   const clear = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r && inb(x + i, y + j)) { const q = id(x + i, y + j); res[q] = 0; amt[q] = 0; if (ter[q] === 1) ter[q] = 0; } };
   const rich = cfg.biome === 'desert' ? 1.5 : 1;
   for (const s of starts) {
-    clear(s.x, s.y, 9);
+    clear(s.x, s.y, 9); { const a = s.a - 152 * PI / 180; s.cx = Math.round(s.x + dcos(a) * 7.2); s.cy = Math.round(s.y + dsin(a) * 7.2); }
     const at = (deg, d) => { const a = s.a + deg * PI / 180; return [s.x + dcos(a) * d, s.y + dsin(a) * d]; };
     patch(...at(180 - 55, 7.2), BERRY, 7, 160);
     patch(...at(75, 7.6), GOLD, 7, 480 * rich); patch(...at(-75, 7.6), STONE, 5, 420);
     for (const [d, r] of [[20, 10], [-25, 10.5], [130, 12], [-130, 11]]) { const [X, Y] = at(d, r); patch(X, Y, TREE, 26, 110); }
-    patch(...at(110, 17), GOLD, 6, 480 * rich); patch(...at(-110, 17), GOLD, 4, 420 * rich); patch(...at(-60, 17), STONE, 5, 420);
+    clear(s.cx, s.cy, 3); patch(...at(110, 17), GOLD, 6, 480 * rich); patch(...at(-110, 17), GOLD, 4, 420 * rich); patch(...at(-60, 17), STONE, 5, 420);
   }
   for (let i = 0; i < np; i++) { const a = a0 + (i + .5) * 2 * PI / np, x = c + dcos(a) * n * .4, y = c + dsin(a) * n * .4; patch(x, y, GOLD, 7, 520 * rich); patch(x + 4, y + 3, STONE, 4, 420); patch(x - 4, y - 2, BERRY, 5, 160); }
   // Crown Stones: the middle, plus one between each pair of neighbours

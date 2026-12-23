@@ -1,6 +1,6 @@
 // Computer players. They run inside the sim on every computer, and only ever give the same orders a person could.
 import { UNITS, BLDS, TECHS, DECREES, TPS } from './data.js';
-import { lockB, lockU, lockT, techCost, bldCost, unitCost, canPay, canPlace, findRes, freeFarm, isMil, bdist, ageNeed } from './sim.js';
+import { lockB, lockU, lockT, techCost, bldCost, unitCost, canPay, canPlace, findRes, freeFarm, isMil, bdist, ageNeed, decCost } from './sim.js';
 import { TREE, GOLD, STONE, BERRY } from './map.js';
 
 const LV = {
@@ -54,6 +54,7 @@ export function think(S, p, go) {
   if (busyB < 2 + p.age) {
     if (V >= 7) dropAt(TREE, 'wood', 32); if (V >= 9) dropAt(BERRY, 'granary', 14); if (V >= 11) dropAt(GOLD, 'mine', 34); if (p.age > 1 && !(B.mine || []).some(b => findRes(S, STONE, Math.floor(b.cx), Math.floor(b.cy), 6) >= 0) && p.res.s < 500) { const c = findRes(S, STONE, Math.floor(hx), Math.floor(hy), 34); if (c >= 0) place('mine', c % n + .5, (c / n | 0) + .5, 2, 6); }
     if (V > 12 && num('granary') < 1 + num('farm') / 10) place('granary', hx, hy, 7, 15);
+    if (V > 14 && !num('bazaar') && !lockB(S, p, 'bazaar') && have('barracks')) place('bazaar', hx, hy, 6, 15, 2);
     for (let a = 1; a <= p.age; a++) { const c = {}; let done = false; for (const k of PLAN[a]) { c[k] = (c[k] || 0) + 1; if (num(k) < c[k]) { if (k === 'barracks' && V < 13) continue; if (a === 1 && k !== 'barracks') continue; const hold = saveAge && ageNeed(S, p) >= 2 && a > 1; if (hold) break; const out = BLDS[k].mil; const dx = n / 2 - hx, dy = n / 2 - hy, d = Math.sqrt(dx * dx + dy * dy) || 1; if (place(k, hx + (out ? dx / d * 9 : 0), hy + (out ? dy / d * 9 : 0), out ? 2 : 6, out ? 10 : 15, k === 'castle' ? 5 : 2)) done = true; break; } } if (done) break; }
     if (p.age > 1 && p.res.w > 900 && num('barracks') + num('range') + num('stable') < 3 + p.age * 2) place(['barracks', 'range', 'stable'][R.int(3)], hx, hy, 7, 17, 2);
     if (p.age > 1 && L.tech > 1 && num('tower') < p.age && p.res.s > 260 && num('castle')) place('tower', hx, hy, 6, 11);
@@ -67,6 +68,8 @@ export function think(S, p, go) {
   if (halls.length && V < Math.min(L.vil, p.age === 1 ? 24 : 99)) for (const h of halls) if (h.q.length < 2 && !h.q.some(q => q.k === 'vil') && (!saving || V < L.vil * .85)) go('t', h.id, 'vil', 1);
   const spare = c => { for (const r in c) if (p.res[r] - (saving && saving[r] ? saving[r] * (mil0 < 8 ? .5 : .85) : 0) < c[r]) return false; return true; };
   if (A.n % 3 === 0 && V > 14) { let c = 0; for (const t of [p.F.ut, ...TECH_ORDER]) { if (lockT(S, p, t)) continue; const T = TECHS[t]; if (L.tech === 1 && T.age === 3 && c) break; const b = (B[T.at] || []).find(b => b.done && !b.q.length) || (B[T.at] || []).find(b => b.done && b.q.length < 2); if (!b) continue; if (++c > 4) break; if (spare(T.cost) && T.cost.f + (T.cost.g || 0) < (p.res.f + p.res.g) * (A.n % 2 ? .75 : .5)) { go('r', b.id, t); break; } } }
+
+  if (have('bazaar') && p.shop && A.n % 7 === 0) { const L = p.shop.filter(d => d && DECREES[d].age === p.age && spare(decCost(p, d))); if (L.length && p.dec.length < p.age * 2) go('bd', L[R.int(L.length)]); }
 
   /* soldiers */
   const mil = army.length, milMax = Math.min(L.max, p.popMax - Math.min(V, L.vil) - 3);
@@ -100,6 +103,7 @@ export function think(S, p, go) {
 
   /* Wild Decree powers */
   for (const d of p.dec) { const P = DECREES[d].pow; if (!P || S.t < (p.cd[d] || 0)) continue; let best = null, bv = 0; const eyes = atk.concat(threat ? army : []); if (!eyes.length) continue;
+    if (d === 'portal') { const f = atk.find(u => u.tgt), w = army.filter(u => u.mode !== 'att' && u.k !== 'scout'); if (f && w.length > 7) { go('pw', d, f.x, f.y); for (const u of w) u.mode = 'att'; } continue; }
     if (d === 'clone') { if (eyes.length > 7 && eyes.some(u => u.tgt)) { const u = eyes.find(u => u.tgt); go('pw', d, u.x, u.y); } continue; }
     for (let i = 0; i < 5; i++) { const e = eyes[R.int(eyes.length)]; for (const u of S.units) if (!u.gone && foe(u.o, p.i) && (u.x - e.x) * (u.x - e.x) + (u.y - e.y) * (u.y - e.y) < 81) { let c = 0; for (const v of S.units) if (foe(v.o, p.i) && (u.x - v.x) * (u.x - v.x) + (u.y - v.y) * (u.y - v.y) < P.r * P.r) c++; if (c > bv) { bv = c; best = [u.x, u.y]; } break; } if (d !== 'freeze') for (const b of S.blds) if (foe(b.o, p.i) && !BLDS[b.k].wall && !BLDS[b.k].flat && (b.cx - e.x) * (b.cx - e.x) + (b.cy - e.y) * (b.cy - e.y) < 100) { const c = 3 + (BLDS[b.k].atk ? 4 : 0) + (d === 'quake' ? 3 : 0); if (c > bv) { bv = c; best = [b.cx, b.cy]; } } }
     if (best && bv >= 4) go('pw', d, best[0], best[1]); }

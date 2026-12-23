@@ -58,6 +58,7 @@ export const UNITS = {
   hornet: { n: 'Hornet Thrower', cost: { f: 45, w: 50 }, time: 13, hp: 54, atk: 8, ma: 0, pa: 2, rng: 5, rate: 2.2, spd: 2.2, sight: 8, r: 0.28, cls: ['arc', 'uu'], at: 'castle', age: 3, p: 1, area: 1, shot: 'hive', stun: 1, tip: 'Throws hornet nests that sting a crowd and slow it' },
   /* creatures that only exist because of a Wild Decree */
   boom:   { n: 'Boomsheep', cost: {}, time: 0, hp: 40, atk: 46, ma: 0, pa: 2, rng: 0, rate: 1, spd: 2.7, sight: 6, r: .3, cls: ['wild'], pop: 0, area: 1.9, boom: 1, bon: { bld: 95 }, tip: 'Explodes on contact' },
+  cluck:  { n: 'The Chicken', cost: {}, time: 0, hp: 480, atk: 15, ma: 1, pa: 2, rng: 0, rate: 1.4, spd: 2.5, sight: 9, r: .8, cls: ['wild', 'big'], pop: 0, area: 1, regen: 1.2, bon: { bld: 10 }, tip: 'Lays 25 gold every 20 seconds. Hatches again 2 minutes after it falls' },
   bear:   { n: 'War Bear', cost: { f: 90, g: 20 }, time: 15, hp: 110, atk: 9, ma: 1, pa: 1, rng: 0, rate: 1.7, spd: 2.35, sight: 7, r: .5, cls: ['wild'], at: 'hall', age: 1, dec: 'bears', tip: 'A bear. It is on your side' },
   skel:   { n: 'Risen Skeleton', cost: {}, time: 0, hp: 38, atk: 6, ma: 0, pa: 3, rng: 0, rate: 1.7, spd: 1.9, sight: 7, r: .28, cls: ['inf', 'wild'], pop: 0, tip: 'Crumbles after 45 seconds' },
   walker: { n: 'Walking Town Hall', over: 1, cost: {}, time: 0, hp: 2200, atk: 26, ma: 3, pa: 9, rng: 0, rate: 2.4, spd: 1.05, sight: 9, r: 1.7, cls: ['bld', 'wild'], pop: 0, area: 1.6, tip: 'Stomps. Press Settle to sit back down' },
@@ -82,6 +83,7 @@ export const BLDS = {
   market:  { n: 'Market', cost: { w: 150 }, time: 26, hp: 900, size: 3, age: 2, ma: 1, pa: 8, tip: 'Swap resources. Money upgrades' },
   church:  { n: 'Church', cost: { w: 120, s: 60 }, time: 30, hp: 1200, size: 3, age: 2, ma: 1, pa: 8, tip: 'Priests heal friends and convert enemies' },
   siege:   { n: 'Siege Workshop', cost: { w: 200 }, time: 34, hp: 1100, size: 3, age: 2, ma: 1, pa: 8, mil: 1, need: 'smith', tip: 'Rams, catapults and ballistas' },
+  bazaar:  { n: 'Wild Bazaar', cost: { w: 120 }, time: 22, hp: 900, size: 3, age: 1, ma: 1, pa: 8, tip: 'Sells Wild Decrees. Each one you own makes the next dearer' },
   tower:   { n: 'Watchtower', cost: { w: 40, s: 110 }, time: 30, hp: 900, size: 1, age: 2, ma: 2, pa: 10, atk: 6, rng: 7.5, rate: 1.8, arrows: 1, sight: 10, tip: 'Shoots anyone nearby' },
   wall:    { n: 'Stone Wall', cost: { s: 6 }, time: 7, hp: 900, size: 1, age: 2, ma: 6, pa: 12, wall: 1, tip: 'Drag to draw it' },
   gate:    { n: 'Gate', cost: { s: 25, w: 10 }, time: 12, hp: 900, size: 1, age: 1, ma: 5, pa: 12, wall: 1, gate: 1, tip: 'Opens for you and your allies only. Can replace a wall piece' },
@@ -91,7 +93,7 @@ export const BLDS = {
   monument:{ n: 'Monument', cost: { f: 1000, w: 1000, g: 1000, s: 1000 }, time: 220, hp: 4500, size: 4, age: 3, ma: 3, pa: 10, sight: 9, tip: 'Protect it for 3 minutes and you win' },
 };
 for (const k in BLDS) { BLDS[k].k = k; BLDS[k].sight ||= 6; }
-export const BUILD_MENU = ['house', 'granary', 'wood', 'mine', 'farm', 'barracks', 'pal', 'gate', 'range', 'stable', 'smith', 'market', 'church', 'siege', 'tower', 'wall', 'hall', 'castle', 'univ', 'guild', 'monument'];
+export const BUILD_MENU = ['house', 'granary', 'wood', 'mine', 'farm', 'barracks', 'pal', 'gate', 'range', 'stable', 'smith', 'market', 'church', 'siege', 'tower', 'wall', 'hall', 'castle', 'univ', 'guild', 'monument', 'bazaar'];
 
 /* ---------- upgrades ---------- */
 // fx entries: [selector, stat, 'add'|'mul', value]. Selector = unit key, class, 'mil' (all soldiers), 'all', 'bld' or 'tow' (things that shoot).
@@ -216,6 +218,10 @@ export const DECREES = {
   mob:     { n: 'Pitchfork Mob', age: 1, ico: 'pitchfork', tip: 'Villagers fight like soldiers and train 30% faster.', fx: [['vil', 'atk', 'add', 7], ['vil', 'hp', 'add', 40], ['vil', 'ma', 'add', 1], ['vil', 'pa', 'add', 1]] },
   money:   { n: 'Money Trees', age: 1, ico: 'fruit-tree', tip: 'Chopping wood also earns gold.' },
   grave:   { n: 'Grave Robbers', age: 1, ico: 'graveyard', tip: 'Every enemy you kill pays you back 32% of its price.' },
+  crown:   { n: 'Crown Fever', age: 1, ico: 'crown-of-thorns', tip: 'Every Crown Stone you hold pays triple gold.' },
+  lotto:   { n: 'Royal Lottery', age: 1, ico: 'ticket', tip: 'You win a random prize every 40 seconds. You always win.' },
+  quick:   { n: 'Overnight Builders', age: 1, ico: 'trowel', tip: 'Buildings go up three times as fast and cost 20% less.' },
+  cluck:   { n: 'The Chicken', age: 1, ico: 'chicken', tip: 'A chicken the size of a house. It fights, and it lays golden eggs.' },
   haunt:   { n: 'Haunted Houses', age: 1, ico: 'spooky-house', tip: 'Your houses attack anyone who comes near.' },
   /* Medieval Age */
   undead:  { n: 'Night Shift', age: 2, ico: 'raise-skeleton', tip: '55% of your fallen soldiers get back up as skeletons.' },
@@ -226,7 +232,15 @@ export const DECREES = {
   chain:   { n: 'Storm Arrows', age: 2, ico: 'lightning-bow', tip: 'Your arrows jump to two more enemies.' },
   angry:   { n: 'Angry Architecture', age: 2, ico: 'evil-tower', tip: 'Every building you own shoots arrows. Even the farms.' },
   plague:  { n: 'Last Breath', age: 2, ico: 'poison-gas', tip: 'Your dead burst into a cloud of poison.' },
+  thorns:  { n: 'Thorny Walls', age: 2, ico: 'spiked-wall', tip: 'Anyone who hits your buildings by hand gets hurt right back.' },
+  traps:   { n: 'Booby Traps', age: 2, ico: 'mine-explosion', tip: 'When one of your buildings falls, it blows up everyone who did it.' },
+  rage:    { n: 'Bad Tempers', age: 2, ico: 'enrage', tip: 'The more hurt your soldiers are, the faster they attack. Up to twice as fast.' },
+  love:    { n: 'Love Potion', age: 2, ico: 'heart-bottle', tip: 'Splash up to 4 enemy soldiers. They are yours now. Every 80 seconds.', pow: { cd: 80, r: 3, vis: 1 } },
   /* Imperial Age */
+  tornado: { n: 'Tornado', age: 3, ico: 'tornado', tip: 'Sucks a whole army into one spot and batters it. Every 60 seconds.', pow: { cd: 60, r: 6, vis: 1 } },
+  portal:  { n: 'Back Door', age: 3, ico: 'magic-portal', tip: 'Pull your 20 soldiers nearest home through a portal to any spot you can see. Every 60 seconds.', pow: { cd: 60, r: 3, vis: 1, own: 1 } },
+  cows:    { n: 'Cow Artillery', age: 3, ico: 'cow', tip: 'Catapults and trebuchets throw cows. The splash is far bigger, and the smell is worse.', fx: [['cata', 'atk', 'add', 8]] },
+  storm:   { n: 'Bad Weather', age: 3, ico: 'lightning-storm', tip: 'A storm follows your army. Lightning hits an enemy near your soldiers every 3 seconds.' },
   dragon:  { n: 'Dragon Egg', age: 3, ico: 'dragon-head', tip: 'A dragon hatches at your Town Hall. It is yours to command.' },
   colossus:{ n: 'Stone Colossus', age: 3, ico: 'rock-golem', tip: 'A giant made of rock joins your army.' },
   freeze:  { n: 'Stop the Clock', age: 3, ico: 'frozen-block', tip: 'Freeze every enemy in an area for 7 seconds. Every 50 seconds.', pow: { cd: 50, r: 5.5, vis: 1 } },
@@ -237,6 +251,9 @@ export const DECREES = {
   turncoat:{ n: 'Turncoats', age: 3, ico: 'cultist', tip: '28% of enemies you kill change their mind and join you.' },
 };
 for (const k in DECREES) DECREES[k].k = k;
+// How decrees are handed out: a free pick in every age, bought at the Wild Bazaar, or both.
+export const WILD = { pick: 'One free pick each age', buy: 'Buy them at the Wild Bazaar', both: 'Free picks and the Bazaar' };
+export const DEC_COST = [0, { f: 100, g: 150 }, { f: 200, g: 280 }, { f: 350, g: 420 }], DEC_MORE = .35, RESTOCK = 40;
 
 export const COLORS = ['#3f7fe0', '#d8402f', '#3fa34d', '#e0a92e', '#9a55d0', '#2fb5b0'];
 export const COLORN = ['Blue', 'Red', 'Green', 'Gold', 'Violet', 'Teal'];

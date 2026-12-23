@@ -1,6 +1,6 @@
 // The whole game world. Every computer runs this same code on the same orders and gets the same result (lockstep),
 // so only orders travel over the network. Rules for this file: no Math.random, no Date, no sin/cos/pow/hypot.
-import { TPS, UNITS, BLDS, TECHS, FACTIONS, DECREES, GATHER, CARRY, START, SITE_GOLD, MONUMENT_SECS, MAPS, RES } from './data.js';
+import { TPS, UNITS, BLDS, TECHS, FACTIONS, DECREES, GATHER, CARRY, START, SITE_GOLD, DEC_COST, DEC_MORE, RESTOCK, MONUMENT_SECS, MAPS, RES } from './data.js';
 import { makeMap, rng, TREE, GOLD, STONE, BERRY } from './map.js';
 import { think } from './ai.js';
 
@@ -26,12 +26,14 @@ export function newGame(cfg) {
       pop: 0, cap: 0, popMax: (cfg.pop || 120) + (F.popMax || 0), cd: {}, dead: false, timers: {}, stat: { kill: 0, lost: 0, razed: 0, got: 0, made: 0 }, ai: null, st: {}, bst: {}, eco: {}, home: { x: s.x, y: s.y } };
     if (F.start) for (const r in F.start) p.res[r] += F.start[r];
     S.P.push(p); restat(S, p);
-    const b = addB(S, i, 'hall', s.x - 2, s.y - 2, true); p.hall = b.id;
+    const b = addB(S, i, 'hall', s.x - 2, s.y - 2, true); p.hall = b.id; addB(S, i, 'castle', s.cx - 2, s.cy - 2, true);
     for (let k = 0; k < 6 + (F.vils || 0); k++) addU(S, i, 'vil', s.x + (k % 3 - 1) * .9 - s.dx * 3.2, s.y + (k > 2 ? .8 : -.4) - s.dy * 3.2);
-    offer(S, p, 1);
+    addU(S, i, 'scout', s.x - s.dx * 5, s.y - s.dy * 5);
+    if (wild(S) !== 'buy') offer(S, p, 1);
   });
   return S;
 }
+const wild = S => S.cfg.wild || 'pick';
 export function restat(S, p) {
   const F = p.F, fx = [], eco = { farm: 0, f: 0, w: 0, g: 0, s: 0, carry: 0, build: 0, train: 0, itrain: 0, vtrain: 0, bank: 0, fee: 0, heal: 0, conv: 0, bregen: 0, plunder: 0 };
   const addE = e => { for (const k in e) eco[k] += e[k]; };
@@ -40,6 +42,7 @@ export function restat(S, p) {
   for (const d of p.dec) if (DECREES[d].fx) fx.push(...DECREES[d].fx);
   const has = d => p.dec.includes(d);
   if (has('mob') || has('walk')) eco.vtrain += .3;
+  if (has('quick')) eco.build += 2;
   if (has('haste')) { for (const k of ['farm', 'f', 'w', 'g', 's', 'build', 'train']) eco[k] += .3; }
   if (p.level === 'brutal' && p.bot) for (const k of ['farm', 'f', 'w', 'g', 's']) eco[k] += .3;
   if (p.level === 'easy' && p.bot) for (const k of ['farm', 'f', 'w', 'g', 's']) eco[k] -= .25;
@@ -49,6 +52,7 @@ export function restat(S, p) {
     run(s, q => k === 'walker' ? q === 'bld' : q !== 'bld' && q !== 'tow' && sel(u, q));
     if (has('haste')) { s.spd *= 1.3; s.rate /= 1.3; }
     if (has('cannons') && SEL.shoot(u)) { s.area = Math.max(s.area, 1); s.boom = 1; }
+    if (has('cows') && (k === 'cata' || k === 'treb')) s.area *= 1.7;
     if (has('pegasus') && u.cls.includes('cav')) s.fly = 1;
     if (has('tiny') && isMil(k) && !u.cls.includes('wild')) s.pop = u.pop * .5;
     s.scale = has('giants') ? 1.4 : has('tiny') && isMil(k) ? .62 : 1; s.r = u.r * (s.scale > 1 ? 1.2 : s.scale < 1 ? .72 : 1);
@@ -63,14 +67,14 @@ export function restat(S, p) {
 }
 export function unitCost(p, k) { const u = UNITS[k], c = { ...u.cost }, D = p.F.discU; let m = 1; if (D) for (const q in D) if (cls(u, q)) m = D[q]; if (k === 'vil' && p.F.discV) m = p.F.discV; if (p.dec.includes('tiny') && isMil(k) && !u.cls.includes('wild')) m *= .8; for (const r in c) c[r] = Math.round(c[r] * m); return c; }
 export function techCost(p, k) { const c = TECHS[k].cost, m = p.F.techs; if (!m || k === 'age2' || k === 'age3') return c; const o = {}; for (const r in c) o[r] = Math.round(c[r] * m); return o; }
-export function bldCost(p, k) { const c = { ...BLDS[k].cost }, m = p.F.disc && p.F.disc[k]; if (m) for (const r in c) c[r] = Math.max(1, Math.round(c[r] * m)); return c; }
+export function bldCost(p, k) { const c = { ...BLDS[k].cost }, m = ((p.F.disc && p.F.disc[k]) || 1) * (p.dec.includes('quick') ? .8 : 1); if (m !== 1) for (const r in c) c[r] = Math.max(1, Math.round(c[r] * m)); return c; }
 export const canPay = (p, c) => { for (const r in c) if (p.res[r] < c[r]) return false; return true; };
 const pay = (p, c, m = 1) => { for (const r in c) p.res[r] -= c[r] * m; };
 export const uname = (p, k) => (p.F.names && p.F.names[k]) || ((UNITS[k] && UNITS[k].up && techLevel(p, k)) ? UNITS[k].up[techLevel(p, k) - 1] : (UNITS[k] || BLDS[k]).n);
 export function techLevel(p, k) { let l = 0; for (const t in p.tech) { const T = TECHS[t]; if (T.up === k || (T.up === 'siege' && ['ram', 'cata', 'balli'].includes(k))) l++; } return Math.min(l, UNITS[k].up ? UNITS[k].up.length : 0); }
 const count = (S, p, k) => { let c = 0; for (const b of S.blds) if (b.o === p.i && b.k === k && b.done) c++; return c; };
 // Why something is not available yet: '' means it is.
-export function lockB(S, p, k) { const b = BLDS[k]; if (p.age < b.age) return 'age' + b.age; if (b.need && !b.need.split('|').some(x => count(S, p, x))) return 'need:' + b.need.split('|')[0]; return ''; }
+export function lockB(S, p, k) { const b = BLDS[k]; if (k === 'bazaar' && wild(S) === 'pick') return 'no'; if (p.age < b.age) return 'age' + b.age; if (b.need && !b.need.split('|').some(x => count(S, p, x))) return 'need:' + b.need.split('|')[0]; return ''; }
 export function lockU(S, p, k) { const u = UNITS[k]; if (p.age < u.age) return 'age' + u.age; if (u.need && !p.tech[u.need]) return 'tech:' + u.need; if (u.dec && !p.dec.includes(u.dec)) return 'no'; if (u.cls.includes('uu') && p.F.uu !== k) return 'no'; return ''; }
 export function lockT(S, p, k) { const t = TECHS[k]; if (t.fac && t.fac !== p.fac) return 'no'; if (p.tech[k]) return 'done'; if (p.busy[k]) return 'busy'; if (k === 'age2' && p.age !== 1) return p.age > 1 ? 'done' : 'no'; if (k === 'age3') { if (p.age > 2) return 'done'; if (p.age < 2) return 'age2'; } else if (p.age < t.age) return 'age' + t.age; if (t.req && !p.tech[t.req]) return 'tech:' + t.req; if (k === 'age2' && ageNeed(S, p) < 2) return 'two'; if (k === 'age3' && ageNeed(S, p) < 2) return 'two'; return ''; }
 export function ageNeed(S, p) { const s = new Set(); for (const b of S.blds) if (b.o === p.i && b.done && BLDS[b.k].age === p.age && !BLDS[b.k].wall && b.k !== 'house' && b.k !== 'farm' && b.k !== 'hall') s.add(b.k); return s.size; }
@@ -103,7 +107,7 @@ export function addB(S, o, k, x, y, done) {
   if (!B.flat) for (const u of S.units) if (u.x > x - .1 && u.y > y - .1 && u.x < x + b.s + .1 && u.y < y + b.s + .1 && !S.P[u.o].st[u.k].fly) { const c = free(S, u.x, u.y, S.P[u.o].team); if (c) { u.x = c[0]; u.y = c[1]; u.path = null; } }
   if (done) finish(S, b); ev(S, { e: 'place', b }); return b;
 }
-function finish(S, b) { const p = S.P[b.o]; b.done = true; b.prog = 1; b.doneAt = S.t; p.cap += BLDS[b.k].pop || 0; if (b.k === 'hall' && p.F.popStart && !p.gotStart) { p.gotStart = 1; p.cap += p.F.popStart; } if (S.t) ev(S, { e: 'built', b }); if (b.k === 'monument') { b.tm = S.t + MONUMENT_SECS * TPS; ev(S, { e: 'monument', b }); } }
+function finish(S, b) { const p = S.P[b.o]; b.done = true; if (b.k === 'bazaar') stock(S, p); b.prog = 1; b.doneAt = S.t; p.cap += BLDS[b.k].pop || 0; if (b.k === 'hall' && p.F.popStart && !p.gotStart) { p.gotStart = 1; p.cap += p.F.popStart; } if (S.t) ev(S, { e: 'built', b }); if (b.k === 'monument') { b.tm = S.t + MONUMENT_SECS * TPS; ev(S, { e: 'monument', b }); } }
 function removeB(S, b) {
   const p = S.P[b.o]; for (let j = 0; j < b.s; j++) for (let i = 0; i < b.s; i++) { const c = (b.y + j) * S.n + b.x + i; if (S.blk[c] === b.id) S.blk[c] = 0; S.gate[c] = 0; if (BLDS[b.k].flat) S.farm.delete(c); }
   if (b.done) p.cap -= BLDS[b.k].pop || 0; for (const q of b.q) if (q.t) { delete p.busy[q.k]; pay(p, techCost(p, q.k), -1); } else pay(p, q.c, -1);
@@ -190,10 +194,10 @@ function hurt(S, t, d, o, k) {
 }
 function kill(S, t, o, k) {
   if (t.gone) return; const p = S.P[t.o], q = o >= 0 && o !== t.o ? S.P[o] : null; ev(S, { e: t.b ? 'raze' : 'die', x: t.b ? t.cx : t.x, y: t.b ? t.cy : t.y, t, by: o });
-  if (t.b) { const was = t.done; removeB(S, t); p.stat.lost++; if (q) { q.stat.razed++; if (was && q.eco.plunder && !BLDS[t.k].wall && t.k !== 'farm') { q.res.g += 60; ev(S, { e: 'coin', p: q.i, x: t.cx, y: t.cy, a: 60 }); } } return; }
+  if (t.b) { const was = t.done; removeB(S, t); p.stat.lost++; if (was && o >= 0 && p.dec.includes('traps') && !BLDS[t.k].wall && t.k !== 'farm') S.fxq.push({ t: S.t + 3, k: 'trap', o: p.i, x: t.cx, y: t.cy }); if (q) { q.stat.razed++; if (was && q.eco.plunder && !BLDS[t.k].wall && t.k !== 'farm') { q.res.g += 60; ev(S, { e: 'coin', p: q.i, x: t.cx, y: t.cy, a: 60 }); } } return; }
   t.gone = 1; S.ents.delete(t.id); if (!t.npop) p.pop -= popOf(p, t.k); if (!t.temp) p.stat.lost++;
   const wild = UNITS[t.k].cls.includes('wild');
-  if (t.k === 'dragon') p.timers.dragon = S.t + 120 * TPS; if (t.k === 'colossus') p.timers.colossus = S.t + 150 * TPS;
+  if (t.k === 'cluck') p.timers.cluck = S.t + 120 * TPS; if (t.k === 'dragon') p.timers.dragon = S.t + 120 * TPS; if (t.k === 'colossus') p.timers.colossus = S.t + 150 * TPS;
   if (t.temp) return;
   if (q) { if (ally(S, q.i, p.i)) return; q.stat.kill++; const pay1 = UNITS[k] && UNITS[k].bounty; if (pay1) { q.res.g += pay1; ev(S, { e: 'coin', p: q.i, x: t.x, y: t.y, a: pay1 }); }
     if (q.dec.includes('grave')) { const c = UNITS[t.k].cost; let g = 0; for (const r in c) { q.res[r] += c[r] * .32; g += c[r] * .32; } if (g) ev(S, { e: 'coin', p: q.i, x: t.x, y: t.y, a: Math.round(g) }); }
@@ -206,24 +210,25 @@ function splash(S, o, k, x, y, r, b, main, mul) {
   for (const v of S.blds) if (!v.gone && v !== main && !ally(S, v.o, o) && bdist(v, x, y) < r * .6) hurt(S, v, dmgOf(S, o, k, b, v, mul), o, k);
 }
 function strike(S, u, st, t) { // a unit lands or launches one blow
-  const D = UNITS[u.k], p = S.P[u.o]; u.at = S.t; u.act = 2; let rate = st.rate; if (D.rage) rate *= .45 + .55 * Math.max(0, u.hp / st.hp); u.cd = S.t + Math.max(3, Math.round(rate * TPS)); const tx = t.b ? t.cx : t.x, ty = t.b ? t.cy : t.y, dx = tx - u.x, dy = ty - u.y, d = Math.sqrt(dx * dx + dy * dy) || 1; u.fx = dx / d; u.fy = dy / d;
+  const D = UNITS[u.k], p = S.P[u.o]; u.at = S.t; u.act = 2; let rate = st.rate; if (D.rage || (p.dec.includes('rage') && !D.cls.includes('sie') && u.k !== 'vil')) rate *= .45 + .55 * Math.max(0, u.hp / st.hp); u.cd = S.t + Math.max(3, Math.round(rate * TPS)); const tx = t.b ? t.cx : t.x, ty = t.b ? t.cy : t.y, dx = tx - u.x, dy = ty - u.y, d = Math.sqrt(dx * dx + dy * dy) || 1; u.fx = dx / d; u.fy = dy / d;
   if (D.boom) { ev(S, { e: 'boom', x: u.x, y: u.y, r: st.area }); splash(S, u.o, u.k, u.x, u.y, st.area, false, null); if (t.b) { /* the sheep is touching it */ hurt(S, t, dmgOf(S, u.o, u.k, false, t) * .6, u.o, u.k); } u.temp = 1; kill(S, u, -1); return; }
   if (st.rng > 0) { launch(S, u.o, u.k, false, u.x, u.y, t, D.shot || 'arrow', st.area, st.boom); return; }
   let m = dmgOf(S, u.o, u.k, false, t); if (D.charge && u.run > 16) { m += D.charge; ev(S, { e: 'charge', x: tx, y: ty }); } u.run = 0;
   if (D.stun && !t.b) t.slow = S.t + 25;
   if (p.dec.includes('vamp') && !D.cls.includes('sie')) { u.hp = Math.min(st.hp, u.hp + m * .4 * (t.b ? .3 : 1)); }
-  ev(S, { e: 'hit', x: tx, y: ty, k: u.k, t }); if (st.area) splash(S, u.o, u.k, tx, ty, st.area, false, t, .6); hurt(S, t, m, u.o, u.k);
+  ev(S, { e: 'hit', x: tx, y: ty, k: u.k, t }); if (st.area) splash(S, u.o, u.k, tx, ty, st.area, false, t, .6); hurt(S, t, m, u.o, u.k); if (t.b && S.P[t.o].dec.includes('thorns') && !D.over) hurt(S, u, 7, t.o, 'thorns');
 }
-const SPEED = { arrow: 13, jav: 11, bolt: 15, rock: 7.5, ball: 15, bullet: 28, flame: 9, ghost: 9, disc: 11, rocket: 13, hive: 8 };
+const SPEED = { arrow: 13, jav: 11, bolt: 15, rock: 7.5, ball: 15, bullet: 28, flame: 9, ghost: 9, disc: 11, rocket: 13, hive: 8, cow: 7.5 };
+export const LOB = k => k === 'rock' || k === 'ball' || k === 'cow';
 function launch(S, o, k, b, x, y, t, kind, area, boom, hops, mul) {
-  const tx = t.b ? t.cx : t.x, ty = t.b ? t.cy : t.y, dx = tx - x, dy = ty - y, d = Math.sqrt(dx * dx + dy * dy), T = Math.max(1, Math.round(d / SPEED[kind] * TPS));
+  if (kind === 'rock' && S.P[o].dec.includes('cows')) kind = 'cow'; const tx = t.b ? t.cx : t.x, ty = t.b ? t.cy : t.y, dx = tx - x, dy = ty - y, d = Math.sqrt(dx * dx + dy * dy), T = Math.max(1, Math.round(d / SPEED[kind] * TPS));
   const pr = { o, k, b, x, y, tx, ty, t0: S.t, t1: S.t + T, id: t.id, kind, area: area || 0, boom: boom || 0, hops: (hops ?? (!b && UNITS[k].p && S.P[o].dec.includes('chain') ? 2 : 0)) + (hops == null && !b && UNITS[k].hops || 0), mul: mul || 1 }; S.proj.push(pr); ev(S, { e: 'shoot', pr });
 }
 function land(S, pr) {
-  const t = S.ents.get(pr.id), at = t && !t.gone; let x = pr.tx, y = pr.ty; const lob = pr.kind === 'rock' || pr.kind === 'ball';
+  const t = S.ents.get(pr.id), at = t && !t.gone; let x = pr.tx, y = pr.ty; const lob = LOB(pr.kind);
   if (at && !lob) { x = t.b ? t.cx : t.x; y = t.b ? t.cy : t.y; }
   if (lob || pr.boom) ev(S, { e: lob ? 'thud' : 'pop', x, y, r: pr.area });
-  if (lob) { splash(S, pr.o, pr.k, x, y, pr.area, pr.b, at && t.b ? t : null, 1); if (at && t.b) hurt(S, t, dmgOf(S, pr.o, pr.k, pr.b, t), pr.o, pr.k); return; }
+  if (pr.kind === 'cow') { ev(S, { e: 'plague', x, y }); around(S, x, y, 3, v => { if (!ally(S, v.o, pr.o)) { v.vt = S.t + 60; v.vo = pr.o; } }); } if (lob) { splash(S, pr.o, pr.k, x, y, pr.area, pr.b, at && t.b ? t : null, 1); if (at && t.b) hurt(S, t, dmgOf(S, pr.o, pr.k, pr.b, t), pr.o, pr.k); return; }
   if (pr.area) splash(S, pr.o, pr.k, x, y, pr.area, pr.b, at ? t : null, pr.kind === 'flame' ? .7 : .5);
   if (!at) return; if (!pr.boom) ev(S, { e: 'hit', x, y, k: pr.k, t, pr: 1 }); hurt(S, t, dmgOf(S, pr.o, pr.k, pr.b, t, pr.mul), pr.o, pr.k); if (!pr.b && !t.b && !t.gone) { const D = UNITS[pr.k]; if (D.venom) { t.vt = S.t + 60; t.vo = pr.o; } if (D.stun) t.slow = S.t + 25; }
   if (pr.hops > 0) { let bst = null, bd = 1e9; around(S, x, y, 3.4, (v, q) => { if (v.id !== pr.id && !ally(S, v.o, pr.o) && q < bd) { bd = q; bst = v; } }); if (bst) { ev(S, { e: 'arc', x, y, x2: bst.x, y2: bst.y }); launch(S, pr.o, pr.k, false, x, y, bst, pr.kind === 'disc' ? 'disc' : 'arrow', 0, 0, pr.hops - 1, pr.mul * .6); } }
@@ -324,7 +329,9 @@ function priest(S, u, st, moving) {
 function convert(S, u, st, t) {
   if (t.b || UNITS[t.k].cls.includes('wild') || UNITS[t.k].cls.includes('priest')) { next(u); return; } if (u.faith > S.t) { if (gap(S, u, t) > st.rng) nav(S, u, st, t.x, t.y, st.rng); return; }
   if (gap(S, u, t) > st.rng) { u.ch = 0; nav(S, u, st, t.x, t.y, 1); if (u.stuck > 6) next(u); return; } face(u, t.x, t.y); u.act = 4; u.ch = (u.ch || 0) + (1 + S.P[u.o].eco.conv); if ((S.t + u.id) % 8 === 0) ev(S, { e: 'chant', x: u.x, y: u.y, x2: t.x, y2: t.y });
-  if (u.ch > 65) { u.ch = 0; u.faith = S.t + 220; const p = S.P[t.o], q = S.P[u.o]; const f = t.hp / p.st[t.k].hp; ev(S, { e: 'conv', x: t.x, y: t.y, o: u.o, from: t.o }); t.gone = 1; S.ents.delete(t.id); if (!t.npop) p.pop -= popOf(p, t.k); p.stat.lost++; q.stat.kill++; const v = addU(S, u.o, t.k, t.x, t.y); v.hp = Math.max(1, q.st[t.k].hp * f); next(u); }
+  if (u.ch > 65) { u.ch = 0; u.faith = S.t + 220; swap(S, t, u.o); next(u); } }
+function swap(S, t, to) { // change sides
+  { const p = S.P[t.o], q = S.P[to]; const f = t.hp / p.st[t.k].hp; ev(S, { e: 'conv', x: t.x, y: t.y, o: to, from: t.o }); t.gone = 1; S.ents.delete(t.id); if (!t.npop) p.pop -= popOf(p, t.k); p.stat.lost++; q.stat.kill++; const v = addU(S, to, t.k, t.x, t.y); v.hp = Math.max(1, q.st[t.k].hp * f); return v; }
 }
 
 /* ---------- buildings ---------- */
@@ -342,12 +349,15 @@ function spawn(S, p, b, k) {
   one(); if (UNITS[k].pair) one(); if (isMil(k) && p.dec.includes('twins') && S.R() < .3) { const u = one(); ev(S, { e: 'twin', x: u.x, y: u.y, p: p.i }); } ev(S, { e: 'ready', p: p.i, k });
 }
 function learn(S, p, k, b) {
-  p.tech[k] = S.t; if (k === 'age2' || k === 'age3') { p.age = k === 'age2' ? 2 : 3; p['age' + p.age] = S.t; offer(S, p, p.age); ev(S, { e: 'age', p: p.i, a: p.age }); } else ev(S, { e: 'tech', p: p.i, k }); restat(S, p);
+  p.tech[k] = S.t; if (k === 'age2' || k === 'age3') { p.age = k === 'age2' ? 2 : 3; p['age' + p.age] = S.t; if (wild(S) !== 'buy') offer(S, p, p.age); if (p.shop) stock(S, p); ev(S, { e: 'age', p: p.i, a: p.age }); } else ev(S, { e: 'tech', p: p.i, k }); restat(S, p);
 }
-function offer(S, p, age) { const all = Object.keys(DECREES).filter(d => DECREES[d].age === age), out = []; while (out.length < 3) { const d = all.splice(S.R.int(all.length), 1)[0]; out.push(d); } p.offer = out; p.offerAt = S.t; ev(S, { e: 'offer', p: p.i }); }
-function decree(S, p, d) {
-  p.dec.push(d); p.offer = null; restat(S, p); ev(S, { e: 'decree', p: p.i, d }); const h = anyHall(S, p), x = h ? h.cx ?? h.x : p.home.x, y = h ? (h.b ? h.cy + 3 : h.y) : p.home.y;
-  if (d === 'bears') { addU(S, p.i, 'bear', x, y); addU(S, p.i, 'bear', x + 1, y); } if (d === 'boom') p.timers.boom = S.t + 100; if (d === 'dragon') p.timers.dragon = S.t + 30; if (d === 'colossus') p.timers.colossus = S.t + 30; if (DECREES[d].pow) p.cd[d] = S.t + 50; if (d === 'pegasus') for (const u of S.units) if (u.o === p.i) u.path = null;
+function offer(S, p, age) { const all = Object.keys(DECREES).filter(d => DECREES[d].age === age && !p.dec.includes(d)), out = []; while (out.length < 3) { const d = all.splice(S.R.int(all.length), 1)[0]; out.push(d); } p.offer = out; p.offerAt = S.t; ev(S, { e: 'offer', p: p.i }); }
+// The Wild Bazaar: three decrees on the shelf for each age you have reached.
+function stock(S, p, fresh) { p.shop ||= []; for (let a = 1; a <= p.age; a++) for (let i = 0; i < 3; i++) { const j = (a - 1) * 3 + i; if (p.shop[j] && !fresh) continue; const all = Object.keys(DECREES).filter(d => DECREES[d].age === a && !p.dec.includes(d) && !p.shop.includes(d)); p.shop[j] = all.length ? all[S.R.int(all.length)] : null; } }
+export function decCost(p, d) { const c = { ...DEC_COST[DECREES[d].age] }; for (const r in c) c[r] = Math.round(c[r] * (1 + DEC_MORE * p.dec.length) / 5) * 5; return c; }
+function decree(S, p, d, bought) {
+  p.dec.push(d); if (!bought) p.offer = null; if (p.offer && p.offer.includes(d)) { const age = DECREES[d].age, all = Object.keys(DECREES).filter(x => DECREES[x].age === age && !p.dec.includes(x) && !p.offer.includes(x)); p.offer = p.offer.map(x => x === d ? all[S.R.int(all.length)] : x); } restat(S, p); ev(S, { e: 'decree', p: p.i, d }); const h = anyHall(S, p), x = h ? h.cx ?? h.x : p.home.x, y = h ? (h.b ? h.cy + 3 : h.y) : p.home.y;
+  if (d === 'bears') { addU(S, p.i, 'bear', x, y); addU(S, p.i, 'bear', x + 1, y); } if (d === 'boom') p.timers.boom = S.t + 100; if (d === 'dragon') p.timers.dragon = S.t + 30; if (d === 'cluck') p.timers.cluck = S.t + 20; if (d === 'lotto') p.timers.lotto = S.t + 50; if (d === 'colossus') p.timers.colossus = S.t + 30; if (DECREES[d].pow) p.cd[d] = S.t + 50; if (d === 'pegasus') for (const u of S.units) if (u.o === p.i) u.path = null;
 }
 const anyHall = (S, p) => S.blds.find(b => b.o === p.i && b.k === 'hall' && b.done && !b.gone) || S.units.find(u => u.o === p.i && u.k === 'walker' && !u.gone) || S.blds.find(b => b.o === p.i && b.done && !b.gone && !BLDS[b.k].wall);
 
@@ -387,6 +397,8 @@ export function exec(S, pi, c) {
     case 'x': { const b = bl(c[1]); if (!b) return; const q = b.q[c[2]]; if (!q) return; b.q.splice(c[2], 1); if (q.t) { delete p.busy[q.k]; pay(p, techCost(p, q.k), -1); } else pay(p, q.c, -1); break; }
     case 'ry': for (const i of (c[1] || []).slice(0, 40)) { const b = bl(i); if (b) b.rally = c[2] ? { x: +c[2].x, y: +c[2].y, id: c[2].id, c: c[2].c } : null; } break;
     case 'd': if (p.offer && p.offer.includes(c[1])) decree(S, p, c[1]); break;
+    case 'bd': { const d = c[1], i = (p.shop || []).indexOf(d); if (i < 0 || !d || p.dec.includes(d) || !count(S, p, 'bazaar')) return; const co = decCost(p, d); if (!canPay(p, co)) { ev(S, { e: 'nope', p: pi, why: 'pay' }); return; } pay(p, co); p.shop[i] = null; decree(S, p, d, 1); stock(S, p); break; }
+    case 'rs': if (p.shop && count(S, p, 'bazaar') && p.res.g >= RESTOCK) { p.res.g -= RESTOCK; stock(S, p, 1); } break;
     case 'pw': power(S, p, c[1], +c[2], +c[3]); break;
     case 'up': { const b = bl(c[1]); if (!b || b.k !== 'hall' || !b.done || !p.dec.includes('walk')) return; const f = b.hp / p.bst.hall.hp; removeB(S, b); const u = addU(S, pi, 'walker', b.cx, b.cy); u.hp = p.st.walker.hp * f; ev(S, { e: 'standup', u }); break; }
     case 'set': { const u = mine([c[1]])[0]; if (u && u.k === 'walker') give(u, { t: 'settle', x: c[2] | 0, y: c[3] | 0 }); break; }
@@ -401,6 +413,9 @@ export function exec(S, pi, c) {
 export function wallLine(x0, y0, x1, y1) { const out = [], dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx - dy, x = x0, y = y0; for (let i = 0; i < 90; i++) { out.push([x, y]); if (x === x1 && y === y1) break; const q = 2 * e; if (q > -dy && x !== x1) { e -= dy; x += sx; if (q < dx && y !== y1) { out.push([x, y]); } } if (q < dx && y !== y1) { e += dx; y += sy; } } return out; }
 function power(S, p, d, x, y) {
   const P = DECREES[d] && DECREES[d].pow; if (!P || !p.dec.includes(d) || S.t < (p.cd[d] || 0) || !(x >= 0 && y >= 0 && x < S.n && y < S.n)) return; p.cd[d] = S.t + P.cd * TPS; ev(S, { e: 'power', p: p.i, d, x, y, r: P.r });
+  if (d === 'tornado') for (let i = 0; i < 20; i++) S.fxq.push({ t: S.t + 4 + i * 3, k: 'gust', o: p.i, x, y, i });
+  if (d === 'love') { const L = []; around(S, x, y, P.r, v => { if (!ally(S, v.o, p.i) && isMil(v.k) && !v.temp && !UNITS[v.k].cls.includes('wild') && !UNITS[v.k].cls.includes('ship') && L.length < 4) L.push(v); }); for (const v of L) swap(S, v, p.i); }
+  if (d === 'portal') { const h = anyHall(S, p), hx = h ? h.cx ?? h.x : p.home.x, hy = h ? h.cy ?? h.y : p.home.y, L = S.units.filter(u => u.o === p.i && !u.gone && isMil(u.k) && !UNITS[u.k].sea && u.k !== 'walker').map(u => [u, (u.x - hx) * (u.x - hx) + (u.y - hy) * (u.y - hy)]).sort((a, b) => a[1] - b[1] || a[0].id - b[0].id).slice(0, 20); L.forEach(([u], i) => { ev(S, { e: 'twin', x: u.x, y: u.y, p: p.i }); u.x = u.px = Math.max(1, Math.min(S.n - 1.1, x + (i % 5 - 2) * .8)); u.y = u.py = Math.max(1, Math.min(S.n - 1.1, y + ((i / 5 | 0) - 1.5) * .8)); if (!p.st[u.k].fly) { const c = free(S, u.x, u.y, p.team); if (c) { u.x = u.px = c[0]; u.y = u.py = c[1]; } } give(u, null); u.post = [u.x, u.y]; }); }
   if (d === 'meteor') S.fxq.push({ t: S.t + 22, k: 'meteor', o: p.i, x, y }); if (d === 'quake') for (let i = 0; i < 4; i++) S.fxq.push({ t: S.t + 6 + i * 8, k: 'quake', o: p.i, x, y });
   if (d === 'freeze') { around(S, x, y, P.r, v => { if (!ally(S, v.o, p.i)) v.fz = S.t + 70; }); for (const b of S.blds) if (!ally(S, b.o, p.i) && bdist(b, x, y) < P.r) b.fz = S.t + 70; }
   if (d === 'clone') { const L = []; around(S, x, y, P.r, v => { if (v.o === p.i && isMil(v.k) && !v.temp && !UNITS[v.k].cls.includes('wild') && L.length < 20) L.push(v); }); for (const v of L) { const u = addU(S, p.i, v.k, v.x + .5, v.y + .3, { temp: S.t + 400, ghost: 1 }); p.pop -= popOf(p, v.k); u.npop = 1; u.hp = v.hp; if (v.ord && (v.ord.t === 'amove' || v.ord.t === 'move' || v.ord.t === 'att')) u.ord = { ...v.ord }; } }
@@ -416,6 +431,8 @@ export function tick(S) {
   if (S.fxq.length) { const L = S.fxq; S.fxq = []; for (const f of L) { if (t < f.t) { S.fxq.push(f); continue; }
     if (f.k === 'spawn' && !S.P[f.o].dead) { const u = addU(S, f.o, f.u, f.x, f.y, f.temp ? { temp: t + f.temp * TPS } : {}); u.post = [u.x, u.y]; ev(S, { e: 'rise', x: f.x, y: f.y, k: f.u }); }
     if (f.k === 'meteor') { ev(S, { e: 'meteor', x: f.x, y: f.y }); const h = []; around(S, f.x, f.y, 3, v => { if (!ally(S, v.o, f.o)) h.push(v); }); for (const v of h) hurt(S, v, 85, f.o); for (const b of S.blds.slice()) if (!b.gone && !ally(S, b.o, f.o) && bdist(b, f.x, f.y) < 2.4) hurt(S, b, 420, f.o); }
+    if (f.k === 'trap') { ev(S, { e: 'boom', x: f.x, y: f.y, r: 3.2 }); const h = []; around(S, f.x, f.y, 4.6, v => { if (!ally(S, v.o, f.o)) h.push(v); }); for (const v of h) hurt(S, v, 55, f.o); }
+    if (f.k === 'gust') { ev(S, { e: 'gust', x: f.x, y: f.y, i: f.i }); const h = []; around(S, f.x, f.y, 6, (v, q) => { if (!ally(S, v.o, f.o) && UNITS[v.k].r < 1) h.push([v, Math.sqrt(q)]); }); for (const [v, d] of h) { if (d > .7) tryMove(S, v, (f.x - v.x) / d * .55, (f.y - v.y) / d * .55, S.P[v.o].st[v.k].fly); v.path = null; hurt(S, v, 2.6, f.o); } }
     if (f.k === 'quake') { ev(S, { e: 'quake', x: f.x, y: f.y }); const h = []; around(S, f.x, f.y, 6, v => { if (!ally(S, v.o, f.o) && !S.P[v.o].st[v.k].fly) h.push(v); }); for (const v of h) { v.slow = t + 20; hurt(S, v, 7, f.o); } for (const b of S.blds.slice()) if (!b.gone && !ally(S, b.o, f.o) && bdist(b, f.x, f.y) < 6) hurt(S, b, Math.min(260, S.P[b.o].bst[b.k].hp * .11), f.o); } } }
   if (S.units.some(u => u.gone)) S.units = S.units.filter(u => !u.gone); if (S.blds.some(b => b.gone)) S.blds = S.blds.filter(b => !b.gone);
   if (t % 10 === 0) second(S);
@@ -427,11 +444,14 @@ function second(S) {
     if (p.offer && t - p.offerAt > (p.bot ? 30 : 750)) decree(S, p, p.bot ? botPick(S, p) : p.offer[S.R.int(3)]);
     const T = p.timers, h = anyHall(S, p), hx = h ? h.cx ?? h.x : 0, hy = h ? (h.b ? h.cy + 3 : h.y) : 0;
     if (T.boom && t >= T.boom && h) { let c = 0; for (const u of S.units) if (u.o === p.i && u.k === 'boom') c++; if (c < 5) { addU(S, p.i, 'boom', hx, hy); T.boom = t + 500; ev(S, { e: 'baa', x: hx, y: hy, p: p.i }); } else T.boom = t + 50; }
-    for (const k of ['dragon', 'colossus']) if (T[k] && t >= T[k] && h) { T[k] = 0; const u = addU(S, p.i, k, hx, hy); ev(S, { e: 'hatch', p: p.i, k, x: hx, y: hy }); u.post = [u.x, u.y]; } }
+    if (T.lotto && t >= T.lotto) { T.lotto = t + 400; const r = RES[S.R.int(4)], a = (6 + S.R.int(13)) * 10; p.res[r] += a; ev(S, { e: 'lotto', p: p.i, r, a }); }
+    if (p.dec.includes('cluck') && t % 200 === 0) { const u = S.units.find(u => u.o === p.i && u.k === 'cluck' && !u.gone); if (u) { p.res.g += 25; ev(S, { e: 'coin', p: p.i, x: u.x, y: u.y, a: 25 }); } }
+    if (p.dec.includes('storm') && t % 30 === 0) { const L = S.units.filter(u => u.o === p.i && !u.gone && isMil(u.k)); for (let i = 0; i < 6 && L.length; i++) { const u = L[S.R.int(L.length)]; let v = null, bd = 1e9; around(S, u.x, u.y, 8, (w, q) => { if (!ally(S, w.o, p.i) && q < bd) { bd = q; v = w; } }); if (v) { ev(S, { e: 'zap', x: v.x, y: v.y }); hurt(S, v, 45, p.i, 'storm'); break; } } }
+    for (const k of ['dragon', 'colossus', 'cluck']) if (T[k] && t >= T[k] && h) { T[k] = 0; const u = addU(S, p.i, k, hx, hy); ev(S, { e: 'hatch', p: p.i, k, x: hx, y: hy }); u.post = [u.x, u.y]; } }
   for (const p of S.P) p.pop = 0; for (const u of S.units) if (!u.npop && !u.gone) S.P[u.o].pop += popOf(S.P[u.o], u.k);
   // Crown Stones
   for (const q of S.sites) { const c = {}; let k = 0; around(S, q.x, q.y, 3.4, u => { if (isMil(u.k)) { const T = S.P[u.o].team; if (!(T in c)) { c[T] = u.o; k++; } } }); const T = Object.keys(c);
-    if (k === 1) { const o = c[T[0]]; if (q.own >= 0 && ally(S, q.own, o)) q.prog = 0; else { if (q.by !== o) { q.by = o; q.prog = 0; } if (++q.prog >= 8) { q.own = o; q.prog = 0; ev(S, { e: 'site', p: o, x: q.x, y: q.y }); } } } else if (!k) q.prog = Math.max(0, q.prog - 1); if (q.own >= 0) { if (S.P[q.own].dead) q.own = -1; else S.P[q.own].res.g += SITE_GOLD; } }
+    if (k === 1) { const o = c[T[0]]; if (q.own >= 0 && ally(S, q.own, o)) q.prog = 0; else { if (q.by !== o) { q.by = o; q.prog = 0; } if (++q.prog >= 8) { q.own = o; q.prog = 0; ev(S, { e: 'site', p: o, x: q.x, y: q.y }); } } } else if (!k) q.prog = Math.max(0, q.prog - 1); if (q.own >= 0) { if (S.P[q.own].dead) q.own = -1; else S.P[q.own].res.g += SITE_GOLD * (S.P[q.own].dec.includes('crown') ? 3 : 1); } }
   // who is still in, and has anyone won
   const live = new Set(); for (const b of S.blds) { const B = BLDS[b.k]; if (!B.wall && !B.flat) live.add(b.o); } for (const u of S.units) if (u.k === 'walker' || (u.k === 'vil' && S.t < 600)) live.add(u.o);
   for (const p of S.P) if (!p.dead && !live.has(p.i)) eliminate(S, p);
