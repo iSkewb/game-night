@@ -38,6 +38,11 @@ Wildcrown (`wildcrown/`) is a medieval real-time strategy game for 1 to 6, using
 ## Crosstown
 
 Crosstown (`crosstown/`) is a route-building board game for 2 to 6 on the party kit and the same Firebase rooms as Tongue Tied (no rules change needed). Everyone builds tram and metro track on their own copy of one seeded 7x7 city (stations, a river, four landmarks) from the same four dice, at the same time, for 7 rounds. After each build, every player closes one empty square on a neighbour's map (roadworks). Rules, pieces, cities and scoring live in `crosstown/logic.js` with no DOM, so sims can import it; the host's tab rolls dice, checks goals and runs the clock in `crosstown/app.js`. Each player writes their own map to `pub/b/<uid>`. Test with `?local` in several tabs (`&fast` shortens the timers); `window.CT` exposes the game state, plus `autoBuild()` and `rwAny()` for scripted players.
+
+## Delta
+
+Delta (`delta/`) is a strategy board game for 1 to 4 on the party kit and the same Firebase rooms as Tongue Tied (no rules change needed). Computer players fill empty seats. All the rules and the numbers to tune (`BAL`) live in `delta/rules.js` with no DOM; `delta/bot.js` is the computer player; `delta/app.js` is the page. The host's tab runs the game and writes the whole state as one JSON string to `pub/game/j`. Orders are secret for real: each player publishes salted fingerprints (`pub/com/<uid>`) and opens them one slot at a time (`pub/rev/<uid>`), and the host checks them. The season cards still to come are in the shared state and hidden only by the page. `node delta/sim/sim.mjs 300 4 1 '{"farmVP":2}'` plays bot games with changed numbers and prints scores and wins by seat and city. Test with `?local` in several tabs (`&fast` shortens the clocks and the river); `window.DELTA` exposes the game state, and `DELTA.auto()` makes your next decision.
+
 ## Season Mode
 
 `season/` keeps score across game nights. Log each finished game (or use the 🏆 Log link on a card), and a season of 4, 6 or 8 nights builds a standings race, badges, rivalries and a hall of fame. The last night is the finale (points ×2). Anyone who misses a night gets that night's lowest score as catch-up points. Scoring and badges live in `season/core.js`; game ids there match the cards by `icon`.
