@@ -92,8 +92,8 @@ function act(a, extra = {}) {
   unlockAudio(); myK = Math.max(myK + 1, Date.now());
   return S.set(`rooms/${code}/pub/act/${me()}`, { k: myK, a, ...extra });
 }
-let wq = Promise.resolve();
-const hostWrite = upd => (wq = wq.then(() => S.update(`rooms/${code}/pub`, upd)).catch(e => { errMsg = 'Could not save: ' + (e?.message || e); render(); }));
+let wq = Promise.resolve(), saving = 0; // saves still on their way: until they land, the host's own copy is newer than the room's
+const hostWrite = upd => { const room = code; saving++; return (wq = wq.then(() => S.update(`rooms/${room}/pub`, upd)).catch(e => { errMsg = 'Could not save: ' + (e?.message || e); render(); }).finally(() => { saving--; })); };
 const HEAD = ['phase', 'hostId', 'cfg', 'deadline', 'span'];
 const pack = g => { const h = {}, b = {}; Object.entries(g).forEach(([k, v]) => { (HEAD.includes(k) ? h : b)[k] = v; }); return { ...h, j: JSON.stringify(b) }; };
 const unpack = x => { if (!x) return null; const { j, ...h } = x; return { ...h, ...(j ? JSON.parse(j) : {}) }; };
@@ -198,7 +198,8 @@ function enter(c) {
   unsub.forEach(u => u()); unsub = [];
   let seeded = false; enteredAt = S.now();
   unsub.push(S.on(`rooms/${c}/pub`, v => {
-    pub = v; loaded = true; G = unpack(v?.game);
+    const mine = loaded && saving && isHost() && v?.game?.hostId === me();
+    pub = v; loaded = true; if (!mine) G = unpack(v?.game);
     if (!seeded) { seeded = true; seedActs(); beat(); } // commands from before we arrived are old: never replay them
     players = Object.entries(v?.players || {}).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.joined - b.joined);
     hostHandle(); react(); render();
@@ -353,7 +354,10 @@ const isVia = () => !!myTurn() && myTurn().c === 'overseer';
 const needsFrom = () => { const c = uiCard(), p = mySeat(); return (c === 'port' && G.s.cnt[p][0] >= BAL.port.length || c === 'farm' && G.s.cnt[p][1] >= BAL.farm.length) && ui.from == null; };
 const mkMove = (x = {}) => { const o = { c: uiCard(), ...x }; if (isVia()) o.via = 1; if (['dig', 'levee'].includes(o.c)) o.m = o.m || ui.m || 1; if (ui.from != null) o.from = ui.from; return o; };
 const moveCost = x => { const t = myTurn(); return !t ? null : t.free ? (legalFree(G.s, x.i) ? 0 : null) : cost(G.s, t.p, mkMove(x)); };
-function send(mv) { sentSq = G.sq; act('do', { g: G.gid, sq: G.sq, mv: JSON.stringify(mv) }); render(); }
+function send(mv) {
+  const sq = sentSq = G.sq, gid = G.gid; act('do', { g: gid, sq, mv: JSON.stringify(mv) }); render();
+  setTimeout(() => { if (G?.gid === gid && G.sq === sq && sentSq === sq) { sentSq = -1; render(); } }, 5000); // no answer: let the player try again
+}
 function confirm() {
   const c = uiCard(); if (!c) return;
   if (c === 'market') return send(mkMove());
